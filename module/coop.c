@@ -45,6 +45,8 @@ const struct CoopHeader gCoopHeader = {
     .offPartnerOamCount = OFF(partnerOamCount),
     .offDataX = SOFF(data) + __builtin_offsetof(struct SamusData, xPosition),
     .offDataY = SOFF(data) + __builtin_offsetof(struct SamusData, yPosition),
+    .offCamX = SOFF(camX),
+    .offCamY = SOFF(camY),
 };
 
 _Static_assert(sizeof(struct CoopLink) <= 0x600, "the mailbox must leave room for the module's own RAM");
@@ -91,6 +93,8 @@ void CoopFrame(void) {
     s->room = gCurrentRoom;
     s->onTop = gSamusOnTopOfBackgrounds;
     s->frame = (u16) l->frame;
+    s->camX = gBg1XPosition;
+    s->camY = gBg1YPosition;
     CopyHalves(&s->data, &gSamusData, sizeof(gSamusData));
     CopyHalves(&s->physics, &gSamusPhysics, sizeof(gSamusPhysics));
     size = gSamusPaletteSize;

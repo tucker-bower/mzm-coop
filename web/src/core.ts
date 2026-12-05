@@ -33,6 +33,7 @@ interface CoreModule {
   _mzc_region(g: number, region: number, sizeOut: number): number;
   _mzc_bus_read8(g: number, addr: number): number;
   _mzc_bus_write8(g: number, addr: number, v: number): void;
+  _mzc_enable_layer(g: number, layer: number, on: number): void;
   _mzc_state_size(g: number): number;
   _mzc_save_state(g: number): number;
   _mzc_load_state(g: number): number;
@@ -175,6 +176,11 @@ export class Game {
   }
   busWrite8(addr: number, v: number): void {
     this.m._mzc_bus_write8(this.handle, addr, v);
+  }
+
+  /** Shows or hides a video layer: 0-3 the backgrounds, 4 the sprites. */
+  enableLayer(layer: number, on: boolean): void {
+    this.m._mzc_enable_layer(this.handle, layer, on ? 1 : 0);
   }
 
   saveState(): Uint8Array {

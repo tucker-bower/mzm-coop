@@ -1,0 +1,124 @@
+// Drives the built page in headless Chromium and saves screenshots to .env/out/web/.
+// Needs dist/ (npm run build), roms/mzm_us.gba, and `npx playwright install chromium`.
+// `--online` also links two tabs through the real signalling server.
+import { chromium, type Page } from "playwright";
+import { createServer } from "node:http";
+import { readFileSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname, extname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const DIST = join(ROOT, "dist");
+const OUT = join(ROOT, ".env/out/web");
+const ROM = join(ROOT, "roms/mzm_us.gba");
+mkdirSync(OUT, { recursive: true });
+if (!existsSync(join(DIST, "main.js"))) throw new Error("run npm run build first");
+
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".map": "application/json" };
+const server = createServer((req, res) => {
+  const path = join(DIST, decodeURIComponent((req.url ?? "/").split("?")[0]).replace(/\/$/, "/index.html"));
+  if (!path.startsWith(DIST) || !existsSync(path)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(readFileSync(path));
+});
+await new Promise<void>((r) => server.listen(8091, r));
+const URL = "http://localhost:8091/";
+
+const browser = await chromium.launch();
+const errors: string[] = [];
+
+async function open(): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, permissions: ["clipboard-read", "clipboard-write"] });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
+  await page.goto(URL);
+  await page.waitForSelector("#drop:not([hidden])", { timeout: 20000 });
+  await page.setInputFiles("#file", ROM);
+  await page.waitForSelector("#screen:not([hidden])", { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  return page;
+}
+const shot = (page: Page, name: string) => page.locator("#screen").screenshot({ path: join(OUT, `${name}.png`) });
+async function keys(page: Page, ...codes: string[]): Promise<void> {
+  for (const c of codes) {
+    await page.keyboard.press(c);
+    await page.waitForTimeout(120);
+  }
+}
+
+const page = await open();
+await shot(page, "01-main-menu");
+// Adventure settings: four down, ok.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "02-adventure-presets");
+await keys(page, "KeyS");
+await shot(page, "03-adventure-coop");
+await keys(page, "KeyS");
+await shot(page, "04-adventure-challenge");
+await keys(page, "Escape", "Escape");
+await page.waitForTimeout(300);
+// The main menu opens at the top each time. Your settings is sixth.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "05-your-settings");
+await keys(page, "KeyS");
+await shot(page, "05b-your-picture");
+await keys(page, "Escape", "Escape");
+// Help, seventh.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "06-help");
+await keys(page, "Escape", "Escape");
+// Play solo, fourth.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(6000);
+await shot(page, "07-solo");
+await keys(page, "Escape");
+await page.waitForTimeout(300);
+await shot(page, "08-solo-menu");
+
+if (process.argv.includes("--online")) {
+  // Host in this tab, join from a second one, through the real signalling server.
+  await keys(page, "ArrowDown");
+  await shot(page, "08b-quit-focused");
+  await keys(page, "Enter"); // Quit to menu
+  await page.waitForTimeout(500);
+  await shot(page, "08c-after-quit");
+  await keys(page, "Enter"); // Host online
+  await page.waitForTimeout(1500);
+  await shot(page, "09-host-wait");
+  const code: string = await page.evaluate(() => navigator.clipboard.readText());
+  console.log("room code:", code);
+  const guest = await open();
+  await keys(guest, "ArrowDown", "Enter"); // Join online
+  await page.waitForTimeout(300);
+  await guest.keyboard.type(code, { delay: 60 });
+  await shot(guest, "10-join-code");
+  await keys(guest, "Enter");
+  const t0 = Date.now();
+  await guest.waitForTimeout(2000);
+  await shot(guest, "11-join-wait");
+  // Wait for the host to show Start (up to 30 s), then press it.
+  let started = false;
+  for (let i = 0; i < 30 && !started; i++) {
+    await page.waitForTimeout(1000);
+    started = await page.evaluate(() => document.title.includes("joined"));
+  }
+  console.log(started ? `partner joined in ${((Date.now() - t0) / 1000).toFixed(1)} s` : "partner didn't show as joined");
+  await shot(page, "12-host-joined");
+  await keys(page, "Enter");
+  await page.waitForTimeout(5000);
+  await shot(page, "13-host-playing");
+  await shot(guest, "14-guest-playing");
+  const lag = await page.evaluate(() => document.title);
+  console.log("host title:", lag);
+}
+
+await browser.close();
+server.close();
+console.log(errors.length ? `errors:\n${errors.join("\n")}` : "no page errors");
+console.log(`screenshots in ${OUT}`);

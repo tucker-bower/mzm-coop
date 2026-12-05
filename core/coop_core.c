@@ -175,6 +175,13 @@ void mzc_bus_write8(struct Game* g, uint32_t address, uint32_t value) {
 	g->core->busWrite8(g->core, address, (uint8_t) value);
 }
 
+/* Video layers: 0-3 BG0-BG3, 4 OBJ (sprites), 5 window. Used to lift the game's art
+ * out of its own screens for the menus, and for the partner's picture-in-picture. */
+EMSCRIPTEN_KEEPALIVE
+void mzc_enable_layer(struct Game* g, int layer, int on) {
+	g->core->enableVideoLayer(g->core, layer, on != 0);
+}
+
 EMSCRIPTEN_KEEPALIVE
 size_t mzc_state_size(struct Game* g) {
 	return g->stateSize;

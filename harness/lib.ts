@@ -10,6 +10,8 @@ import { loadCore, Core, Game, Key, SCREEN_W, SCREEN_H, Region } from "../web/sr
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const OUT = join(ROOT, ".env", "out");
 
+import { applyPatch, type CoopPatch } from "../web/src/patch.ts";
+
 let corePromise: Promise<Core> | undefined;
 
 /** One core module per process; games share it, as on the couch. */
@@ -30,10 +32,42 @@ export function retailRom(): Uint8Array {
   return new Uint8Array(readFileSync(p));
 }
 
-/** The co-op ROM: retail plus our patch, built by module/build.sh. Falls back to retail. */
+/** The co-op patch as the page loads it (module/build.sh writes it). */
+export function coopPatch(): CoopPatch {
+  const p = join(ROOT, "web", "public", "coop.patch.json");
+  if (!existsSync(p)) throw new Error("No co-op patch: run module/build.sh");
+  return JSON.parse(readFileSync(p, "utf8")) as CoopPatch;
+}
+
+/** The co-op ROM, made the way the page makes it: retail plus the patch. */
 export function coopRom(): Uint8Array {
-  const p = join(ROOT, ".env", "out", "mzm_coop.gba");
-  return existsSync(p) ? new Uint8Array(readFileSync(p)) : retailRom();
+  return applyPatch(retailRom(), coopPatch());
+}
+
+export const MAIN_GAME_MODE = 0x03000c70;
+export const GM_FILE_SELECT = 3;
+export const GM_INGAME = 4;
+
+/** From power-on to file select, pressing Start now and then. */
+export function toFileSelect(g: Game): void {
+  for (let i = 0; i < 1200 && g.read16(MAIN_GAME_MODE) !== GM_FILE_SELECT; i++) g.runFrame(i % 20 < 2 ? Key.Start : 0);
+}
+
+/**
+ * From power-on into the game on a new file: Start and A through the menus and the
+ * intro. Made fresh each time rather than kept as a savestate, so it can't go stale
+ * when the module changes (a savestate holds the CPU inside the old module's code).
+ */
+export function toInGame(g: Game): void {
+  // The game is briefly in play before the intro text, so wait for five steady seconds.
+  let steady = 0;
+  for (let f = 0; f < 8000 && steady < 300; f++) {
+    const playing = g.read16(MAIN_GAME_MODE) === GM_INGAME && g.read16(0x03000c72) === 2;
+    steady = playing ? steady + 1 : 0;
+    const k = Math.floor(f / 20) % 2 ? Key.A : Key.Start;
+    g.runFrame(playing ? 0 : f % 20 < 3 ? k : 0);
+  }
+  if (steady < 300) throw new Error("couldn't get in game");
 }
 
 export async function newGame(rom: Uint8Array = coopRom()): Promise<Game> {

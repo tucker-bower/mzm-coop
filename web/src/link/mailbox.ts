@@ -23,11 +23,13 @@ export interface Layout {
   offPartnerOamCount: number;
   offDataX: number;
   offDataY: number;
+  offCamX: number;
+  offCamY: number;
 }
 
 const FIELDS = [
   "offSelf", "offPartner", "samusSize", "offValid", "offArea", "offRoom", "offPalette",
-  "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY",
+  "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
 ] as const;
 
 /** Reads the layout from a patched ROM image (or a running game's ROM). Null if unpatched. */
@@ -51,6 +53,8 @@ export interface Presence {
   room: number;
   x: number;
   y: number;
+  camX: number;
+  camY: number;
 }
 
 /** A game's mailbox, by the layout in its ROM. */
@@ -117,6 +121,8 @@ export class Mailbox {
       room: bytes[l.offRoom],
       x: u16(l.offDataX),
       y: u16(l.offDataY),
+      camX: u16(l.offCamX),
+      camY: u16(l.offCamY),
     };
   }
 

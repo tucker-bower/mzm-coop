@@ -32,6 +32,8 @@ struct CoopSamus {
     u8 onTop;        /* gSamusOnTopOfBackgrounds */
     u16 paletteSize; /* bytes */
     u16 frame;       /* the module's frame counter when this was written */
+    u16 camX;        /* gBg1XPosition and gBg1YPosition: the player's camera, in sub-pixels */
+    u16 camY;
     struct SamusData data;
     struct SamusPhysics physics; /* ROM pointers: valid in both games, which run the same ROM */
     u16 palette[32];
@@ -71,6 +73,8 @@ struct CoopHeader {
     u16 offPartnerOamCount;
     u16 offDataX;
     u16 offDataY;
+    u16 offCamX;
+    u16 offCamY;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

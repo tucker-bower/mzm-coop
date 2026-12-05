@@ -1,0 +1,100 @@
+// The wire protocol (docs/link-protocol.md). Two channels between a pair of players:
+// - fast: unordered, never resent. Presence, 60 times a second, and pings.
+// - reliable: ordered and resent. HELO, START, events (M2) and BYE, as JSON.
+// Nothing from the network is trusted: a malformed or oversized message is dropped.
+
+export const PROTOCOL = 1;
+
+/** Fast messages: the first byte is the type. */
+export const Fast = { PRES: 1, PING: 2, PONG: 3 } as const;
+
+export interface Helo {
+  t: "helo";
+  v: number;
+  /** SHA-1 of the co-op ROM: partners must run the same one (a randomized seed included). */
+  rom: string;
+  name: string;
+  suit: number;
+  /** The host's adventure settings; a joiner's are ignored. */
+  rules?: Record<string, number>;
+  host: boolean;
+}
+
+export type Reliable =
+  | Helo
+  | { t: "start" }
+  | { t: "rules"; rules: Record<string, number> }
+  | { t: "chat"; text: string }
+  | { t: "bye"; reason?: string };
+
+/** A link to one partner, whatever carries it. */
+export interface Link {
+  sendReliable(msg: Reliable): void;
+  sendFast(data: Uint8Array): void;
+  onReliable: (msg: Reliable) => void;
+  onFast: (data: Uint8Array) => void;
+  onClose: (reason: string) => void;
+  close(reason?: string): void;
+  readonly open: boolean;
+}
+
+const MAX_RELIABLE = 16 * 1024;
+
+const KNOWN = new Set(["helo", "start", "rules", "chat", "bye"]);
+
+export function parseReliable(text: string): Reliable | null {
+  if (text.length > MAX_RELIABLE) return null;
+  try {
+    const m = JSON.parse(text) as Reliable;
+    if (!m || typeof m !== "object" || Array.isArray(m) || !KNOWN.has((m as { t: unknown }).t as string)) return null;
+    if (m.t === "chat" && typeof m.text !== "string") return null;
+    if (m.t === "helo") {
+      if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;
+      m.name = m.name.slice(0, 12);
+    }
+    return m;
+  } catch {
+    return null;
+  }
+}
+
+/** Two links joined in one page: the couch, and the harness. Messages arrive on the next frame. */
+export function localPair(): [Link, Link] {
+  class Local implements Link {
+    peer!: Local;
+    open = true;
+    inbox: (() => void)[] = [];
+    onReliable: (m: Reliable) => void = () => {};
+    onFast: (d: Uint8Array) => void = () => {};
+    onClose: (r: string) => void = () => {};
+    sendReliable(m: Reliable) {
+      const text = JSON.stringify(m);
+      this.peer.inbox.push(() => {
+        const p = parseReliable(text);
+        if (p) this.peer.onReliable(p);
+      });
+    }
+    sendFast(d: Uint8Array) {
+      const copy = d.slice();
+      this.peer.inbox.push(() => this.peer.onFast(copy));
+    }
+    close(reason = "closed") {
+      if (!this.open) return;
+      this.open = false;
+      this.peer.open = false;
+      this.peer.onClose(reason);
+    }
+  }
+  const a = new Local(), b = new Local();
+  a.peer = b;
+  b.peer = a;
+  return [a, b];
+}
+
+/** Delivers what a local link has queued. Call once a frame. */
+export function pump(link: Link): void {
+  const l = link as unknown as { inbox?: (() => void)[] };
+  if (!l.inbox) return;
+  const q = l.inbox.splice(0);
+  for (const f of q) f();
+}
