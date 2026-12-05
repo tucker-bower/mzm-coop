@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Builds the mGBA core and our adapter to WebAssembly: web/public/core/mzcore.{js,wasm}.
+# The same files run in the page and in the Node harness.
+# Usage: core/build.sh [--clean]
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MGBA_COMMIT=134f58970928c8459f628e931f8ce00e70c4912f   # pinned (D5)
+SRC="$ROOT/.env/src/mgba"
+BUILD="$SRC/build-wasm"
+OUT="$ROOT/web/public/core"
+
+export PATH="$HOME/emsdk/upstream/emscripten:$HOME/emsdk:$PATH"
+export EM_CONFIG="${EM_CONFIG:-$HOME/emsdk/.emscripten}"
+
+if [ "${1:-}" = "--clean" ]; then rm -rf "$BUILD"; fi
+if [ ! -d "$SRC" ]; then
+  mkdir -p "$ROOT/.env/src"
+  git clone -q https://github.com/mgba-emu/mgba "$SRC"
+fi
+git -C "$SRC" checkout -q "$MGBA_COMMIT"
+# Our changes to mGBA, if any, live in patches/mgba.patch (AGENTS.md: minimize upstream diffs).
+if [ -s "$ROOT/patches/mgba.patch" ] && ! git -C "$SRC" apply --reverse --check "$ROOT/patches/mgba.patch" 2>/dev/null; then
+  git -C "$SRC" apply "$ROOT/patches/mgba.patch"
+fi
+
+if [ ! -f "$BUILD/libmgba.a" ]; then
+  mkdir -p "$BUILD"
+  (cd "$BUILD" && emcmake cmake .. -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="-D_GNU_SOURCE -include limits.h -O3" \
+    -DBUILD_STATIC=ON -DBUILD_SHARED=OFF -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_GL=OFF \
+    -DBUILD_GLES2=OFF -DBUILD_GLES3=OFF -DBUILD_LIBRETRO=OFF -DBUILD_HEADLESS=OFF -DM_CORE_GB=OFF \
+    -DUSE_FFMPEG=OFF -DUSE_ZLIB=OFF -DUSE_PNG=OFF -DUSE_LIBZIP=OFF -DUSE_MINIZIP=OFF -DUSE_SQLITE3=OFF \
+    -DUSE_ELF=OFF -DUSE_LZMA=OFF -DUSE_EPOXY=OFF -DUSE_DISCORD_RPC=OFF -DUSE_JSON_C=OFF -DUSE_LUA=OFF \
+    -DENABLE_SCRIPTING=OFF -DENABLE_DEBUGGERS=OFF -DENABLE_GDB_STUB=OFF -DUSE_EDITLINE=OFF \
+    -DUSE_FREETYPE=OFF -DDISABLE_THREADING=ON > cmake.log)
+  (cd "$BUILD" && emmake make -j"$(nproc)" mgba > make.log)
+fi
+
+mkdir -p "$OUT"
+# The defines must match the library's, or struct layouts differ.
+DEFS=$(grep -o '\-D[A-Z_0-9]*\(=[^ ]*\)\?' "$BUILD/CMakeFiles/mgba.dir/flags.make" | sort -u | tr '\n' ' ')
+emcc -O3 -D_GNU_SOURCE -include limits.h $DEFS \
+  -I"$SRC/include" -I"$BUILD/include" -I"$SRC/src" \
+  "$ROOT/core/coop_core.c" "$BUILD/libmgba.a" \
+  -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createCore -sENVIRONMENT=web,worker,node \
+  -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sFILESYSTEM=0 \
+  -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU32,HEAP16,HEAPU16 \
+  -sEXPORTED_FUNCTIONS=_malloc,_free \
+  -o "$OUT/mzcore.js"
+ls -la "$OUT"

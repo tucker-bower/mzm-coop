@@ -1,0 +1,17 @@
+{
+  "name": "mzm-coop",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "test": "node harness/run.ts",
+    "build": "node tools/build_web.ts",
+    "dev": "node tools/build_web.ts --serve",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

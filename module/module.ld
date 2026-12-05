@@ -1,0 +1,18 @@
+/* The co-op module's layout: code and its header in unused cartridge space, its RAM
+ * after the mailbox in the free tail of EWRAM (coop.h). Game symbols come from syms.ld,
+ * generated from the decompilation's ELF by module/build.sh. */
+INCLUDE syms.ld
+MEMORY {
+    rom (rx) : ORIGIN = 0x08C00000, LENGTH = 1M
+    ram (rw) : ORIGIN = 0x0203F900, LENGTH = 0x700
+}
+SECTIONS {
+    .text : {
+        KEEP(*(.coop_header))
+        *(.text*) *(.rodata*) *(.glue_7*) *(.vfp11_veneer) *(.v4_bx)
+    } > rom
+    .bss (NOLOAD) : { *(.bss*) *(COMMON) } > ram
+    .data : { *(.data*) } > ram AT > rom
+    /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.note*) }
+}
+ASSERT(SIZEOF(.data) == 0, "the module may not have initialised data: nothing copies it to RAM")
