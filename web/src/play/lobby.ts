@@ -5,7 +5,7 @@ import type { App } from "../ui/app.ts";
 import { TextEntry, MessageScreen, WaitScreen } from "../ui/screens/index.ts";
 import { CoopHost } from "../link/host.ts";
 import { localPair, PROTOCOL, type Helo, type Link } from "../link/protocol.ts";
-import { hostRoom, joinRoom, newRoomCode, normalizeCode } from "../link/rtc.ts";
+import { hostRoom, joinRoom, newRoomCode, normalizeCode, inviteLink } from "../link/rtc.ts";
 import { Session, type Seat } from "./session.ts";
 import type { Device } from "../ui/input.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
@@ -99,10 +99,12 @@ export class Lobby {
     ], [la, lb], null);
   }
 
-  async online(hosting: boolean): Promise<void> {
+  /** Host or join online. `invited`: the code from a join link, so there's nothing to type. */
+  async online(hosting: boolean, invited: string | null = null): Promise<void> {
     const app = this.app;
     let code: string;
     if (hosting) code = newRoomCode();
+    else if (invited) code = invited;
     else {
       const typed = await app.run(new TextEntry("ROOM CODE", "", 6));
       if (!typed) return;
@@ -110,13 +112,17 @@ export class Lobby {
     }
     const streamer = app.settings.player.streamer === 1;
     const wait = new WaitScreen(hosting ? "HOST ONLINE" : "JOIN ONLINE",
-      hosting ? "Send your partner this room code. Waiting for them to join" : "Connecting to the host",
+      hosting ? "Join link copied: send it to your partner. Waiting for them" : "Connecting to the host",
       hosting ? (streamer ? "* * * * * *" : code) : null,
-      hosting ? [{ label: "Copy code", id: "copy" }] : []);
+      hosting ? [{ label: "Copy link", id: "link" }, { label: "Copy code", id: "copy" }] : []);
+    const invite = inviteLink(code, location.href);
+    const copy = (text: string, what: string) =>
+      void navigator.clipboard?.writeText(text).then(() => app.toast(`${what} copied.`), () => app.toast(streamer ? "Couldn't copy." : text, 400));
     wait.onPick = (id) => {
-      if (id === "copy") void navigator.clipboard?.writeText(code).then(() => app.toast("Room code copied."), () => app.toast(code, 400));
+      if (id === "link") copy(invite, "Join link");
+      if (id === "copy") copy(code, "Room code");
     };
-    if (hosting) void navigator.clipboard?.writeText(code).catch(() => {});
+    if (hosting) void navigator.clipboard?.writeText(invite).catch(() => {});
     const abort = new AbortController();
     let link: Link | null = null;
     let partner: Helo | null = null;

@@ -1,0 +1,50 @@
+# Builds the site and publishes it on GitHub Pages, on every push to main (D31).
+# GitHub never has the game: it builds the core and the page, checks the committed
+# patch is current (test:pure), and players bring their own ROM in the browser.
+name: Site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:pure -- --all
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.3 # core/build.sh's EMSDK_VERSION
+          actions-cache-folder: emsdk-cache
+      - name: Cache the mGBA build
+        uses: actions/cache@v4
+        with:
+          path: .env/src/mgba
+          key: mgba-${{ hashFiles('core/build.sh', 'patches/**') }}
+      - run: bash core/build.sh
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

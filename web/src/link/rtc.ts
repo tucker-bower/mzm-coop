@@ -9,10 +9,10 @@ const ICE: RTCIceServer[] = [
 ];
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** A six-character room code, easy to read out loud. */
 /** Fast messages bigger than this are dropped. */
 const MAX_FAST = 2048;
 
+/** A six-character room code, easy to read out loud. */
 export function newRoomCode(): string {
   const r = crypto.getRandomValues(new Uint8Array(6));
   return [...r].map((b) => ALPHABET[b % ALPHABET.length]).join("");
@@ -20,6 +20,17 @@ export function newRoomCode(): string {
 
 export function normalizeCode(s: string): string {
   return s.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[I]/g, "1").slice(0, 6);
+}
+
+/** A link that opens the page and joins the room: the page's address with `#CODE`. */
+export function inviteLink(code: string, page: string): string {
+  return page.replace(/#.*$/, "") + "#" + code;
+}
+
+/** The room code in a page address's hash (`#K7QX2M`), or null if it doesn't hold one. */
+export function codeFromHash(hash: string): string | null {
+  const code = hash.replace(/^#/, "").toUpperCase();
+  return code.length === 6 && [...code].every((c) => ALPHABET.includes(c)) ? code : null;
 }
 
 /** The relay topic: a hash of the code, so the code itself never appears on the relay. */

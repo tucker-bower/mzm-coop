@@ -52,6 +52,8 @@ function buildHash(): string {
   const inputs = [
     ...files(join(ROOT, "web", "src"), /\.ts$/),
     ...files(join(ROOT, "harness"), /\.ts$/),
+    ...files(join(ROOT, "module"), /./),
+    ...files(join(ROOT, "tools"), /\.ts$/),
     join(ROOT, "web", "public", "coop.patch.json"),
     join(ROOT, "web", "public", "core", "mzcore.wasm"),
   ].sort();

@@ -26,6 +26,8 @@ export interface CoopPatch {
   /** The module's bytes, base64. */
   module: string;
   hooks: Hook[];
+  /** tools/module_source.ts's hash of what the module was built from. */
+  source?: string;
 }
 
 export const ROM_BASE = 0x08000000;

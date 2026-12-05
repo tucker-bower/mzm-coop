@@ -10,7 +10,11 @@ import { Progress } from "../../web/src/link/progress.ts";
 import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
 import * as G from "../../web/src/generated/game.ts";
-import { normalizeCode, newRoomCode } from "../../web/src/link/rtc.ts";
+import { normalizeCode, newRoomCode, inviteLink, codeFromHash } from "../../web/src/link/rtc.ts";
+import { moduleSourceHash } from "../../tools/module_source.ts";
+import type { CoopPatch } from "../../web/src/patch.ts";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export const tests: Test[] = [
   {
@@ -87,6 +91,26 @@ export const tests: Test[] = [
         assert.equal(normalizeCode(c.toLowerCase()), c);
       }
       assert.equal(normalizeCode(" ab-c 12o "), normalizeCode("ABC12O"));
+    },
+  },
+  {
+    // The patch is committed (GitHub can't build it: that needs the ROM), so check it's current.
+    name: "the committed patch is built from these sources",
+    run() {
+      const root = fileURLToPath(new URL("../..", import.meta.url));
+      const patch = JSON.parse(readFileSync(`${root}/web/public/coop.patch.json`, "utf8")) as CoopPatch;
+      assert.equal(patch.source, moduleSourceHash(root), "module/ changed since the patch was built: run module/build.sh");
+    },
+  },
+  {
+    name: "a join link carries the room code, and only a real code joins",
+    run() {
+      const code = newRoomCode();
+      const link = inviteLink(code, "https://example.org/mzm-coop/#OLDOLD");
+      assert.equal(link, `https://example.org/mzm-coop/#${code}`);
+      assert.equal(codeFromHash(new URL(link).hash), code);
+      assert.equal(codeFromHash("#" + code.toLowerCase()), code);
+      for (const h of ["", "#", "#ABC", "#ABCDEFG", "#ABCDE0", "#settings"]) assert.equal(codeFromHash(h), null, h);
     },
   },
   {

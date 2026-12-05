@@ -29,13 +29,15 @@ const URL = "http://localhost:8091/";
 const browser = await chromium.launch();
 const errors: string[] = [];
 
-async function open(): Promise<Page> {
+async function open(url = URL): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
-  await page.goto(URL);
+  await page.goto(url);
   await page.waitForSelector("#drop:not([hidden])", { timeout: 20000 });
+  const invited = await page.textContent("#drop-msg");
+  if (url.includes("#") && !invited?.includes("invited")) errors.push(`join link: the drop page says "${invited}"`);
   await page.setInputFiles("#file", ROM);
   await page.waitForSelector("#screen:not([hidden])", { timeout: 20000 });
   await page.waitForTimeout(1500);
@@ -91,14 +93,12 @@ if (process.argv.includes("--online")) {
   await keys(page, "Enter"); // Host online
   await page.waitForTimeout(1500);
   await shot(page, "09-host-wait");
-  const code: string = await page.evaluate(() => navigator.clipboard.readText());
-  console.log("room code:", code);
-  const guest = await open();
-  await keys(guest, "ArrowDown", "Enter"); // Join online
-  await page.waitForTimeout(300);
-  await guest.keyboard.type(code, { delay: 60 });
-  await shot(guest, "10-join-code");
-  await keys(guest, "Enter");
+  // The host copies a join link; the partner just opens it (and drops their ROM).
+  const invite: string = await page.evaluate(() => navigator.clipboard.readText());
+  console.log("join link:", invite);
+  if (!/#[A-HJ-NP-Z2-9]{6}$/.test(invite)) errors.push(`the host copied "${invite}", not a join link`);
+  const guest = await open(invite);
+  if (await guest.evaluate(() => location.hash)) errors.push("the join link's code stayed in the address bar");
   const t0 = Date.now();
   await guest.waitForTimeout(2000);
   await shot(guest, "11-join-wait");

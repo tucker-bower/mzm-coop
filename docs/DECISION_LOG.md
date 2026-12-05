@@ -90,3 +90,6 @@ Options: lockstep (impossible: two different players), per-sprite ownership (bes
 
 **D30: Shared enemies are always on** (owner, 2026-12-05)
 Fighting enemies together is the core of co-op, not an option, so there is no "Share enemies" setting. "Enemy health" stays, to tune the difficulty.
+
+**D31: Distributed as a website on GitHub Pages, with join links** (owner, 2026-12-05)
+Pick-up-and-play first. Options: a desktop app (downloads, installs, OS warnings, a build per OS), an emulator script (BizHawk or RetroArch set-up, what this project exists to avoid), our own server (cost, upkeep, and a legal target), or a static site. It's the static site: open a link, drop your ROM once (the browser keeps it), play. The host copies a join link (`…/mzm-coop/#K7QX2M`); the partner opens it and lands in the room, so there's nothing to type. GitHub Actions builds and publishes on every push to main. GitHub never has the game, so the rule is: commit only what CI can't build without the ROM. That's `web/public/coop.patch.json` (our module's bytes, made against the decompilation) and `web/src/generated/game.ts`; the patch records a hash of its sources, and test `the committed patch is built from these sources` fails when it's stale. The core is built in CI from the pinned mGBA and emsdk. No relay for strict networks until players need one (D11).

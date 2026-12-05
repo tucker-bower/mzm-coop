@@ -5,7 +5,8 @@ import { identify, kvGet, kvSet } from "../rom.ts";
 const $ = (id: string) => document.getElementById(id)!;
 const NOTE = { retail: "Metroid Zero Mission (USA)", other: "Zero Mission (USA), randomized or modified" };
 
-export async function getRom(): Promise<{ rom: Uint8Array; note: string }> {
+/** `invited`: opened from a join link, so say the ROM is all that stands between them and the game. */
+export async function getRom(invited = false): Promise<{ rom: Uint8Array; note: string }> {
   const stored = await kvGet<Uint8Array>("rom");
   if (stored) {
     const rom = new Uint8Array(stored);
@@ -14,6 +15,7 @@ export async function getRom(): Promise<{ rom: Uint8Array; note: string }> {
   }
   const drop = $("drop");
   const msg = $("drop-msg");
+  if (invited) msg.textContent = "Your partner invited you. Drop your ROM and you'll join their room.";
   drop.hidden = false;
   return new Promise((resolve) => {
     const take = async (file: File) => {

@@ -5,12 +5,18 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MGBA_COMMIT=134f58970928c8459f628e931f8ce00e70c4912f   # pinned (D5)
+EMSDK_VERSION=7.0.3   # pinned: .github/workflows/pages.yml installs the same
 SRC="$ROOT/.env/src/mgba"
 BUILD="$SRC/build-wasm"
 OUT="$ROOT/web/public/core"
 
-export PATH="$HOME/emsdk/upstream/emscripten:$HOME/emsdk:$PATH"
-export EM_CONFIG="${EM_CONFIG:-$HOME/emsdk/.emscripten}"
+# A local emsdk in ~/emsdk (scripts/bootstrap.sh); in CI, emcc is already on PATH.
+if [ -d "$HOME/emsdk" ] && ! command -v emcc >/dev/null; then
+  export PATH="$HOME/emsdk/upstream/emscripten:$HOME/emsdk:$PATH"
+  export EM_CONFIG="${EM_CONFIG:-$HOME/emsdk/.emscripten}"
+fi
+
+emcc --version | head -1 | grep -q " $EMSDK_VERSION " || echo "warning: emsdk isn't $EMSDK_VERSION; the core may differ from the tested one" >&2
 
 if [ "${1:-}" = "--clean" ]; then rm -rf "$BUILD"; fi
 if [ ! -d "$SRC" ]; then

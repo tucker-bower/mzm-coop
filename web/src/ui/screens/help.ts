@@ -14,7 +14,7 @@ const HELP: Record<string, string> = {
     "Keyboard: arrows to move, X jump (A), Z shoot (B), A and S for L and R, Enter is Start, Backspace is Select.\n" +
     "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.",
   Online:
-    "The host gets a room code; the partner types it in. Play goes directly between you, with no server of ours.\n" +
+    "The host gets a join link to send (or a room code to type in). Play goes directly between you, with no server of ours.\n" +
     "If you can't connect: both of you try another network (a phone's hotspot works), or turn off a VPN. Some workplace and school networks block direct connections.",
   About:
     "Zero Mission Co-op " + VERSION + ". Built on the metroidret decompilation of Metroid Zero Mission, and mGBA by endrift. " +

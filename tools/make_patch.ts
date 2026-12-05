@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { applyPatch, ROM_BASE, type CoopPatch, type Hook } from "../web/src/patch.ts";
 import { COOP_ROM_BASE } from "../web/src/link/mailbox.ts";
 import { GM_INGAME, GM_COUNT } from "../web/src/generated/game.ts";
+import { moduleSourceHash } from "./module_source.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, ".env/out/module");
@@ -95,6 +96,7 @@ const patch: CoopPatch = {
   base,
   module: Buffer.from(mod).toString("base64"),
   hooks,
+  source: moduleSourceHash(ROOT),
 };
 writeFileSync(join(ROOT, "web/public/coop.patch.json"), JSON.stringify(patch, null, 1) + "\n");
 

@@ -17,7 +17,7 @@ AI writes this code, as it did for [SOTN Co-op](https://github.com/tucker-bower/
 
 1. Open the page in a desktop browser. Phones come later, with touch controls or a controller.
 2. Drop your `.gba` on the page, or choose the file. The page checks which version it is. It never uploads it; your ROM stays on your device.
-3. **Host** to get a short room code, then send it to your friend. Your friend chooses **Join** and types it in. For **couch co-op**, plug in two controllers and choose **Couch** instead.
+3. **Host** online and send your friend the join link it copies for you. They open it and they're in (the first time, they drop in their own ROM). Or read them the six-character room code to type under **Join**. For **couch co-op**, plug in two controllers and choose **Couch** instead.
 4. Play. Your partner appears in your game as a second Samus, with a suit colour of their own.
 
 You need your own copy of the game: *Metroid: Zero Mission* (USA), SHA-1 `5de8536afe1f0078ee6fe1089f890e8c7aa0a6e8`. We can't give you the game, and we never distribute game data. Randomizers start from the same USA ROM, so the one file covers both.

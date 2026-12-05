@@ -16,7 +16,7 @@ else miss node "install Node.js 22+"; fi
 for t in git make python3 arm-none-eabi-gcc; do
   have "$t" && ok "$t" || miss "$t" "install it (Debian/Ubuntu: apt install git make python3 gcc-arm-none-eabi)"
 done
-[ -x "$HOME/emsdk/upstream/emscripten/emcc" ] && ok "emsdk" || miss emsdk "only to rebuild the core: git clone https://github.com/emscripten-core/emsdk ~/emsdk && ~/emsdk/emsdk install latest && ~/emsdk/emsdk activate latest"
+[ -x "$HOME/emsdk/upstream/emscripten/emcc" ] && ok "emsdk" || miss emsdk "only to rebuild the core: git clone https://github.com/emscripten-core/emsdk ~/emsdk && ~/emsdk/emsdk install 7.0.3 && ~/emsdk/emsdk activate 7.0.3 (core/build.sh pins it)"
 [ -d "$ROOT/node_modules/esbuild" ] && ok "npm packages" || miss "npm packages" "npm install"
 
 echo "inputs"

@@ -9,6 +9,7 @@ import { getRom } from "./ui/rom_drop.ts";
 import { MainMenu, SettingsScreen, HelpScreen, MessageScreen } from "./ui/screens/index.ts";
 import { load as loadSettings } from "./settings.ts";
 import { Lobby } from "./play/lobby.ts";
+import { codeFromHash } from "./link/rtc.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -20,7 +21,10 @@ async function main(): Promise<void> {
   const core: Core = await loadCore(mod.default);
   $("loading").hidden = true;
 
-  const { rom, note } = await getRom();
+  // A join link (`#K7QX2M`): straight into the partner's room once the ROM is in.
+  let invited = codeFromHash(location.hash);
+  if (invited) history.replaceState(null, "", location.pathname + location.search);
+  const { rom, note } = await getRom(invited !== null);
   let coopRom: Uint8Array;
   try {
     coopRom = applyPatch(rom, patch);
@@ -40,6 +44,8 @@ async function main(): Promise<void> {
   window.addEventListener("keydown", () => app.audio.resume());
   const lobby = new Lobby(app, core, coopRom, await sha1(coopRom));
 
+  if (invited) await lobby.online(false, invited);
+  invited = null;
   for (;;) {
     const choice = await app.run(new MainMenu(note));
     if (choice === "solo") await lobby.solo();
