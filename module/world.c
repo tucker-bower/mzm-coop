@@ -11,13 +11,19 @@
 #include "constants/game_state.h"
 #include "structs/connection.h"
 #include "structs/game_state.h"
+#include "color_fading.h"
+#include "constants/color_fading.h"
+#include "constants/cutscene.h"
+#include "structs/cutscene.h"
 extern const struct Door* sAreaDoorsPointers[]; /* declared in connection.c only */
 
 #define AREAS MAX_AMOUNT_OF_AREAS
 
-/* area, room, door (0xFF: the room's first door that isn't to another area). */
+/* area, room, door (0xFF: the room's first door that isn't to another area), cutscene.
+ * room 0xFF: the door's own room. A cutscene plays on the way, as a door or an elevator
+ * plays one: the screen fades, the cutscene runs, then the room loads (D35). */
 void CoopWarp(const u8* arg) {
-    u32 area = arg[0], room = arg[1], door = arg[2], i, any = UCHAR_MAX;
+    u32 area = arg[0], room = arg[1], door = arg[2], cutscene = arg[3], i, any = UCHAR_MAX;
     const struct Door* d;
     const u8* p;
 
@@ -49,8 +55,20 @@ void CoopWarp(const u8* arg) {
             return;
         }
     }
+    if (room == UCHAR_MAX) {
+        if (door == UCHAR_MAX) {
+            return;
+        }
+        room = ((const struct Door*) ((const u8*) sAreaDoorsPointers[area] + door * COOP_DOOR_STRIDE))->sourceRoom;
+    }
     gCurrentArea = area;
     gCurrentRoom = room;
     gLastDoorUsed = door;
+    if (cutscene != 0 && cutscene < CUTSCENE_COUNT) {
+        gCurrentCutscene = cutscene;
+        ColorFadingStart(COLOR_FADING_CANCEL);
+        gSubGameMode1 = SUB_GAME_MODE_LOADING_ROOM;
+        return;
+    }
     gSubGameMode1 = 0;
 }

@@ -2,10 +2,11 @@
 // header in the ROM, so it is written once, in C; test `mailbox layout` checks it.
 // The host writes only this struct; the module changes the game (D25).
 import type { Game } from "../core.ts";
+import { COOP_SELF_BOSS } from "../generated/game.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 6;
+export const COOP_VERSION = 7;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -41,6 +42,7 @@ export interface Layout {
   offSharedMask: number;
   offPartnerShotOam: number;
   offShotCount: number;
+  offSelfFlags: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -48,7 +50,7 @@ export const FIELDS = [
   "offSelf", "offPartner", "samusSize", "offValid", "offArea", "offRoom", "offPalette",
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
   "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
-  "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount",
+  "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -77,6 +79,8 @@ export interface Presence {
   y: number;
   camX: number;
   camY: number;
+  /** A living boss is in the room (COOP_SELF_BOSS). */
+  boss: boolean;
 }
 
 /** A message in a ring: a type and up to seven byte arguments. */
@@ -243,6 +247,7 @@ export class Mailbox {
       y: u16(l.offDataY),
       camX: u16(l.offCamX),
       camY: u16(l.offCamY),
+      boss: (bytes[l.offSelfFlags] & COOP_SELF_BOSS) !== 0,
     };
   }
 }

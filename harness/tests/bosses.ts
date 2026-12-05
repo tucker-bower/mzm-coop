@@ -114,20 +114,24 @@ function fightTest(f: Fight): Test {
 export const tests: Test[] = [
   ...FIGHTS.map(fightTest),
   {
-    name: "bosses: coming in late, your boss catches up with the partner's on their next hit",
+    name: "bosses: coming back in, your boss catches up with the partner's on their next hit",
     async run() {
       needRom();
       const f = FIGHTS[0];
       const p = await linkedPair();
-      // A fights Kraid alone (B is elsewhere: nothing is sent) and takes 100 off.
+      // A goes in to Kraid, which brings B (together.ts); B leaves, and A fights on alone.
+      // (Or B was busy when A came in, and came later.)
       warp(p.a.game, f.area, f.room, 0xff, () => p.step());
       p.run(90);
+      warp(p.b.game, 0, 4, 0xff, () => p.step());
+      p.run(30);
       const slot = target(p.a.game, f)!.slot;
       const full = healthAt(p.a.game, slot);
+      const bossIn = p.b.enemies.stats.bossIn;
       hit(p.a.game, slot, 100);
       p.run(5);
-      assert.equal(p.b.enemies.stats.bossIn, 0, "apart: nothing sent");
-      // B walks in to a fresh Kraid of their own.
+      assert.equal(p.b.enemies.stats.bossIn, bossIn, "apart: nothing sent");
+      // B walks back in to a fresh Kraid of their own.
       warp(p.b.game, f.area, f.room, 0xff, () => p.step());
       p.run(90);
       assert.notEqual(p.b.enemies.role, G.COOP_ROLE_ALONE, "together");
@@ -136,6 +140,7 @@ export const tests: Test[] = [
       p.run(6);
       assert.equal(healthAt(p.b.game, slot), full - 101, "B's Kraid took A's lower health");
       assert.equal(healthAt(p.a.game, slot), full - 101, "A's is as it was");
+      assert.equal(p.a.together.stats.pulls + p.b.together.stats.pulls, 1, "coming back in pulls no one");
       p.done();
     },
   },

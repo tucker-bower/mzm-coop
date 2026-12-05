@@ -70,6 +70,7 @@ void CoopApplyHit(const u8* arg);
 void CoopBossesReset(void);
 void CoopBossesFrame(void);
 void CoopApplyBossHit(const u8* arg);
+boolu32 CoopBossHere(void);
 
 /* world.c */
 void CoopWarp(const u8* arg);

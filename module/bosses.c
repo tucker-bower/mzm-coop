@@ -60,6 +60,17 @@ static u32 Kind(const struct SpriteData* s) {
     return (s->properties & SP_SECONDARY_SPRITE) ? COOP_BOSS_SECONDARY : 0;
 }
 
+/* Whether a living boss is in the room: entering one brings the partner (D35). */
+boolu32 CoopBossHere(void) {
+    u32 i;
+    for (i = 0; i < COOP_SPRITES; i++) {
+        if (Boss(i) && gSpriteData[i].health != 0 && !(gSpriteData[i].properties & SP_DESTROYED)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 void CoopBossesReset(void) {
     u32 i;
     for (i = 0; i < COOP_SPRITES; i++) {

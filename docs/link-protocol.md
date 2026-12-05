@@ -1,6 +1,6 @@
 # Link protocol
 
-What two games say to each other. Version `PROTOCOL = 3` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
+What two games say to each other. Version `PROTOCOL = 4` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
 
 ## Channels
 
@@ -23,6 +23,8 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 | `item` | `area, room, type, x, y` | A new entry in this game's collected-items list ("Share tanks") |
 | `hit` | `a`: `[slot, spriteId, damage lo, damage hi, flags, area, room]` (`COOP_HIT_*` flags: killed, frozen, taken, secondary) | A guest's Samus hurt, killed, froze or picked up one of the authority's sprites (M4) |
 | `boss` | `a`: `[slot \| flags, spriteId, damage lo, damage hi, health lo, health hi, room]` (`COOP_BOSS_*` flags: secondary, killed) | Either player's Samus hit their copy of a boss while both are in its room; the other takes it off theirs, down to the lower health (M6) |
+| `pull` | `a`: `[area, door, scene]` | This player came into a boss room, or a scene started on the way into one: come too, by this door, playing the scene on the way (0: none) (D35) |
+| `pulled` | `ok` | The answer: coming, or busy |
 | `abil` | `bits`: `[beams, beamsOn, suit, suitOn]`, owned and switched on | This game's abilities grew ("Share upgrades") |
 | `sync` | `items`: `[area, room, type, x, y][]`, `bits` | On link: everything this game has, so a late or returning partner catches up |
 
@@ -32,7 +34,7 @@ Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 
 | Type | Byte 0 | Then |
 |---|---|---|
-| PRES | 1 | u32 module frame, u16 frames in this room, u8 enemies verdict (from the senior: 0 apart, 1 senior runs the room, 2 junior does), then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header) |
+| PRES | 1 | u32 sequence (the host's own, D34), u16 frames in this room, u8 enemies verdict (from the senior: 0 apart, 1 senior runs the room, 2 junior does), u8 the scene playing (`gCurrentCutscene`, D35), then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header) |
 | PING | 2 | f64 sender's `performance.now()` |
 | PONG | 3 | the PING's f64, echoed |
 | SNAP | 4 | The room authority's shared sprites, every frame: u32 seq (its module frame), u8 area, room, spriteset, pad, u32 slot mask, then 56 bytes per slot in the mask. The newest is kept |

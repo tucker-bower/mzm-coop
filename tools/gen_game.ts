@@ -18,7 +18,7 @@ const ADDRESSES = [
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",
   "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sAreaDoorsPointers", "gSubGameMode3",
-  "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot", "gEventsTriggered",
+  "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot", "gEventsTriggered", "gCurrentCutscene", "gFrameCounter16Bit",
 ];
 
 /** Object sizes from the game's ELF, for test `struct sizes`: agbcc's layout, not GCC's. */

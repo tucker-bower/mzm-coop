@@ -162,6 +162,13 @@ export class Session implements Screen<SessionEnd> {
       const ox = this.stacked ? 0 : i * 240, oy = this.stacked ? i * 160 : 0;
       s.blitGame(seat.host.game.video(), ox, oy, 240, 160, this.menu ? 0.45 : 0);
       this.drawFinder(s, seat, ox, oy);
+      if (seat.host.together.held) {
+        // The game is held for the partner (D35): say so, or it looks frozen.
+        const t = `WAITING FOR ${(seat.host.partner?.name ?? "your partner").toUpperCase()}…`;
+        const tw = s.textWidth(t);
+        s.fill(ox + 120 - tw / 2 - 6, oy + 4, tw + 12, 16, [0, 0, 0], 0.65);
+        s.text(t, ox + 120 - tw / 2, oy + 4, "title");
+      }
     });
     if (this.seats.length === 2 && !this.stacked) s.fill(239, 0, 2, 160, [0, 0, 0]);
     if (app.settings.player.showFps) {

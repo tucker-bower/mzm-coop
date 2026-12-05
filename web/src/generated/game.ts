@@ -29,6 +29,8 @@ export const sCharacterWidths = 0x0840d7b0;
 export const sSpritesGraphicsPointers = 0x0875ebf8;
 export const gNextOamSlot = 0x03001382;
 export const gEventsTriggered = 0x02037e00;
+export const gCurrentCutscene = 0x0300007d;
+export const gFrameCounter16Bit = 0x03000002;
 
 /** Sizes of game objects in bytes, as the game was built (agbcc). */
 export const GAME_SIZES: Record<string, number> = {
@@ -70,6 +72,16 @@ export const COOP_ITEM_REFILL = 1;
 export const COOP_ROLE_ALONE = 0;
 export const COOP_ROLE_AUTHORITY = 1;
 export const COOP_ROLE_GUEST = 2;
+export const COOP_SELF_BOSS = 1;
+export const CUTSCENE_ENTER_TOURIAN = 10;
+export const CUTSCENE_INTRO_TEXT = 1;
+export const CUTSCENE_KRAID_RISING = 5;
+export const CUTSCENE_MECHA_RIDLEY_SEES_SAMUS = 13;
+export const CUTSCENE_MOTHER_BRAIN_CLOSE_UP = 4;
+export const CUTSCENE_RIDLEY_IN_SPACE = 7;
+export const CUTSCENE_RIDLEY_LANDING = 8;
+export const CUTSCENE_RIDLEY_SPAWNING = 9;
+export const CUTSCENE_STATUE_OPENING = 6;
 export const DOOR_SIZE = 9;
 export const DOOR_STRIDE = 12;
 export const EQUIPMENT_SIZE = 20;

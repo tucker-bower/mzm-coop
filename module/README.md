@@ -12,7 +12,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's, as the game draws its own |
 | `bosses.c` | Shared bosses: reporting our hits on a boss, taking the partner's off ours (D33) |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
-| `world.c` | `CoopWarp`: any room, through the game's own room load |
+| `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35) |
 | `hooks.s` | The two hook stubs and their chain slots |
 | `exports.c` | Not linked: struct offsets and enum values for `generated/game.ts` |
 | `module.ld` | Where code and RAM go |

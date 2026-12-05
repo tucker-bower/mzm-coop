@@ -8,6 +8,7 @@ import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
 import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
+import { Together, WAIT, type TogetherMsg, type Now } from "../../web/src/link/together.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
 import * as G from "../../web/src/generated/game.ts";
 import { normalizeCode, newRoomCode, inviteLink, codeFromHash } from "../../web/src/link/rtc.ts";
@@ -271,7 +272,7 @@ export const tests: Test[] = [
       const mb = { setEnemies: (role: number) => roles.push(role), frame: 0 } as never;
       const game = { readBytes: () => new Uint8Array(G.SPRITE_SLOTS * G.SPRITE_SIZE), read8: () => 0 } as never;
       const rules = { enemyHealth: 200 };
-      const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0 });
+      const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0, boss: false });
       const senior = new EnemySync(), junior = new EnemySync();
       // The junior has been in room 4 for 100 frames when the senior arrives.
       for (let i = 0; i < 100; i++) junior.step(game, mb, at(4), at(3), 0, Verdict.APART, false, rules);
@@ -316,4 +317,112 @@ export const tests: Test[] = [
       assert.equal(taken(), first, "an older one is dropped");
     },
   },
+  {
+    name: "together: a pull is a small, checked message",
+    run() {
+      assert.ok(parseReliable(JSON.stringify({ t: "pull", a: [1, 72, 5] })));
+      assert.equal(parseReliable(JSON.stringify({ t: "pull", a: [1, 72] })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "pull", a: [1, 72, 300] })), null);
+      assert.ok(parseReliable(JSON.stringify({ t: "pulled", ok: false })));
+      assert.equal(parseReliable(JSON.stringify({ t: "pulled", ok: 1 })), null);
+    },
+  },
+  {
+    name: "together: a boss room pulls the partner in, and the game waits for them (or not for ever)",
+    run() {
+      const sent: TogetherMsg[] = [];
+      const t = new Together();
+      t.send = (m) => sent.push(m);
+      const mb = {} as never;
+      const at = (room: number, boss = false, valid = true) => ({ valid, area: 1, room, x: 0, y: 0, camX: 0, camY: 0, boss });
+      const now = (me: ReturnType<typeof at>, partner: ReturnType<typeof at> | null, scene = 0, partnerScene = 0): Now =>
+        ({ scene, me, partner, partnerScene, area: 1, door: 72 });
+      t.step(now(at(29), at(29)), mb, true);
+      assert.equal(sent.length, 0, "no boss: nothing");
+      t.step(now(at(30, true), at(29)), mb, true);
+      assert.deepEqual(sent, [{ t: "pull", a: [1, 72, 0] }], "into Kraid's room by door 72");
+      assert.ok(t.held, "and waits");
+      t.step(now(at(30, true), at(29, false, false)), mb, false);
+      assert.ok(t.held, "still on the way");
+      t.receive({ t: "pulled", ok: true });
+      t.step(now(at(30, true), at(30)), mb, false);
+      assert.ok(!t.held, "here: on we go");
+      // Pausing in the room isn't coming in again.
+      t.step(now(at(30, true, false), at(30)), mb, true);
+      t.step(now(at(30, true), at(28)), mb, true);
+      assert.equal(sent.length, 1, "no second pull");
+      // Out and back in: a pull, which a busy partner turns down.
+      t.step(now(at(29), at(28)), mb, true);
+      t.step(now(at(30, true), at(28)), mb, true);
+      assert.ok(t.held);
+      t.receive({ t: "pulled", ok: false });
+      assert.ok(!t.held, "turned down: on alone");
+      // A partner who never answers: the wait ends.
+      t.step(now(at(29), at(28)), mb, true);
+      t.step(now(at(30, true), at(28)), mb, true);
+      for (let i = 0; i < WAIT.answer && t.held; i++) t.step(now(at(30, true), at(28)), mb, false);
+      assert.ok(!t.held, "the wait has a limit");
+      // No partner at all: no pull.
+      const n = sent.length;
+      t.step(now(at(29), null), mb, true);
+      t.step(now(at(30, true), null), mb, true);
+      assert.equal(sent.length, n);
+    },
+  },
+  {
+    name: "together: a pulled player goes once in play, unless in their own fight or scene",
+    run() {
+      const sent: TogetherMsg[] = [];
+      const cmds: number[][] = [];
+      const t = new Together();
+      t.send = (m) => sent.push(m);
+      const mb = { command: (...a: number[]) => cmds.push(a) } as never;
+      const me = (valid: boolean, boss = false) => ({ valid, area: 0, room: 4, x: 0, y: 0, camX: 0, camY: 0, boss });
+      const partner = { ...me(true), area: 1, room: 30 };
+      const now = (m: ReturnType<typeof me>, scene = 0): Now => ({ scene, me: m, partner, partnerScene: 0, area: 0, door: 3 });
+      t.step(now(me(true)), mb, true);
+      t.receive({ t: "pull", a: [1, 72, 5] });
+      t.step(now(me(false)), mb, true);
+      assert.equal(cmds.length, 0, "mid-door: wait for play");
+      t.step(now(me(true)), mb, true);
+      assert.deepEqual(cmds, [[G.COOP_CMD_WARP, 1, 0xff, 72, 5]], "warped, with the scene");
+      assert.deepEqual(sent, [{ t: "pulled", ok: true }]);
+      // It doesn't pull the puller back into the scene the pull started.
+      t.step(now(me(false), 5), mb, true);
+      assert.equal(sent.length, 1, "no pull back");
+      t.step(now(me(true)), mb, true);
+      // In our own boss fight: no.
+      t.receive({ t: "pull", a: [1, 72, 0] });
+      t.step(now(me(true, true)), mb, true);
+      assert.deepEqual(sent.at(-1), { t: "pulled", ok: false });
+      // In a scene of our own: no.
+      t.receive({ t: "pull", a: [1, 72, 0] });
+      t.step(now(me(false), G.CUTSCENE_RIDLEY_IN_SPACE), mb, true);
+      assert.deepEqual(sent.at(-1), { t: "pulled", ok: false });
+      assert.equal(cmds.length, 1);
+    },
+  },
+  {
+    name: "together: at a shared scene's end, the first out waits for the other",
+    run() {
+      const t = new Together();
+      t.send = () => {};
+      const p = { valid: false, area: 1, room: 30, x: 0, y: 0, camX: 0, camY: 0, boss: false };
+      const now = (scene: number, partnerScene: number): Now => ({ scene, me: p, partner: p, partnerScene, area: 1, door: 72 });
+      const K = G.CUTSCENE_KRAID_RISING;
+      t.step(now(K, K), {} as never, true);
+      assert.ok(!t.held, "both in it: nothing to wait for");
+      t.step(now(0, K), {} as never, true);
+      assert.ok(t.held, "ours ended first");
+      t.step(now(0, K), {} as never, false);
+      assert.ok(t.held);
+      t.step(now(0, 0), {} as never, false);
+      assert.ok(!t.held, "theirs ended: on together");
+      // A scene of one's own (the intro) is never waited for.
+      t.step(now(G.CUTSCENE_INTRO_TEXT, 0), {} as never, true);
+      t.step(now(0, 0), {} as never, true);
+      assert.ok(!t.held);
+    },
+  },
 ];
+

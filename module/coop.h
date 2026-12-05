@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 6
+#define COOP_VERSION 7
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -48,6 +48,7 @@ enum CoopRole {
 
 /* Option bits the host sets each frame. */
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
+#define COOP_SELF_BOSS (1 << 0) /* a living boss is in this player's room (bosses.c) */
 
 /* Commands, host to game. arg[] by command: */
 enum CoopCommand {
@@ -55,7 +56,7 @@ enum CoopCommand {
     COOP_CMD_SESSION,   /* a file just started: forget what was reported, report it all again */
     COOP_CMD_ABILITIES, /* beams, beamsOn, suit, suitOn: owned and switched on (OR'd in) */
     COOP_CMD_ITEM,      /* area, room, type, x, y, flags: an item the partner took (COOP_ITEM_*) */
-    COOP_CMD_WARP,      /* area, room, door (0xFF: the room's first door within the area) */
+    COOP_CMD_WARP,      /* area, room (0xFF: the door's), door (0xFF: the room's first), cutscene to play on the way (0: none) */
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
     COOP_CMD_BOSS_HIT,  /* slot | COOP_BOSS_*, spriteId, damage lo, hi, their health lo, hi, room: on their copy */
 };
@@ -117,7 +118,8 @@ struct CoopSamus {
     struct SamusPhysics physics; /* ROM pointers: valid in both games, which run the same ROM */
     u16 palette[32];
     u8 shotCount;     /* shot[0..shotCount) are this player's projectiles */
-    u8 pad[3];
+    u8 flags;         /* COOP_SELF_* */
+    u8 pad[2];
     struct CoopShot shot[COOP_SHOTS];
 };
 
@@ -194,6 +196,7 @@ struct CoopHeader {
     u16 offSharedMask;
     u16 offPartnerShotOam;
     u16 offShotCount;
+    u16 offSelfFlags;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)
