@@ -6,7 +6,7 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 |---|---|---|
 | M0 | Core, page and toolchain | **Done.** mGBA in wasm; ROM drop, patch and play in the browser; module runs through two hooks; determinism test |
 | M1 | Link and presence | **Done, prototype.** Online (WebRTC + room codes, two browser tabs linked in the smoke test), couch (two games, two devices), solo. The partner's Samus is drawn in your game when you share a room; the finder shows where she is otherwise. Not yet: partner on the map screen |
-| M2 | Shared progression | Not started. Settings for it exist, marked SOON |
+| M2 | Shared progression | **Started.** Upgrades, tanks and "items taken once" are shared, live, with settings to turn each off (4 tests; B really morphs with A's Morph Ball). Not yet: the map, bosses and events, catch-up for a partner who joins later, a real pickup in a test (they write RAM as the pickup code does) |
 | M3 | Warp, revives, joint saves | — |
 | M4 | Shared rooms: same enemies | — |
 | M5 | The partner as a real second Samus | — |
@@ -21,3 +21,5 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 - **Couch needs a controller for player 2.** Two players on one keyboard isn't offered.
 - **Controls aren't rebindable yet.** The Controls page lists the defaults.
 - **The partner isn't drawn during door transitions or on the map.**
+- **A shared suit may keep the old colours until the next room**, since the game sets Samus's palette at pickup.
+- **Progress made while apart isn't caught up:** gains are sent as they happen. If your partner joins after you've found things, they don't get them yet.

@@ -60,3 +60,9 @@ A savestate holds the CPU's place inside the module's code. After the module is 
 
 **D20: Node runs the TypeScript directly; esbuild bundles the page** (agent-default, 2026-12-05)
 Node 22's type stripping runs `.ts` with no build step for the harness and tools, which rules out TypeScript-only syntax such as parameter properties. esbuild bundles the page in milliseconds. `tsc --noEmit` is the type check.
+
+**D21: Progression is shared by watching results, sent as one-time gains** (agent-default, 2026-12-05)
+Options: hook each pickup routine in the module, or watch `gEquipment` and the collected-items list from the host between frames. Watching results needs no new hooks, and works whatever a randomizer placed where: we never need to know what an item *is*, only what it gave. A gain is the rise in capacity or the new bits, sent once and then counted as seen on both sides, so there's no echo. Collected-item locations are shared separately ("Items taken once"), so a tank one player takes is gone for the other and can't be double-counted. Energy and ammo stay each player's own (D13). Losses are never sent, so the Zero Suit section and reloads don't spread.
+
+**D22: "Items taken once" split from "Share the world"** (agent-default, 2026-12-05)
+"Share the world" promised bosses, hatches and events, which aren't built. Rather than ship it half-working, the part that is built became its own setting, and "Share the world" stays SOON.

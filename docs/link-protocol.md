@@ -20,6 +20,8 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 | `rules` | `rules`: changed adventure settings | Host changed settings live |
 | `chat` | `text` | Reserved |
 | `bye` | `reason?` | Leaving |
+| `gain` | `energy, missiles, supers, pbs` (capacity added), `beams, beamsOn, suit, suitOn` (bits newly owned and newly switched on) | This player's capacity or upgrades went up by themselves (not from the partner). Sent once |
+| `loc` | `area, room, type, x, y` | A new entry in this game's collected-items list |
 
 Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 
@@ -37,6 +39,8 @@ PRES goes every frame (~250 bytes, ~15 KB/s). The receiver keeps only the newest
 
 `hostRoom(code)` and `joinRoom(code)` meet on the ntfy.sh topic `mzmc` + the first 12 bytes, in hex, of SHA-256(`"mzm-coop/" + code`). The joiner posts an offer, and the host answers. ICE is gathered fully before sending (non-trickle). Joining gives up after 25 s, and a silent link after 20 s, each with a message saying what to try.
 
-## Planned (M2 on)
+## Progression (M2, `web/src/link/progress.ts`)
 
-Progression events on the reliable channel: `item` (an upgrade or tank, by the game's own IDs), `map`, `event`, `boss`. Each is idempotent, so a repeat or a late joiner's catch-up is harmless.
+`gain` is applied once and then counted as seen, so it never echoes back. Capacity is added, capped at the game's limits; current ammo and energy are only topped up with "Tanks refill: Both". Bits are ORed in, so owned-but-unknown items (Plasma, Space Jump, Gravity before the full suit) stay unknown for both. `loc` is skipped if the location is already in the list, so it's idempotent. Both wait until the receiver is in play.
+
+Planned: `map`, `event`, `boss`, and a catch-up when a partner joins mid-game.

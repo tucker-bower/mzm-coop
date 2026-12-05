@@ -31,16 +31,18 @@ export const ADVENTURE: SettingDef[] = [
     help: "Your partner's Samus appears in your game when you're in the same room." },
   { id: "partnerHud", page: "Co-op", label: "Partner finder", kind: toggle, default: 1, live: true,
     help: "Shows where your partner is, and how far, when they're in another room." },
-  { id: "shareAbilities", page: "Co-op", label: "Share upgrades", kind: toggle, default: 1, live: false,
+  { id: "shareAbilities", page: "Co-op", label: "Share upgrades", kind: toggle, default: 1, live: true,
     help: "Suits, beams, bombs and boots one of you finds are both of yours." },
-  { id: "shareTanks", page: "Co-op", label: "Share tanks", kind: toggle, default: 1, live: false,
+  { id: "shareTanks", page: "Co-op", label: "Share tanks", kind: toggle, default: 1, live: true,
     help: "Energy, missile, super missile and power bomb tanks raise both your maximums." },
   { id: "shareMap", page: "Co-op", label: "Share the map", kind: toggle, default: 1, live: false,
     help: "Rooms either of you explores show on both maps." },
+  { id: "shareItems", page: "Co-op", label: "Items taken once", kind: toggle, default: 1, live: true,
+    help: "A tank or upgrade one of you takes is gone from both worlds. Off: you can each take each one, and both get both." },
   { id: "shareWorld", page: "Co-op", label: "Share the world", kind: toggle, default: 1, live: false,
     help: "Bosses beaten, hatches opened and events are the same in both games." },
   { id: "refillBoth", page: "Co-op", label: "Tanks refill", kind: { type: "choice", options: [
-    { value: 0, label: "Finder" }, { value: 1, label: "Both" }] }, default: 0, live: false,
+    { value: 0, label: "Finder" }, { value: 1, label: "Both" }] }, default: 0, live: true,
     help: "Who a tank refills: the one who found it, or both of you." },
   { id: "warp", page: "Co-op", label: "Warp to partner", kind: toggle, default: 1, live: false,
     help: "On the map, press R to warp to your partner's side." },
@@ -82,7 +84,7 @@ export const BUILT_IN_PRESETS: Preset[] = [
   { name: "Co-op", builtIn: true, values: defaults() },
   { name: "Casual", builtIn: true, values: { ...defaults(), enemyHealth: 100, damageTaken: 50, refillBoth: 1 } },
   { name: "Hunter", builtIn: true, values: { ...defaults(), enemyHealth: 300, damageTaken: 150, revive: 0, difficulty: 1 } },
-  { name: "Just visiting", builtIn: true, values: { ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, enemyHealth: 100 } },
+  { name: "Just visiting", builtIn: true, values: { ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, shareItems: 0, enemyHealth: 100 } },
 ];
 
 /** A preset as a short code to paste to a friend: base64 of only the values that differ from the defaults. */

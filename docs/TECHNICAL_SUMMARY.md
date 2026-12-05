@@ -22,6 +22,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 - **Patch** (`tools/make_patch.ts` writes `web/public/coop.patch.json`; `web/src/patch.ts` applies it): pads the ROM to a whole MB, places the module, and swaps each hook's pointer, keeping the old one in the module's chain slot.
 - **Mailbox** (`web/src/link/mailbox.ts`): the module's header at 0x08C00000 lists the offsets of every field, so the host reads them rather than hard-coding them.
 - **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, writes the options, sends this player's presence and a ping each second, and writes the newest partner presence (tinted to their suit colour) into the mailbox. A partner unheard for two seconds is cleared.
+- **Progress** (`web/src/link/progress.ts`): watches `gEquipment` and the collected-items list between frames, sends what this player gained, and applies the partner's gains when the game is next in play (M2).
 - **Link** (`web/src/link/`): `protocol.ts` defines the messages and `localPair()`; `rtc.ts` is WebRTC with ntfy.sh signalling. See [link-protocol.md](link-protocol.md).
 - **Page** (`web/src/main.ts`, `ui/`, `play/`): the ROM drop, the app loop, menus and the play session.
 
@@ -48,6 +49,6 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 
 ## Testing
 
-- `npm test` (`harness/run.ts`): 14 tests in Node, headless, at about 40× real time. Pure ones need nothing. Game ones need `roms/mzm_us.gba` and are skipped without it.
+- `npm test` (`harness/run.ts`): 18 tests in Node, headless, at about 40× real time. Pure ones need nothing. Game ones need `roms/mzm_us.gba` and are skipped without it.
 - `npm run smoke` (`tools/browser_smoke.ts`): drives the built page in headless Chromium and saves screenshots to `.env/out/web/`. With `-- --online` it links two tabs through the real signalling server.
 - `npm run typecheck`.

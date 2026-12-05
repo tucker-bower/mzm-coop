@@ -1,6 +1,8 @@
 // The host: runs once per frame beside each game, between frames. It reads the game's
-// mailbox, sends this player's presence, and writes the partner's in. The game never
-// touches the network, and the host never touches game state outside the mailbox.
+// mailbox, sends this player's presence, and writes the partner's in. It also trades
+// finds (progress.ts), which is the one place it writes the game's own state. The game
+// never touches the network.
+import { Progress, describeGain } from "./progress.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -26,11 +28,22 @@ export class CoopHost {
   private pingSent = 0;
   frames = 0;
   onReliable: (m: Reliable) => void = () => {};
+  readonly progress: Progress;
+  /** Things to tell the player ("Partner found the Long Beam"), taken by the session. */
+  notes: string[] = [];
 
   constructor(game: Game, rules: Values) {
     this.game = game;
     this.mailbox = Mailbox.of(game);
     this.rules = rules;
+    this.progress = new Progress(game);
+    this.progress.send = (m) => {
+      if (this.link?.open) this.link.sendReliable(m);
+    };
+    this.progress.onApplied = (g) => {
+      const what = describeGain(g);
+      if (what) this.notes.push(`${this.partner?.name ?? "Your partner"} found: ${what}`);
+    };
   }
 
   attach(link: Link): void {
@@ -39,6 +52,7 @@ export class CoopHost {
     link.onReliable = (m) => {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
       if (m.t === "rules") this.rules = { ...this.rules, ...m.rules };
+      if (m.t === "gain" || m.t === "loc") this.progress.receive(m);
       this.onReliable(m);
     };
   }
@@ -72,6 +86,7 @@ export class CoopHost {
   step(keys: number): void {
     this.game.runFrame(keys);
     this.frames++;
+    this.progress.step(this.rules);
     this.partnerAge++;
     if (!this.mailbox.ready) return;
     this.mailbox.options = this.rules.showPartner ? 1 : 0;

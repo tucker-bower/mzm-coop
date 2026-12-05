@@ -104,6 +104,10 @@ export class Session implements Screen<SessionEnd> {
   leftReason: string | null = null;
 
   update(app: App, actions: Action[]): SessionEnd | undefined {
+    for (const seat of this.seats) {
+      const note = seat.host.notes.shift();
+      if (note) app.toast(this.seats.length > 1 ? `${seat.label}: ${note}` : note, 240);
+    }
     if (this.leftReason) {
       app.toast(`${this.leftReason} You're playing on solo.`, 300);
       this.leftReason = null;

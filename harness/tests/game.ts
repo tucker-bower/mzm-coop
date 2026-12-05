@@ -155,3 +155,128 @@ export const tests: Test[] = [
     },
   },
 ];
+
+// ---------------------------------------------------------------- shared progression (M2)
+
+const EQUIP = 0x03001530;
+
+async function linkedPair(rules = defaults()) {
+  const c = await core();
+  const boot = c.newGame(coopRom());
+  toInGame(boot);
+  const state = boot.saveState();
+  boot.destroy();
+  const [la, lb] = localPair();
+  const a = new CoopHost(c.newGame(coopRom()), { ...rules });
+  const b = new CoopHost(c.newGame(coopRom()), { ...rules });
+  a.attach(la);
+  b.attach(lb);
+  a.game.loadState(state);
+  b.game.loadState(state);
+  const run = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      a.step(0);
+      b.step(0);
+      pump(la);
+      pump(lb);
+    }
+  };
+  // Samus faces the screen at the start and ignores the pad for about 200 frames;
+  // then a tap of Right (a wall here) turns her round.
+  run(240);
+  for (let i = 0; i < 60; i++) {
+    const k = i < 10 ? Key.Right : 0;
+    a.step(k);
+    b.step(k);
+    pump(la);
+    pump(lb);
+  }
+  const done = () => {
+    a.game.destroy();
+    b.game.destroy();
+  };
+  return { a, b, run, done };
+}
+
+tests.push(
+  {
+    name: "M2: an upgrade one finds, both have",
+    async run() {
+      need();
+      const { a, b, run, done } = await linkedPair();
+      // A "finds" the Long Beam and Morph Ball (what the game's pickup code sets).
+      a.game.write8(EQUIP + 12, a.game.read8(EQUIP + 12) | 1);
+      a.game.write8(EQUIP + 13, a.game.read8(EQUIP + 13) | 1);
+      a.game.write8(EQUIP + 14, a.game.read8(EQUIP + 14) | 0x40);
+      a.game.write8(EQUIP + 15, a.game.read8(EQUIP + 15) | 0x40);
+      run(5);
+      assert.equal(b.game.read8(EQUIP + 12) & 1, 1, "B owns Long Beam");
+      assert.equal(b.game.read8(EQUIP + 13) & 1, 1, "B's Long Beam is on");
+      assert.equal(b.game.read8(EQUIP + 14) & 0x40, 0x40, "B owns Morph Ball");
+      assert.match(b.notes.join(), /Long Beam.*Morph Ball|Morph Ball.*Long Beam/);
+      // And B's game honours it: Down, Down morphs.
+      const SAMUS_POSE = 0x030013d4;
+      const poses = new Set<number>();
+      for (const k of [Key.Down, 0, Key.Down, 0]) {
+        for (let i = 0; i < 6; i++) {
+          b.step(k);
+          a.step(0);
+          poses.add(b.game.read8(SAMUS_POSE));
+        }
+      }
+      for (let i = 0; i < 30; i++) {
+        b.step(0);
+        poses.add(b.game.read8(SAMUS_POSE));
+      }
+      const MORPH_BALL = 17; // SPOSE_MORPH_BALL in include/constants/samus.h
+      assert.ok(poses.has(MORPH_BALL), `B morphed (poses seen: ${[...poses].join(",")})`);
+      done();
+    },
+  },
+  {
+    name: "M2: a tank raises both maximums once, with no echo",
+    async run() {
+      need();
+      const { a, b, run, done } = await linkedPair();
+      const maxA = a.game.read16(EQUIP + 2), maxB = b.game.read16(EQUIP + 2), curB = b.game.read16(EQUIP + 8);
+      a.game.write16(EQUIP + 2, maxA + 5);
+      a.game.write16(EQUIP + 8, a.game.read16(EQUIP + 8) + 5);
+      run(120);
+      assert.equal(b.game.read16(EQUIP + 2), maxB + 5, "B's max missiles");
+      assert.equal(b.game.read16(EQUIP + 8), curB, "B's missiles not refilled (Tanks refill: Finder)");
+      assert.equal(a.game.read16(EQUIP + 2), maxA + 5, "A not doubled by an echo");
+      done();
+    },
+  },
+  {
+    name: "M2: a taken item is gone from both worlds",
+    async run() {
+      need();
+      const { a, b, run, done } = await linkedPair();
+      // As BgClipSetItemAsCollected writes it: area 0's list and count.
+      const n = a.game.read8(0x03000063);
+      a.game.writeBytes(0x02036c00 + n * 4, new Uint8Array([7, 2, 30, 12]));
+      a.game.write8(0x03000063, n + 1);
+      run(5);
+      assert.equal(b.game.read8(0x03000063), n + 1, "B's count");
+      assert.deepEqual([...b.game.readBytes(0x02036c00 + n * 4, 4)], [7, 2, 30, 12]);
+      run(30);
+      assert.equal(a.game.read8(0x03000063), n + 1, "no echo back to A");
+      done();
+    },
+  },
+  {
+    name: "M2: with sharing off, nothing crosses",
+    async run() {
+      need();
+      const { a, b, run, done } = await linkedPair({ ...defaults(), shareAbilities: 0, shareTanks: 0, shareItems: 0 });
+      const before = b.game.readBytes(EQUIP, 16).slice();
+      a.game.write8(EQUIP + 12, a.game.read8(EQUIP + 12) | 2);
+      a.game.write16(EQUIP + 0, a.game.read16(EQUIP + 0) + 100);
+      run(5);
+      assert.deepEqual([...b.game.readBytes(EQUIP, 16)].slice(0, 6), [...before].slice(0, 6), "B's maximums");
+      assert.equal(b.game.read8(EQUIP + 12) & 2, 0, "B has no Ice Beam");
+      done();
+    },
+  },
+);
