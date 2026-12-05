@@ -1,6 +1,6 @@
 # module
 
-The C that runs inside the game, built with `make` by `build.sh` against the metroidret/mzm decompilation's headers and symbols. `build.sh` also regenerates `web/src/generated/game.ts` and writes `web/public/coop.patch.json` (git-ignored). See docs/TECHNICAL_SUMMARY.md.
+The C that runs inside the game, built with `make` by `build.sh` against the metroidret/mzm decompilation's headers and symbols. `build.sh` also regenerates `web/src/generated/game.ts` and writes `web/public/coop.patch.json`. Both are committed: GitHub builds the site without the ROM, so it can't build them (D31). See docs/TECHNICAL_SUMMARY.md.
 
 | File | Holds |
 |---|---|

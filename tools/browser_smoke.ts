@@ -1,6 +1,8 @@
 // Drives the built page in headless Chromium and saves screenshots to .env/out/web/.
 // Needs dist/ (npm run build), roms/mzm_us.gba, and `npx playwright install chromium`.
 // `--online` also links two tabs through the real signalling server.
+// `--site <url>` tests a published site (the live one: https://tucker-bower.github.io/mzm-coop/)
+// instead of dist/.
 import { chromium, type Page } from "playwright";
 import { createServer } from "node:http";
 import { readFileSync, mkdirSync, existsSync } from "node:fs";
@@ -12,7 +14,9 @@ const DIST = join(ROOT, "dist");
 const OUT = join(ROOT, ".env/out/web");
 const ROM = join(ROOT, "roms/mzm_us.gba");
 mkdirSync(OUT, { recursive: true });
-if (!existsSync(join(DIST, "main.js"))) throw new Error("run npm run build first");
+const at = process.argv.indexOf("--site");
+const SITE = at > 0 ? process.argv[at + 1] : null;
+if (!SITE && !existsSync(join(DIST, "main.js"))) throw new Error("run npm run build first");
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".map": "application/json" };
 const server = createServer((req, res) => {
@@ -23,8 +27,8 @@ const server = createServer((req, res) => {
   }
   res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(readFileSync(path));
 });
-await new Promise<void>((r) => server.listen(8091, r));
-const URL = "http://localhost:8091/";
+if (!SITE) await new Promise<void>((r) => server.listen(8091, r));
+const URL = SITE ?? "http://localhost:8091/";
 
 const browser = await chromium.launch();
 const errors: string[] = [];
@@ -119,6 +123,6 @@ if (process.argv.includes("--online")) {
 }
 
 await browser.close();
-server.close();
+if (!SITE) server.close();
 console.log(errors.length ? `errors:\n${errors.join("\n")}` : "no page errors");
 console.log(`screenshots in ${OUT}`);

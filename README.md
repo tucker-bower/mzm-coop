@@ -4,9 +4,9 @@
 
 A browser-based co-op mod for *Metroid: Zero Mission*, for online and couch play. Each of you explores Zebes on your own screen. Every upgrade either of you finds powers up both of you: suits, beams, missiles, energy tanks and the map. When you share a room you run, gun and fight bosses side by side, and you can warp to your partner from the map at any time. Randomized seeds work too.
 
-To play: open a web page, drop in your copy of the game, then host or join with a room code. There's nothing to install, no account and no server to set up.
+**Play: [tucker-bower.github.io/mzm-coop](https://tucker-bower.github.io/mzm-coop/).** Drop in your copy of the game, then host and send your partner the join link. There's nothing to install, no account and no server to set up.
 
-> **Status: first prototype (M0, M1, start of M2).** Drop your ROM in the page, then play solo, on the couch, or online with a room code. You see your partner's Samus when you share a room, and upgrades and tanks are shared. Not yet played by hand. Where each part stands: [docs/ROADMAP.md](docs/ROADMAP.md); building it: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md). [*Fusion*](#next-metroid-fusion) is the planned next game.
+> **Status: early prototype (M0, M1, most of M2, start of M4).** Drop your ROM in the page, then play solo, on the couch, or online with a join link. You see your partner's Samus when you share a room, upgrades and tanks are shared, and you fight the same enemies. Not yet played by hand. Where each part stands: [docs/ROADMAP.md](docs/ROADMAP.md); building it: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md). [*Fusion*](#next-metroid-fusion) is the planned next game.
 
 ### AI usage disclaimer
 AI writes this code, as it did for [SOTN Co-op](https://github.com/tucker-bower/sotn-coop). A human designs it, makes the architecture and game-feel decisions, and playtests it. All source is public, and the prior work it builds on is credited below.

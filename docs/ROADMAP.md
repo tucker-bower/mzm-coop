@@ -11,7 +11,7 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 | M4 | Shared rooms: same enemies | **Started.** Room authority ([design](design/shared-enemies.md), D29): in one room both fight the same enemies; the guest's real shots hurt and kill them, one drop; whoever came in first runs the room. "Enemy health" works (200% with a partner). Not yet: bosses (each fights their own), seeing the partner's shots, enemies chasing the nearer Samus |
 | M5 | The partner as a real second Samus | — |
 | M6 | Bosses, escapes, the story together | — |
-| M7 | Release 1.0 | — |
+| M7 | Release 1.0 | **Started.** The site is live on GitHub Pages and republished on each push (D31); a join link takes your partner straight into your room. Not yet: a full playthrough by two people |
 
 ## Known gaps in the prototype
 

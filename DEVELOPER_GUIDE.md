@@ -40,6 +40,14 @@ npm run smoke -- --online
 
 The smoke run needs `npx playwright install chromium` once. Its screenshots go to `.env/out/web/`.
 
+## Publishing
+
+Every push to `main` publishes the site to https://tucker-bower.github.io/mzm-coop/ (`.github/workflows/pages.yml`, D31). GitHub has no ROM, so it runs `test:pure`, builds the core and the page, and uses the committed patch. After changing `module/`, run `module/build.sh` and commit `web/public/coop.patch.json` and `web/src/generated/game.ts` with it; `test:pure` fails if you forget. To check the live site after a deploy:
+
+```bash
+npm run smoke -- --online --site https://tucker-bower.github.io/mzm-coop/
+```
+
 ## Where things go
 
 - `core/`: the emulator adapter. Every emulator call goes through `mzc_*`.
