@@ -18,7 +18,7 @@ const ADDRESSES = [
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",
   "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sAreaDoorsPointers", "gSubGameMode3",
-  "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot", "gEventsTriggered", "gCurrentCutscene", "gFrameCounter16Bit",
+  "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot", "gEventsTriggered", "gCurrentCutscene", "gFrameCounter16Bit", "gFrameCounter8Bit", "sPrimarySpriteStats",
 ];
 
 /** Object sizes from the game's ELF, for test `struct sizes`: agbcc's layout, not GCC's. */
@@ -74,6 +74,10 @@ lines.push("");
 lines.push("/** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */");
 lines.push(`export const COOP_STATE = 0x${state[1].replace(/^0+/, "")};`);
 lines.push(`export const COOP_STATE_SIZE = ${Number(state[2])};`);
+const end = mod.split("\n").map((l) => l.trim().split(/\s+/)).find((f) => f[7] === "gCoopRamEnd");
+if (!end) throw new Error("gen_game: no gCoopRamEnd in the module");
+lines.push("/** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */");
+lines.push(`export const COOP_RAM_END = 0x${end[1].replace(/^0+/, "")};`);
 const path = join(ROOT, "web/src/generated/game.ts");
 writeFileSync(path, lines.join("\n") + "\n");
 console.log(`gen_game: ${ADDRESSES.length} addresses, ${[...exp.keys()].filter((n) => /^[A-Z][A-Z0-9_]+$/.test(n)).length} constants`);

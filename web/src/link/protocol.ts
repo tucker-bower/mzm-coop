@@ -7,7 +7,7 @@ import type { ProgressMsg } from "./progress.ts";
 import type { HitMsg } from "./enemies.ts";
 import type { TogetherMsg } from "./together.ts";
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;
@@ -50,7 +50,7 @@ export interface Link {
 
 const MAX_RELIABLE = 16 * 1024;
 
-const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit", "boss", "pull", "pulled"]);
+const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit", "pull", "pulled"]);
 const ITEM_FIELDS = ["area", "room", "type", "x", "y"] as const;
 const isInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
@@ -63,7 +63,7 @@ export function parseReliable(text: string): Reliable | null {
     const bytes = (a: unknown, n: number) => Array.isArray(a) && a.length === n && a.every((v) => isInt(v, 0, 255));
     if (m.t === "item" && !ITEM_FIELDS.every((f) => isInt(m[f], 0, 255))) return null;
     if (m.t === "abil" && !bytes(m.bits, 4)) return null;
-    if ((m.t === "hit" || m.t === "boss") && !bytes(m.a, 7)) return null;
+    if (m.t === "hit" && !bytes(m.a, 7)) return null;
     if (m.t === "pull" && !bytes(m.a, 3)) return null;
     if (m.t === "pulled" && typeof m.ok !== "boolean") return null;
     if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;

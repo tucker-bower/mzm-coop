@@ -20,9 +20,9 @@ export const Verdict = { APART: 0, SENIOR: 1, JUNIOR: 2 } as const;
 const HEAD = 12; // seq u32, area, room, spriteset, pad, mask u32: the mailbox's CoopSnapshot head
 
 export interface HitMsg {
-  /** "hit": a guest's hit on the authority's enemy. "boss": a hit on our copy of a boss (M6). */
-  t: "hit" | "boss";
-  /** COOP_EV_HIT's or COOP_EV_BOSS_HIT's arguments (module/coop.h). */
+  /** A guest's hit on one of the authority's sprites, a boss's included. */
+  t: "hit";
+  /** COOP_EV_HIT's arguments (module/coop.h). */
   a: number[];
 }
 
@@ -37,7 +37,7 @@ export class EnemySync {
   sendFast: (d: Uint8Array) => void = () => {};
   sendHit: (m: HitMsg) => void = () => {};
   /** Snapshots taken in and hits passed on, for tests and the overlay. */
-  stats = { snapsIn: 0, snapsOut: 0, hitsOut: 0, hitsIn: 0, bossOut: 0, bossIn: 0 };
+  stats = { snapsIn: 0, snapsOut: 0, hitsOut: 0, hitsIn: 0, bossSnaps: 0 };
   private roomKey = -1;
   private incoming: Uint8Array | null = null;
   private latestSeq = -1;
@@ -50,7 +50,7 @@ export class EnemySync {
    * none); `partnerAge` and `partnerVerdict` came with the partner's latest presence.
    */
   step(game: Game, mailbox: Mailbox, me: Presence, partner: Presence | null, partnerRoomAge: number,
-    partnerVerdict: number, senior: boolean, rules: Record<string, number>): void {
+    partnerVerdict: number, senior: boolean, healthPercent: number): void {
     const key = me.valid ? (me.area << 8) | me.room : -1;
     if (key !== this.roomKey) {
       this.roomKey = key;
@@ -72,9 +72,9 @@ export class EnemySync {
       this.latestSeq = -1;
       this.incoming = null;
     }
-    mailbox.setEnemies(role, partner ? rules.enemyHealth ?? 100 : 100);
+    mailbox.setEnemies(role, healthPercent);
 
-    if (role === G.COOP_ROLE_AUTHORITY) this.sendSnapshot(game, (this.snapSeq = (this.snapSeq + 1) >>> 0), mailbox.sharedMask);
+    if (role === G.COOP_ROLE_AUTHORITY) this.sendSnapshot(game, (this.snapSeq = (this.snapSeq + 1) >>> 0), mailbox);
     if (role === G.COOP_ROLE_GUEST && this.incoming) {
       const d = this.incoming;
       const mask = d[9] | (d[10] << 8) | (d[11] << 16) | (d[12] << 24);
@@ -89,24 +89,16 @@ export class EnemySync {
     this.latestSeq = -1;
   }
 
-  /** The game's events: a guest's hits go to the authority; anyone's boss hits to the partner in the room. */
+  /** The game's events: a guest's hits go to the authority. */
   event(ev: RingMsg): void {
     if (ev.type === G.COOP_EV_HIT && this.role === G.COOP_ROLE_GUEST) {
       this.stats.hitsOut++;
       this.sendHit({ t: "hit", a: ev.args.slice(0, 7) });
-    } else if (ev.type === G.COOP_EV_BOSS_HIT && this.role !== G.COOP_ROLE_ALONE) {
-      this.stats.bossOut++;
-      this.sendHit({ t: "boss", a: ev.args.slice(0, 7) });
     }
   }
 
   /** The partner's hit on our sprites. The module checks it's still the same sprite in the same room. */
   receiveHit(m: HitMsg, mailbox: Mailbox): void {
-    if (m.t === "boss") {
-      this.stats.bossIn++;
-      mailbox.command(G.COOP_CMD_BOSS_HIT, ...m.a);
-      return;
-    }
     this.stats.hitsIn++;
     mailbox.command(G.COOP_CMD_HIT, ...m.a);
   }
@@ -118,15 +110,18 @@ export class EnemySync {
     const mask = (d[9] | (d[10] << 8) | (d[11] << 16) | (d[12] << 24)) >>> 0;
     let n = 0;
     for (let m = mask; m; m &= m - 1) n++;
-    if (mask >>> G.SPRITE_SLOTS || d.length !== 1 + HEAD + n * spriteSize) return;
+    const boss = d[8] & G.COOP_SNAP_BOSS ? G.COOP_BOSS_STATE_SIZE : 0;
+    if (mask >>> G.SPRITE_SLOTS || d.length !== 1 + HEAD + n * spriteSize + boss) return;
     if (seq <= this.latestSeq && this.latestSeq - seq < 1 << 30) return;
     this.latestSeq = seq;
     this.incoming = d;
   }
 
-  /** The shared slots only (the module says which): stations, statues and the like stay home. */
-  private sendSnapshot(game: Game, seq: number, shared: number): void {
-    const size = G.SPRITE_SIZE;
+  /** The shared slots only (the module says which): stations, statues and the like stay home.
+   *  In a boss fight, its state outside the sprites follows (module/coop.h CoopBossState). */
+  private sendSnapshot(game: Game, seq: number, mailbox: Mailbox): void {
+    const shared = mailbox.sharedMask, fight = mailbox.boss;
+    const size = G.SPRITE_SIZE, boss = fight.here ? G.COOP_BOSS_STATE_SIZE : 0;
     const all = game.readBytes(G.gSpriteData, G.SPRITE_SLOTS * size);
     let mask = 0, n = 0;
     for (let i = 0; i < G.SPRITE_SLOTS; i++) {
@@ -135,20 +130,29 @@ export class EnemySync {
         n++;
       }
     }
-    if (!this.sprites || this.sprites.length !== 1 + HEAD + n * size) this.sprites = new Uint8Array(1 + HEAD + n * size);
+    if (!this.sprites || this.sprites.length !== 1 + HEAD + n * size + boss) this.sprites = new Uint8Array(1 + HEAD + n * size + boss);
     const d = this.sprites;
     d[0] = Fast.SNAP;
     d[1] = seq & 0xff; d[2] = (seq >>> 8) & 0xff; d[3] = (seq >>> 16) & 0xff; d[4] = (seq >>> 24) & 0xff;
     d[5] = game.read8(G.gCurrentArea);
     d[6] = game.read8(G.gCurrentRoom);
     d[7] = game.read8(G.gSpriteset);
-    d[8] = 0;
+    d[8] = boss ? G.COOP_SNAP_BOSS : 0;
     d[9] = mask & 0xff; d[10] = (mask >>> 8) & 0xff; d[11] = (mask >>> 16) & 0xff; d[12] = (mask >>> 24) & 0xff;
     let at = 1 + HEAD;
     for (let i = 0; i < G.SPRITE_SLOTS; i++) {
       if (!((mask >>> i) & 1)) continue;
       d.set(all.subarray(i * size, (i + 1) * size), at);
       at += size;
+    }
+    if (boss) {
+      // present, target, frame8, pad, frame16, pad, then the game's boss work and sub-sprites, as after this frame.
+      const f16 = game.read16(G.gFrameCounter16Bit);
+      d.set([1, fight.target, game.read8(G.gFrameCounter8Bit), 0, f16 & 0xff, f16 >> 8, 0, 0], at);
+      d.set(game.readBytes(G.gBossWork, G.BOSS_WORK_SIZE), at + 8);
+      d.set(game.readBytes(G.gSubSpriteData1, G.SUB_SPRITE_SIZE), at + 8 + G.BOSS_WORK_SIZE);
+      d.set(game.readBytes(G.gSubSpriteData2, G.SUB_SPRITE_SIZE), at + 8 + G.BOSS_WORK_SIZE + G.SUB_SPRITE_SIZE);
+      this.stats.bossSnaps++;
     }
     this.sendFast(d);
     this.stats.snapsOut++;

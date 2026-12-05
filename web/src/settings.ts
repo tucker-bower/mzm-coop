@@ -19,6 +19,8 @@ export interface SettingDef {
   default: number;
   /** False until the milestone that builds it: shown, marked SOON, not editable. */
   live: boolean;
+  /** Set by the Difficulty: shown only when it's Custom. */
+  custom?: boolean;
 }
 
 const toggle = { type: "toggle" } as const;
@@ -44,11 +46,17 @@ export const ADVENTURE: SettingDef[] = [
     help: "Who a tank refills: the one who found it, or both of you." },
   { id: "warp", page: "Co-op", label: "Warp to partner", kind: toggle, default: 1, live: false,
     help: "On the map, press R to warp to your partner's side." },
-  // Challenge
-  { id: "enemyHealth", page: "Challenge", label: "Enemy health", kind: pct(50, 400), default: 200, live: true,
-    help: "Enemies' health while you have a partner. 100% is the game's own. Bosses keep theirs for now." },
-  { id: "damageTaken", page: "Challenge", label: "Damage taken", kind: pct(25, 300), default: 100, live: false,
-    help: "How hard enemies hit. 100% is the game's own." },
+  // Challenge (SOTN Co-op D193, D213)
+  { id: "level", page: "Challenge", label: "Difficulty", kind: { type: "choice", options: [
+    { value: 0, label: "Easy" }, { value: 1, label: "Medium" }, { value: 2, label: "Hard" }, { value: 3, label: "Nightmare" },
+    { value: 4, label: "Custom" }] }, default: 1, live: true,
+    help: "Sets enemy health, damage taken and boss aggro together. Medium: the game's own fights, made for two. Custom shows the three." },
+  { id: "enemyHp", page: "Challenge", label: "Enemy health", kind: pct(25, 400), default: 100, live: true, custom: true,
+    help: "Enemies' and bosses' health for one player. With two of you, it's doubled." },
+  { id: "damageTaken", page: "Challenge", label: "Damage taken", kind: pct(25, 400), default: 100, live: true, custom: true,
+    help: "How hard enemies and hazards hit. 100% is the game's own." },
+  { id: "aggro", page: "Challenge", label: "Boss aggro", kind: pct(0, 100, 10), default: 50, live: true, custom: true,
+    help: "Every 3 seconds, the chance that a boss turns on the other one of you." },
   { id: "revive", page: "Challenge", label: "Revive at partner", kind: toggle, default: 1, live: false,
     help: "If you fall while your partner stands, you're back at their side once any boss fight is over." },
   { id: "saveRefill", page: "Challenge", label: "Saving refills partner", kind: toggle, default: 1, live: false,
@@ -56,14 +64,36 @@ export const ADVENTURE: SettingDef[] = [
   { id: "pvp", page: "Challenge", label: "Friendly fire", kind: toggle, default: 0, live: false,
     help: "Your shots can hurt your partner. Off by default." },
   // Game
-  { id: "difficulty", page: "Game", label: "Difficulty", kind: { type: "choice", options: [
-    { value: 0, label: "Normal" }, { value: 1, label: "Hard" }, { value: 2, label: "Easy" }] }, default: 0, live: false,
-    help: "The game's own difficulty, chosen for both of you." },
   { id: "skipIntro", page: "Game", label: "Skip the intro", kind: toggle, default: 1, live: true,
     help: "Go straight from the menus to the file select." },
 ];
 
 export type Values = Record<string, number>;
+
+/** The Difficulty's levels (SOTN Co-op D213): what each sets. Custom (4) sets nothing. */
+export const LEVELS: Values[] = [
+  { enemyHp: 50, damageTaken: 50, aggro: 50 },
+  { enemyHp: 100, damageTaken: 100, aggro: 50 },
+  { enemyHp: 150, damageTaken: 150, aggro: 50 },
+  { enemyHp: 200, damageTaken: 200, aggro: 50 },
+];
+export const CUSTOM = 4;
+
+/** A level's values are the level's: sets them, unless it's Custom. */
+export function applyLevel(values: Values): Values {
+  const set = LEVELS[values.level];
+  if (set) Object.assign(values, set);
+  return values;
+}
+
+/** Enemy health per player, by how many play (SOTN Co-op D213: each one more adds less). */
+export const PLAYERS_HP = [100, 200, 275, 350];
+
+/** Enemies' and bosses' health in percent, for these rules and this many players. */
+export function enemyHealth(rules: Values, players: number): number {
+  const per = rules.enemyHp ?? 100;
+  return Math.round((per * PLAYERS_HP[Math.min(Math.max(players, 1), PLAYERS_HP.length) - 1]) / 100);
+}
 
 export function defaults(defs: SettingDef[] = ADVENTURE): Values {
   return Object.fromEntries(defs.map((d) => [d.id, d.default]));
@@ -77,9 +107,9 @@ export interface Preset {
 
 export const BUILT_IN_PRESETS: Preset[] = [
   { name: "Co-op", builtIn: true, values: defaults() },
-  { name: "Casual", builtIn: true, values: { ...defaults(), enemyHealth: 100, damageTaken: 50, refillBoth: 1 } },
-  { name: "Hunter", builtIn: true, values: { ...defaults(), enemyHealth: 300, damageTaken: 150, revive: 0, difficulty: 1 } },
-  { name: "Just visiting", builtIn: true, values: { ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, enemyHealth: 100 } },
+  { name: "Casual", builtIn: true, values: applyLevel({ ...defaults(), level: 0, refillBoth: 1 }) },
+  { name: "Hunter", builtIn: true, values: applyLevel({ ...defaults(), level: 2, revive: 0 }) },
+  { name: "Just visiting", builtIn: true, values: applyLevel({ ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, level: 0 }) },
 ];
 
 /** A preset as a short code to paste to a friend: base64 of only the values that differ from the defaults. */
@@ -97,7 +127,7 @@ export function presetFromCode(code: string): Preset | null {
     const o = JSON.parse(atob(m[1])) as { n: string; v: Values };
     const values = defaults();
     for (const def of ADVENTURE) if (typeof o.v[def.id] === "number") values[def.id] = clamp(def, o.v[def.id]);
-    return { name: String(o.n).slice(0, 20) || "Shared", values };
+    return { name: String(o.n).slice(0, 20) || "Shared", values: applyLevel(values) };
   } catch {
     return null;
   }
@@ -197,13 +227,20 @@ export function load(): Stored {
     return {
       name: typeof s.name === "string" ? s.name.slice(0, 12) : base.name,
       player: { ...base.player, ...s.player },
-      adventure: { ...base.adventure, ...s.adventure },
+      adventure: applyLevel({ ...base.adventure, ...known(s.adventure) }),
       presetName: s.presetName ?? base.presetName,
       presets: Array.isArray(s.presets) ? s.presets : [],
     };
   } catch {
     return base;
   }
+}
+
+/** Only today's adventure settings (old ones, such as "enemyHealth" before D36, drop out). */
+function known(v: Values | undefined): Values {
+  const out: Values = {};
+  for (const d of ADVENTURE) if (typeof v?.[d.id] === "number") out[d.id] = clamp(d, v[d.id]);
+  return out;
 }
 
 export function save(s: Stored): void {

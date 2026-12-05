@@ -26,3 +26,33 @@ gCoopInGameCaseOriginal:
     .global gCoopVBlankOriginal
 gCoopVBlankOriginal:
     .word 0
+
+@ agbmain's jump table entry for GM_DEMO: the title's demos run in-game frames too.
+    .global CoopHookDemoCase
+    .thumb_func
+    .align 2
+CoopHookDemoCase:
+    push {r2, r3}
+    bl CoopDemoFrame
+    pop {r2, r3}
+    ldr r0, gCoopDemoCaseOriginal
+    mov pc, r0
+
+    .align 2
+    .global gCoopDemoCaseOriginal
+gCoopDemoCaseOriginal:
+    .word 0
+
+@ The sprite AIs bosses.c wraps: each entry in the game's AI tables that the patcher points
+@ at CoopBossAI has what was there here, in gCoopAIHooked's order (COOP_AI_HOOKS of them).
+    .align 2
+    .global gCoopAIOriginal
+gCoopAIOriginal:
+    .space 4 * 38
+
+@ The boss functions' pointers to the sprite stats tables, pointed at bosses.c's rows
+@ (gCoopHpWindows) by the patcher; what was there goes here. Up to 64.
+    .align 2
+    .global gCoopHpOriginal
+gCoopHpOriginal:
+    .space 4 * 64

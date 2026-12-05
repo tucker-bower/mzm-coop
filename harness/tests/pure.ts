@@ -2,7 +2,7 @@
 // suit colours, the progress union and the handshake.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp } from "../../web/src/settings.ts";
+import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp, applyLevel, enemyHealth, LEVELS, CUSTOM } from "../../web/src/settings.ts";
 import { parseReliable, localPair, pump, Fast, PROTOCOL } from "../../web/src/link/protocol.ts";
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
@@ -34,11 +34,11 @@ export const tests: Test[] = [
     run() {
       assert.equal(presetFromCode("hello"), null);
       assert.equal(presetFromCode("MZC1-!!!"), null);
-      const evil = "MZC1-" + Buffer.from(JSON.stringify({ n: "x", v: { enemyHealth: 99999, nope: 3 } })).toString("base64");
+      const evil = "MZC1-" + Buffer.from(JSON.stringify({ n: "x", v: { level: 4, enemyHp: 99999, nope: 3 } })).toString("base64").replace(/=+$/, "");
       const p = presetFromCode(evil);
       if (p) {
-        const def = ADVENTURE.find((d) => d.id === "enemyHealth")!;
-        assert.equal(p.values.enemyHealth, clamp(def, 99999));
+        const def = ADVENTURE.find((d) => d.id === "enemyHp")!;
+        assert.equal(p.values.enemyHp, clamp(def, 99999));
         assert.equal("nope" in p.values, false);
       }
     },
@@ -269,9 +269,9 @@ export const tests: Test[] = [
     name: "enemies: the one in the room longer is its authority, until one leaves",
     run() {
       const roles: number[] = [];
-      const mb = { setEnemies: (role: number) => roles.push(role), frame: 0 } as never;
+      const mb = { setEnemies: (role: number) => roles.push(role), frame: 0, boss: { here: false, target: 0 } } as never;
       const game = { readBytes: () => new Uint8Array(G.SPRITE_SLOTS * G.SPRITE_SIZE), read8: () => 0 } as never;
-      const rules = { enemyHealth: 200 };
+      const rules = 200;
       const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0, boss: false });
       const senior = new EnemySync(), junior = new EnemySync();
       // The junior has been in room 4 for 100 frames when the senior arrives.
@@ -424,5 +424,33 @@ export const tests: Test[] = [
       assert.ok(!t.held);
     },
   },
+  {
+    name: "difficulty: a level sets enemy health, damage taken and aggro (SOTN Co-op D213); Custom keeps yours",
+    run() {
+      const v = defaults();
+      assert.equal(v.level, 1, "Medium by default");
+      assert.deepEqual([v.enemyHp, v.damageTaken, v.aggro], [100, 100, 50]);
+      const want = [[50, 50], [100, 100], [150, 150], [200, 200]];
+      LEVELS.forEach((_, level) => {
+        const x = applyLevel({ ...defaults(), level, enemyHp: 375, damageTaken: 25 });
+        assert.deepEqual([x.enemyHp, x.damageTaken, x.aggro], [...want[level], 50], `level ${level}`);
+      });
+      const c = applyLevel({ ...defaults(), level: CUSTOM, enemyHp: 375, damageTaken: 25, aggro: 90 });
+      assert.deepEqual([c.enemyHp, c.damageTaken, c.aggro], [375, 25, 90], "Custom: as set");
+      // A preset code can't smuggle values a level doesn't have.
+      const code = "MZC1-" + Buffer.from(JSON.stringify({ n: "x", v: { level: 3, enemyHp: 25 } })).toString("base64").replace(/=+$/, "");
+      assert.equal(presetFromCode(code)!.values.enemyHp, 200);
+      for (const p of BUILT_IN_PRESETS) assert.deepEqual(applyLevel({ ...p.values }), p.values, `${p.name} is consistent`);
+    },
+  },
+  {
+    name: "difficulty: enemy health is per player, times the players (1, 2, 2.75, 3.5)",
+    run() {
+      const medium = applyLevel({ ...defaults(), level: 1 }), hard = applyLevel({ ...defaults(), level: 2 });
+      assert.deepEqual([1, 2, 3, 4].map((n) => enemyHealth(medium, n)), [100, 200, 275, 350]);
+      assert.equal(enemyHealth(hard, 2), 300);
+      assert.equal(enemyHealth(applyLevel({ ...defaults(), level: 0 }), 2), 100, "Easy with a partner: the game's own");
+      assert.equal(enemyHealth(medium, 0), 100, "never fewer than one");
+    },
+  },
 ];
-

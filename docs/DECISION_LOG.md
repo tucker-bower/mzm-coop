@@ -42,7 +42,7 @@ Adventure settings are the host's: what's shared, how tough, the game. They come
 
 **D13: Energy and ammo stay each player's own; capacity is shared** (owner default, README open question 2, 2026-12-05)
 
-**D14: Enemy health with a partner defaults to 200%** (owner default, README open question 3, 2026-12-05)
+**D14: Enemy health with a partner defaults to 200%** (superseded by D37) (owner default, README open question 3, 2026-12-05)
 An adventure setting (Challenge page). Not live yet: it lands with M4, shared enemies.
 
 **D15: The Zero Suit section happens to both players** (owner default, README open question 4, 2026-12-05)
@@ -97,7 +97,7 @@ Pick-up-and-play first. Options: a desktop app (downloads, installs, OS warnings
 **D32: The partner's shots are drawn, not simulated** (agent-default, 2026-12-05)
 Options: spawn the partner's projectiles in your game (they'd hit your enemies a second time, on top of the hits their own game already reports: D29), or draw them. They're drawn: each player's presence carries their projectiles (the OAM frame, a ROM pointer valid in both games, plus position and flips), and the module draws them as `ProjectileDraw` does, after the partner's Samus. No graphics are copied: beams load into the same VRAM for everyone and upgrades are shared, and missiles and bombs are in the common sprite graphics. So shots show even in rooms too full to draw the partner's Samus. Cost: 196 bytes more per presence. Not yet: the partner's particles (hits, explosions) and the power bomb's blast.
 
-**D33: Bosses share health, not their whole state** (agent-default, 2026-12-05; [design](design/shared-bosses.md))
+**D33: Bosses share health, not their whole state** (superseded by D36) (agent-default, 2026-12-05; [design](design/shared-bosses.md))
 Room authority (D29) copies sprites, but a boss is also its background, cutscenes, palettes, doors and the events its death sets, all in the game that runs it. So both games run their own boss, and only its health is one pool: each game reports its Samus's hits, the other takes them off the same sprite (down to the lower health, so a late arrival catches up), and a kill goes through the game's own `ProjectileDealDamage`, so each game plays its own death and sets its own events. Enemy health doesn't scale bosses yet: their AI compares health with fixed amounts.
 
 **D34: Presence and snapshots are numbered by the host** (agent-default, 2026-12-05)
@@ -105,3 +105,9 @@ They were numbered by the game's frame counter, which jumps back when a game is 
 
 **D35: Bosses are fought together, and story scenes are seen together** (owner, 2026-12-05; [design](design/together.md))
 As in sotn-coop (its D25, D26, D102). Entering a room with a living boss brings the partner: their host warps them to the door you came in by, and your game is held (not run, with a "Waiting for…" banner) until they're in the room. A scene that starts on the way into a room (Kraid rising, the four elevator scenes, Mecha Ridley) brings them the same way, and the warp plays the same scene on the way in. Scenes that start inside a room you share (a statue opening, Ridley rising) start in each game by itself, and the first to start waits for the other. At a shared scene's end, the first out waits for the other, so you get control back together. A partner busy in their own boss fight or scene says no, and every wait has a limit (5 s for an answer, 15 s to arrive, 10 s at a scene's end), so a partner who doesn't come never stops your game. Scenes of one player's own (the intro, Chozodia's, the ending) are never shared. Holding is the host's: it doesn't run the game's frame, so nothing in the game changes.
+
+**D36: One boss, fought together: sotn-coop's model** (owner, 2026-12-05; supersedes D33; [design](design/shared-bosses.md))
+Tucker: "it's imperative that players feel like they are battling together against a singular foe." A boss room is shared by room authority like any other (D29): the authority's game runs the boss, and the guest's game takes its sprites each frame, with the fight's state outside them (`gBossWork`, `gSubSpriteData1/2`) and the authority's frame counters (so the same random numbers), then runs its own frame on top. So the guest's game runs the same fight with its own background, sounds, death and events. A kill on either side kills the guest's copy the game's own way, and snapshots leave it alone for 45 frames while it dies. Aggro as sotn-coop's D62: the boss goes after one Samus, with a "Boss aggro" chance (50%) of switching every 3 s; while it's after the partner, its AI runs with the partner's Samus in `gSamusData`, in both games.
+
+**D37: One Difficulty setting sets enemy health, damage taken and aggro** (owner: match sotn-coop, 2026-12-05; supersedes D14)
+As sotn-coop's D193/D213: Easy, Medium (default), Hard, Nightmare: enemy health per player 50/100/150/200%, damage taken the same, aggro 50%. Custom shows the three sliders. Enemy health is per player, times 1, 2, 2.75 or 3.5 for 1-4 players (counted as heard in the last 10 s), so Medium with a partner is the old 200%. Bosses are scaled by pointing each boss function's stats-table literal at rows of ours, so their phases come at the same share of their health, and only while no boss is alive. Damage taken rescales each drop in Samus's energy before her update sees it, so the game's own death check decides. Old settings keys are dropped on load.

@@ -21,7 +21,8 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `partner.c`: draws the partner from the mailbox in the two sprite graphics slots the host picked, and recolours both Samuses to their suit colours.
   - `progress.c`: reports this file's collected items and abilities as events; adds the partner's, idempotently, with the game's own side effects (D26).
   - `shots.c`: publishes this player's projectiles (frame pointer, position, flips) with its presence, and draws the partner's after the partner's Samus, as `ProjectileDraw` does. Drawn only: their damage comes from the partner's game (D32).
-  - `bosses.c`: shared bosses (M6). Each game runs its own boss; its Samus's hits go to the partner, whose module takes them off the same sprite, down to the lower health (D33).
+  - `bosses.c`: one boss, fought together (M6, D36). Boss rooms are shared by room authority; the guest also takes the fight's state and frame counters, so its game runs the same fight. Aggro: the boss's AI runs with the partner's Samus while it's after them. Health: boss functions read our stats rows, scaled by the Difficulty (D37).
+  - `damage.c`: Damage taken: rescales each drop in Samus's energy (D37).
   - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
   - `world.c`: `CoopWarp`, used by tests to reach any room through the game's own room load.
   - `exports.c` (not linked): struct offsets and enum values for `generated/game.ts`.
@@ -39,13 +40,13 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 | What | Where | Size |
 |---|---|---|
 | Module code | ROM 0x08C00000 | ~3 KB |
-| Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0x83C of 0xB00 |
-| Module RAM (`gCoopState`) | EWRAM 0x0203FE00 | 216 B of 0x200 |
+| Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0xA28 of 0xA40 |
+| Module RAM (`gCoopState`) | EWRAM 0x0203FD40 | 0x1D0 of 0x2C0 |
 | Partner graphics | two of the eight 2 KB sprite graphics slots at 0x06014000, picked per room | 4 KB |
 | Partner palettes | OBJ palettes 8 + each slot | 64 B |
 | Partner OAM | hardware OAM from `gNextOamSlot` | up to ~20 entries |
 
-`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, `role, partnerShotOam, enemyHealth, sharedMask`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self`, `partner`, and the enemy `snapshot` (`seq, area, room, spriteset, mask`, 24 sprite slots). Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics`, 32 palette colours and up to 16 shots (`frame, x, y, status`). Test `memory` walks rooms in every area and checks the game never writes the free space around these.
+`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, `role, partnerShotOam, enemyHealth, damageTaken, sharedMask, aggro, bossHere, bossTarget`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self`, `partner`, and the enemy `snapshot` (`seq, area, room, spriteset, flags, mask`, 24 sprite slots, then the `CoopBossState` block). Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics`, 32 palette colours and up to 16 shots (`frame, x, y, status`). Test `memory` walks rooms in every area and checks the game never writes the free space around these.
 
 ## The page
 

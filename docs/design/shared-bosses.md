@@ -1,32 +1,79 @@
 # Shared bosses (M6)
 
-**Problem.** With shared enemies (M4), each player still fought their own boss: in Kraid's room you each emptied your own Kraid, and your partner's missiles did nothing to yours.
+**Problem.** With shared enemies (M4), each player still fought their own boss. The first answer (D33) shared only its health: two copies of Kraid, each going after its own Samus, one health pool. That doesn't feel like one fight. sotn-coop's model is the goal (owner, D36): **one boss, which you battle together**. It goes after one of you at a time, and its health and your damage come from one Difficulty setting.
 
 ## Options
 
-1. **Room authority, as for enemies.** One game runs the boss and the other copies its sprites. Ruled out for bosses: a boss is more than its sprites. Kraid rises through the background, Mother Brain's glass and Zebetites change the room's tiles, Ridley and Imago have cutscenes, palettes and music, and each death sets events, unlocks doors and spawns items in the game that ran it. Copying sprites alone would leave the guest's room, events and doors wrong.
-2. **Shared health (chosen).** Both games run their own boss: AI, background, cutscenes, death and events. Only its health is shared. A hit in either game comes off the boss in both, so you fight one health pool together and it dies in both. This is what the prior art (the BizHawk co-op script) does for Fusion's bosses.
+1. **Shared health, two bosses (D33, superseded).** Each game runs its own boss and only hits are exchanged. Each copy chases its own Samus, so the two of you see two different fights.
+2. **Copy the whole room from one game.** The guest's game would show what the authority's draws: no background, palette, sound, death or events of its own. Those are a boss's main work (Kraid rising through the floor, Mother Brain's glass, the Zebetites' tiles, each death's events and doors).
+3. **One fight, run in both games (chosen).** Room authority as for enemies (D29): the authority's game runs the boss. The guest's game takes the boss's sprites each frame, plus the fight's state outside them, and runs its own frame on top. Its boss then takes the same steps and makes its own side effects, in the guest's game.
 
 ## Design
 
-- **Which sprites.** A list of bosses and minibosses in `module/bosses.c`: Kraid, Ridley, Mother Brain, Mecha Ridley, Imago, Imago's cocoon, Deorem (both places), Acid Worm, and the Zebetites. Their secondary sprites (Mother Brain's eye, the cocoon's vines, Mecha Ridley's cover) come with them. None of these are in the shared-enemy list, so room authority never touches them.
-- **Reporting.** Each frame, while the partner is in the room, a drop in a boss sprite's health that the partner's hit didn't cause is ours. It goes out as `COOP_EV_BOSS_HIT`: the slot, the sprite, the damage, the health it left, and whether it killed it.
-- **Applying.** The partner's module takes the damage off the same slot, if it holds the same sprite, down to the lower of its own health less the damage and the sender's health. The second part catches up a boss that one player came to late: they fought it alone first, so the newcomer's is fresh. A kill kills it with the game's own `ProjectileDealDamage`, so the boss's AI plays its own death and sets its own event. Applied damage is taken off what the module remembers, so it is never reported back.
-- **Hits at the same moment** count once each: each is damage taken off the other's copy, not a health to copy.
-- **A boss still in its intro** (Imago before it comes down) keeps the lower health while it ignores shots, and its AI acts on it when its fight starts.
+### One boss: room authority, re-simulated
+
+- **Which sprites.** `module/bosses.c` lists the bosses and minibosses: Kraid, Ridley, Mother Brain, Mecha Ridley, Imago, Imago's cocoon, Deorem (both places), Acid Worm, and the Zebetites. They're shared slots like any enemy (enemies.c `SharedId`), along with their secondary sprites (parts, spikes, fireballs, eggs, vines…).
+- **State outside the sprites.** A boss keeps its fight in `gBossWork`, `gSubSpriteData1` and `gSubSpriteData2` (Kraid's body, Ridley's tail, Mother Brain's eye). While a boss is alive, the authority's snapshot (SNAP) ends with a `CoopBossState` block: that state, which Samus the boss is after, and the authority's frame counters. The guest's module copies it in right after the sprites.
+- **The same random numbers.** A sprite's random number comes from the frame counters and its position. On the guest, while its boss AI runs, the counters are the authority's (one frame on from the snapshot's), so the two games roll the same.
+- **Hits** go to the authority, as for any shared sprite. Each is applied once, with the game's own damage code, and shows in the guest's game at once. Simultaneous hits count once each.
+- **The death.** A kill on either side kills the guest's boss with the game's own `ProjectileDealDamage`. Its AI then plays its own death in its own game and sets its own events. For 45 frames the guest's dying boss isn't overwritten by snapshots (`COOP_SLOT_DYING`), so its death runs to the end.
+- **Measured.** The guest's Kraid is within 2 frames of the authority's ≥97% of the time. Lag is a frame on the couch link, plus an occasional extra frame.
+
+### Aggro (SOTN Co-op D62)
+
+- **Who it's after.** The boss goes after one Samus. Every 3 seconds, the authority rolls "Boss aggro" (default 50%) to switch to the other Samus.
+- **How it aims.** While the boss is after the partner, its AI runs (`CoopBossAI`, which hooks each boss sprite's AI pointer) with the partner's Samus put in `gSamusData`/`gSamusPhysics`. Your own Samus is put back afterwards. This happens in both games, mirrored: "the partner" is the authority's partner on the authority's side and the guest's own Samus on the guest's side, so both games aim at the same Samus.
+- **Hits land on whoever they touch.** Each player is hurt only in their own game.
+
+### Health (SOTN Co-op D25, D213)
+
+- **The amount.** A boss's health is "Enemy health" × the players (`enemyHealth`): with 1, 2, 3 or 4 players, 100%, 200%, 275% or 350% of the per-player figure. With two players on Medium, that's twice the game's own.
+- **Players.** Counted as anyone heard in the last 10 s, as in sotn-coop.
+- **How it's applied.** Boss AIs compare health with the spawn figure in the game's stats table (Kraid's palette stages, Mecha Ridley's phases), so scaling the sprite alone would bring their phases early. Instead, each boss function's literal pointer to that table is pointed at a row of ours (`gCoopHpWindows`, patched in by `tools/make_patch.ts`, which also checks that no unlisted boss function reads the table). Phases then come at the same share of the health.
+- **When it changes.** Never mid-fight: the rows change only when no boss is alive in the room.
+
+### Difficulty (SOTN Co-op D193, D213)
+
+One setting on the Challenge page: Easy, Medium (default), Hard, Nightmare, or Custom.
+
+| Level | Enemy health (per player) | Damage taken | Boss aggro |
+|---|---|---|---|
+| Easy | 50% | 50% | 50% |
+| Medium | 100% | 100% | 50% |
+| Hard | 150% | 150% | 50% |
+| Nightmare | 200% | 200% | 50% |
+| Custom | 25-400% | 25-400% | 0-100% |
+
+- **Custom** shows the three sliders.
+- **Enemy health** covers regular enemies as well (D29), counted per player the same way.
+- **Damage taken** (`module/damage.c`) rescales every drop in Samus's energy, before her own update sees it. So a hit the setting spares doesn't kill her, and a hit it makes deadly kills her the game's own way.
 
 ## Acceptance criteria
 
-Tested in `harness/tests/bosses.ts`, in each boss's room with both players present:
+Tested in `harness/tests/bosses.ts`, with real games:
 
-- A hit in either game comes off the other's boss exactly once, including hits in the same frame.
-- A kill in one game kills it in the other, by the other's own AI: Kraid sets `EVENT_KRAID_KILLED`, the first Zebetite sets its destroyed event, Imago starts its dying flight, the cocoon's vine is removed, and breaking Mecha Ridley's cover exposes its core.
-- A boss one player fought alone catches the newcomer's up on the next hit.
-- Apart, nothing is sent.
+- In the rooms of Kraid, Imago, the cocoon's vine, Mecha Ridley's cover and a Zebetite:
+  - the guest's hits come off the one boss;
+  - so do the authority's, and hits in the same frame each count once;
+  - a kill by either side kills it in both games, which play their own deaths.
+- The guest's game runs the same fight, within 2 frames ≥97% of the time.
+- **Aggro:**
+  - at 50%, the boss switches about half the time;
+  - it spends time on each Samus, and its AI runs aimed at the partner;
+  - at 0% it never switches.
+- **Health:**
+  - alone, a boss has the game's own health;
+  - with two players, ×2 on Medium and ×3 on Hard, in both games.
+- **Damage taken:**
+  - Nightmare's hits take twice the energy and Easy's half;
+  - Easy spares a hit that would have killed you on Medium.
+- Unit tests in `pure.ts` cover the levels, Custom, the per-player curve, and preset codes.
+- Each of these was mutation-checked: aim, roll, state copy, rows, scaling, guest kill.
 
 ## Known gaps
 
-- **Enemy health doesn't scale bosses.** Their AI compares health with fixed amounts (Kraid's palette stages, Deorem's "still at full health"), so scaling it changes how they fight. With two of you hitting one pool, bosses go down about twice as fast. To tune after playtesting: scale the damage each hit does instead.
-- **Ridley, Acid Worm and Deorem aren't tested**: they only appear after story events, which the tests can't set up yet. They use the same path.
-- **Each game's boss acts on its own Samus.** Kraid's claws fly at you in your game and at your partner in theirs. The bosses only share health.
-- **Events stay each player's own.** If only one of you fights Kraid, the other's world still has him (sharing events is M2's remaining work). Imago's event waits, in each game, for that game's Samus to go where its Super Missile tank fell and for more Super Missiles than at the start; shared tanks should give the second to both, but that isn't tested yet.
+- **Deorem** checks its "still at full health" with a constant (`DEOREM_MAX_HEALTH`) as well as the table, so it isn't scaled consistently.
+- **Ridley, Acid Worm and Deorem aren't tested.** They only appear after story events the tests can't set up yet. They use the same path.
+- **A partner arriving mid-fight** gets the fight's sprites and state, but not background changes made before they arrived. Usually they're pulled in at the door (D35), so this is rare.
+- **Kraid's palette** stage changes a frame late on the guest when the guest's hit causes it.
+- **Dying in a boss fight** ends that player's game as usual. sotn-coop's revive at the partner (its D24) is M3's work.

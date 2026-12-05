@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { applyPatch, ROM_BASE, type CoopPatch, type Hook } from "../web/src/patch.ts";
 import { COOP_ROM_BASE } from "../web/src/link/mailbox.ts";
-import { GM_INGAME, GM_COUNT } from "../web/src/generated/game.ts";
+import * as G from "../web/src/generated/game.ts";
 import { moduleSourceHash } from "./module_source.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -68,7 +68,8 @@ function jumpTable(name: string, entries: number): number {
 }
 
 // The hooks: where, what, and the chain slot (module/hooks.s).
-const caseAt = jumpTable("agbmain", GM_COUNT) + 4 * GM_INGAME;
+const caseAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_INGAME;
+const demoAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_DEMO;
 const vblankAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGame").addr | 1);
 const hooks: Hook[] = [
   {
@@ -87,8 +88,72 @@ const hooks: Hook[] = [
     chain: need("gCoopVBlankOriginal"),
     retail: word(vblankAt),
   },
+  {
+    // The same switch's entry for GM_DEMO: the title's demos (bosses' stats rows: bosses.c).
+    name: "demo_frame",
+    at: demoAt,
+    value: need("CoopHookDemoCase") & ~1,
+    chain: need("gCoopDemoCaseOriginal"),
+    retail: word(demoAt),
+  },
 ];
-for (const h of hooks) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
+
+// Bosses (module/bosses.c). Words of the module, read from its bytes by symbol.
+const modWord = (a: number) => (mod[a - base] | (mod[a - base + 1] << 8) | (mod[a - base + 2] << 16) | (mod[a - base + 3] << 24)) >>> 0;
+const modHalf = (a: number) => mod[a - base] | (mod[a - base + 1] << 8);
+
+// Each boss sprite's AI entry: to CoopBossAI, which calls it (aggro, and the guest's
+// random numbers). In gCoopAIHooked's order, with gCoopAIOriginal[k] its chain slot.
+const ai = { P: fns.get("sPrimarySpritesAIPointers")!.addr, S: fns.get("sSecondarySpritesAIPointers")!.addr };
+if (need("gCoopAIOriginal") + 4 * G.COOP_AI_HOOKS > need("gCoopHpOriginal")) throw new Error("make_patch: gCoopAIOriginal is smaller than COOP_AI_HOOKS");
+for (let k = 0; k < G.COOP_AI_HOOKS; k++) {
+  const key = modHalf(need("gCoopAIHooked") + 2 * k);
+  const secondary = (key & G.COOP_AI_SECONDARY) !== 0, id = key & 0xff;
+  const at = (secondary ? ai.S : ai.P) + 4 * id;
+  hooks.push({ name: `boss_ai_${secondary ? "s" : "p"}${id}`, at, value: need("CoopBossAI") | 1, chain: need("gCoopAIOriginal") + 4 * k, retail: word(at) });
+}
+
+// Bosses' health: the functions that look up a boss's spawn health in the stats table get
+// our rows instead (gCoopHpWindows), so the health and every comparison with it scale
+// together. Each function and the boss sprite it looks up (only ever its own).
+const HP: [string, "P" | "S", number][] = [
+  ...["KraidInit", "KraidMoveFeet", "KraidFirstStep", "KraidSecondStep", "KraidPartCheckAttack",
+    "KraidPartCheckShouldSpawnSpikes", "KraidOpenCloseRoutineAndProjectileCollision"].map((f) => [f, "P", G.PSPRITE_KRAID] as [string, "P", number]),
+  ["DeoremInit", "P", G.PSPRITE_DEOREM_FIRST_LOCATION], ["ImagoCocoonInit", "P", G.PSPRITE_IMAGO_COCOON],
+  ["RidleyInit", "P", G.PSPRITE_RIDLEY], ["Ridley", "P", G.PSPRITE_RIDLEY], ["MotherBrainInit", "P", G.PSPRITE_MOTHER_BRAIN],
+  ...["AcidWormInit", "AcidWormExtend", "AcidWormRetracting", "AcidWormPartIdle"].map((f) => [f, "P", G.PSPRITE_ACID_WORM] as [string, "P", number]),
+  ["Zebetite", "P", G.PSPRITE_ZEBETITE_ONE_AND_THREE], ["ImagoInit", "P", G.PSPRITE_IMAGO], ["MechaRidleyInit", "P", G.PSPRITE_MECHA_RIDLEY],
+  ["DeoremEyeInit", "S", G.SSPRITE_DEOREM_EYE], ["MotherBrainPartInit", "S", G.SSPRITE_MOTHER_BRAIN_PART],
+  ["MechaRidleyPartInit", "S", G.SSPRITE_MECHA_RIDLEY_PART], ["ImagoCocoonVineInit", "S", G.SSPRITE_IMAGO_COCOON_VINE],
+];
+const table = { P: fns.get("sPrimarySpriteStats")!.addr, S: fns.get("sSecondarySpriteStats")!.addr };
+const windows = Array.from({ length: G.COOP_HP_WINDOWS }, (_, i) => {
+  const at = need("gCoopHpWindows") + 12 * i;
+  return { secondary: mod[at - base] === 1, first: mod[at - base + 1], last: mod[at - base + 2], literal: modWord(at + 4) };
+});
+let hp = 0;
+for (const [name, t, id] of HP) {
+  const w = windows.find((x) => x.secondary === (t === "S") && id >= x.first && id <= x.last);
+  if (!w) throw new Error(`make_patch: no stats window for ${name}`);
+  const f = fn(name);
+  let n = 0;
+  for (let a = (f.addr + 3) & ~3; a + 4 <= f.addr + f.size; a += 4) {
+    if (word(a) !== table[t]) continue;
+    hooks.push({ name: `boss_hp_${name}_${n++}`, at: a, value: w.literal, chain: need("gCoopHpOriginal") + 4 * hp++, retail: table[t] });
+  }
+  if (n === 0) throw new Error(`make_patch: ${name} doesn't look up the stats table`);
+}
+if (hp > 64) throw new Error("make_patch: more stats-table pointers than gCoopHpOriginal holds");
+// Every boss function that looks a boss up is one of those (the rest are shared code).
+const BOSSY = /^(Kraid|Deorem|ImagoCocoon|Ridley|MotherBrain|AcidWorm|Zebetite|Imago|MechaRidley)/;
+for (const [name, f] of fns) {
+  if (!BOSSY.test(name) || HP.some(([n]) => n === name)) continue;
+  for (let a = (f.addr + 3) & ~3; a + 4 <= f.addr + f.size; a += 4) {
+    if (word(a) === table.P && !/Larva/.test(name)) throw new Error(`make_patch: ${name} looks up a boss's stats but isn't listed`);
+  }
+}
+for (const h of hooks.slice(0, 3)) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
+console.log(`patch: ${hooks.length - 3} boss hooks (${G.COOP_AI_HOOKS} sprite AIs, ${hp} stats lookups)`);
 
 const patch: CoopPatch = {
   format: 1,

@@ -4,14 +4,14 @@
 INCLUDE syms.ld
 MEMORY {
     rom (rx) : ORIGIN = 0x08C00000, LENGTH = 1M
-    ram (rw) : ORIGIN = 0x0203FE00, LENGTH = 0x200 /* COOP_MAILBOX + COOP_MAILBOX_MAX */
+    ram (rw) : ORIGIN = 0x0203FD40, LENGTH = 0x2C0 /* COOP_MAILBOX + COOP_MAILBOX_MAX */
 }
 SECTIONS {
     .text : {
         KEEP(*(.coop_header))
         *(.text*) *(.rodata*) *(.glue_7*) *(.vfp11_veneer) *(.v4_bx)
     } > rom
-    .bss (NOLOAD) : { *(.bss*) *(COMMON) } > ram
+    .bss (NOLOAD) : { *(.bss*) *(COMMON) gCoopRamEnd = .; } > ram
     .data : { *(.data*) } > ram AT > rom
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.note*) }
 }

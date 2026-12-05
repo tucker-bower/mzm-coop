@@ -20,7 +20,7 @@ export const tests: Test[] = [
       // Paint what we don't use (the gap after the mailbox, and after module state) with a canary.
       const spans: [number, number][] = [
         [mb.layout.mailbox + mb.layout.linkSize, G.COOP_STATE],
-        [G.COOP_STATE + G.COOP_STATE_SIZE, EWRAM_END],
+        [G.COOP_RAM_END, EWRAM_END],
       ];
       const canary = (a: number) => (a * 7 + 0x5a) & 0xff;
       const paint = () => {

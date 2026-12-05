@@ -10,7 +10,7 @@ import { Together, type TogetherMsg } from "./together.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
-import { SUIT_COLOURS, suitsFor, type Values } from "../settings.ts";
+import { SUIT_COLOURS, suitsFor, enemyHealth, type Values } from "../settings.ts";
 import { gMainGameMode, gCurrentCutscene, gCurrentArea, gLastDoorUsed } from "../generated/game.ts";
 
 export interface PartnerInfo {
@@ -84,7 +84,7 @@ export class CoopHost {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
       if (m.t === "rules") this.rules = { ...this.rules, ...m.rules };
       if (m.t === "item" || m.t === "abil" || m.t === "sync") this.progress.receive(m as ProgressMsg, this.mailbox, this.rules);
-      if (m.t === "hit" || m.t === "boss") this.enemies.receiveHit(m as HitMsg, this.mailbox);
+      if (m.t === "hit") this.enemies.receiveHit(m as HitMsg, this.mailbox);
       if (m.t === "pull" || m.t === "pulled") this.together.receive(m as TogetherMsg);
       this.onReliable(m);
     };
@@ -155,7 +155,11 @@ export class CoopHost {
     this.together.step({ scene, me, partner, partnerScene: partner ? this.partnerScene : 0,
       area: this.game.read8(gCurrentArea), door: this.game.read8(gLastDoorUsed) }, this.mailbox, !held);
     for (const n of this.together.notes.splice(0)) this.notes.push(n);
-    if (!held) this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior, this.rules);
+    if (!held) {
+      this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
+        enemyHealth(this.rules, this.players()));
+      this.mailbox.setChallenge(this.rules.damageTaken ?? 100, this.rules.aggro ?? 50);
+    }
   }
 
   private sendPresence(scene: number): void {
@@ -179,6 +183,12 @@ export class CoopHost {
       new DataView(ping.buffer, 1, 8).setFloat64(0, performance.now(), true);
       link.sendFast(ping);
     }
+  }
+
+  /** Players in this adventure now: this one, and a partner heard from in the last ten
+   *  seconds (SOTN Co-op D213), so enemy health follows a partner arriving and leaving. */
+  players(): number {
+    return this.link?.open && this.partnerAge < 600 ? 2 : 1;
   }
 
   /** This player's own presence, decoded (for the finder and tests). */

@@ -1,12 +1,20 @@
-/* Shared bosses (M6): docs/design/shared-bosses.md.
+/* Shared bosses (M6): docs/design/shared-bosses.md, D36. One boss, fought together.
  *
- * Both games run their own boss: its AI, its background, its cutscenes and the events
- * its death sets are each game's own, so nothing about them needs to be in step. What's
- * shared is its health. Each frame, while the partner is in the room, a drop in a boss
- * sprite's health that our command didn't cause is our Samus's hit: it goes out as
- * COOP_EV_BOSS_HIT, with the health it left. The partner's game takes it off the same
- * sprite, down to the lower of the two, so both fight one health pool. A kill kills it
- * with the game's own ProjectileDealDamage, and each game then plays its own death.
+ * - One boss. A boss room is shared like any other (enemies.c): the authority's game runs
+ *   the fight, and the guest's takes its boss sprites each frame, with the fight's state
+ *   outside them (gBossWork, gSubSpriteData1 and 2) and the frame its random numbers come
+ *   from, then runs its own frame on top. So the guest's game runs the same fight, step for
+ *   step, with its own side effects: the background, palettes, sounds, the death and the
+ *   events it sets. The guest's hits go to the authority as any shared sprite's do.
+ * - Aggro. The boss goes for one Samus at a time, and every few seconds may switch (the
+ *   "Boss aggro" setting). While it goes for the partner, its AI runs with the partner's
+ *   Samus in gSamusData, in both games (CoopBossAI). Its hits still land on whoever they
+ *   touch, each in their own game.
+ * - Health. Bosses' health is the "Enemy health" setting, times the players (the host
+ *   works it out). Their AI compares health with the spawn figure from the game's stats
+ *   table, so the table is what we scale: each boss function's pointer to it is pointed at
+ *   a row of ours (gCoopHpWindows, tools/make_patch.ts), so its phases come at the same
+ *   share of its health. Never mid-fight: the rows change only with no boss alive.
  */
 #include "module.h"
 #include "macros.h"
@@ -16,18 +24,19 @@
 #include "constants/sprite.h"
 #include "structs/connection.h"
 #include "structs/game_state.h"
+#include "structs/samus.h"
 #include "structs/sprite.h"
+#include "data/sprite_data.h"
 #include "projectile_util.h"
 
-/* The bosses (and minibosses) whose health is shared. Their secondary sprites (Mother
- * Brain's eye, Deorem's eye, the cocoon's vines) are shared with them. */
+/* The bosses (and minibosses). Their secondary sprites (parts, projectiles) come with them. */
 static const u8 sBossIds[] = {
     PSPRITE_KRAID, PSPRITE_RIDLEY, PSPRITE_MOTHER_BRAIN, PSPRITE_MECHA_RIDLEY, PSPRITE_IMAGO,
     PSPRITE_IMAGO_COCOON, PSPRITE_DEOREM_FIRST_LOCATION, PSPRITE_DEOREM_SECOND_LOCATION, PSPRITE_ACID_WORM,
     PSPRITE_ZEBETITE_ONE_AND_THREE, PSPRITE_ZEBETITE_TWO_AND_FOUR, /* Mother Brain's barriers */
 };
 
-static boolu32 BossId(u32 id) {
+boolu32 CoopBossId(u32 id) {
     u32 i;
     for (i = 0; i < sizeof(sBossIds); i++) {
         if (sBossIds[i] == id) {
@@ -37,126 +46,250 @@ static boolu32 BossId(u32 id) {
     return FALSE;
 }
 
-/* Whether slot n holds a boss or one of its parts. */
-static boolu32 Boss(u32 n) {
-    const struct SpriteData* s = &gSpriteData[n];
+/* Whether slot n of `all` (one game's sprites) holds a boss or one of its sprites. */
+boolu32 CoopBossSlot(const struct SpriteData* all, u32 n) {
+    const struct SpriteData* s = &all[n];
     const struct SpriteData* parent;
 
     if (!(s->status & SPRITE_STATUS_EXISTS)) {
         return FALSE;
     }
     if (!(s->properties & SP_SECONDARY_SPRITE)) {
-        return BossId(s->spriteId);
+        return CoopBossId(s->spriteId);
     }
     if (s->primarySpriteRamSlot >= COOP_SPRITES) {
         return FALSE;
     }
-    parent = &gSpriteData[s->primarySpriteRamSlot];
+    parent = &all[s->primarySpriteRamSlot];
     return (parent->status & SPRITE_STATUS_EXISTS) && !(parent->properties & SP_SECONDARY_SPRITE) &&
-           BossId(parent->spriteId);
-}
-
-static u32 Kind(const struct SpriteData* s) {
-    return (s->properties & SP_SECONDARY_SPRITE) ? COOP_BOSS_SECONDARY : 0;
+           CoopBossId(parent->spriteId);
 }
 
 /* Whether a living boss is in the room: entering one brings the partner (D35). */
 boolu32 CoopBossHere(void) {
     u32 i;
     for (i = 0; i < COOP_SPRITES; i++) {
-        if (Boss(i) && gSpriteData[i].health != 0 && !(gSpriteData[i].properties & SP_DESTROYED)) {
+        if (CoopBossSlot(gSpriteData, i) && gSpriteData[i].health != 0 && !(gSpriteData[i].properties & SP_DESTROYED)) {
             return TRUE;
         }
     }
     return FALSE;
 }
 
-void CoopBossesReset(void) {
-    u32 i;
-    for (i = 0; i < COOP_SPRITES; i++) {
-        gCoopState.boss[i].id = COOP_SLOT_NONE;
-    }
-}
+/* ---- Aggro ---------------------------------------------------------------------------- */
 
-/* Each frame, after the partner's hits were applied: report ours, remember the rest. */
-void CoopBossesFrame(void) {
-    struct CoopBoss* b;
+/* The sprite AIs we wrap: the bosses, and the secondary sprites they spawn. The patcher
+ * points their entries in the game's AI tables at CoopBossAI, and puts what was there in
+ * gCoopAIOriginal (hooks.s), in this order. */
+const u16 gCoopAIHooked[COOP_AI_HOOKS] = {
+    PSPRITE_KRAID, PSPRITE_RIDLEY, PSPRITE_MOTHER_BRAIN, PSPRITE_MECHA_RIDLEY, PSPRITE_IMAGO,
+    PSPRITE_IMAGO_COCOON, PSPRITE_DEOREM_FIRST_LOCATION, PSPRITE_DEOREM_SECOND_LOCATION, PSPRITE_ACID_WORM,
+    PSPRITE_ZEBETITE_ONE_AND_THREE, PSPRITE_ZEBETITE_TWO_AND_FOUR,
+#define S(id) ((id) | COOP_AI_SECONDARY)
+    S(SSPRITE_KRAID_PART), S(SSPRITE_KRAID_SPIKE), S(SSPRITE_KRAID_NAIL),
+    S(SSPRITE_RIDLEY_PART), S(SSPRITE_RIDLEY_TAIL), S(SSPRITE_RIDLEY_FIREBALL), S(SSPRITE_RIDLEY_BIG_FIREBALL),
+    S(SSPRITE_MOTHER_BRAIN_PART), S(SSPRITE_MOTHER_BRAIN_BEAM), S(SSPRITE_MOTHER_BRAIN_BLOCK),
+    S(SSPRITE_MOTHER_BRAIN_GLASS_BREAKING),
+    S(SSPRITE_MECHA_RIDLEY_PART), S(SSPRITE_MECHA_RIDLEY_LASER), S(SSPRITE_MECHA_RIDLEY_MISSILE),
+    S(SSPRITE_MECHA_RIDLEY_FIREBALL),
+    S(SSPRITE_IMAGO_PART), S(SSPRITE_IMAGO_NEEDLE), S(SSPRITE_IMAGO_DAMAGED_STINGER), S(SSPRITE_IMAGO_EGG),
+    S(SSPRITE_IMAGO_COCOON_VINE), S(SSPRITE_IMAGO_COCOON_SPORE), S(SSPRITE_IMAGO_CEILING_VINE),
+    S(SSPRITE_DEOREM_EYE), S(SSPRITE_DEOREM_SEGMENT), S(SSPRITE_DEOREM_THORN),
+    S(SSPRITE_ACID_WORM_PART), S(SSPRITE_ACID_WORM_SPIT),
+#undef S
+};
+extern void (*const gCoopAIOriginal[COOP_AI_HOOKS])(void);
+
+#define AGGRO_FRAMES 180 /* a re-roll every 3 s (SOTN Co-op D62) */
+
+/* The slot gCurrentSprite was copied from: SpriteUpdate's loop counter isn't ours to read. */
+static u32 CurrentSlot(void) {
+    const struct SpriteData* c = &gCurrentSprite;
     const struct SpriteData* s;
-    u32 i, flags, damage;
-    boolu32 together = gCoopLink.role != COOP_ROLE_ALONE;
+    u32 i;
 
-    if (gSubGameMode1 != SUB_GAME_MODE_PLAYING) {
+    for (i = 0; i < COOP_SPRITES; i++) {
+        s = &gSpriteData[i];
+        if (s->spriteId == c->spriteId && s->xPosition == c->xPosition && s->yPosition == c->yPosition &&
+            s->pose == c->pose && s->roomSlot == c->roomSlot && s->primarySpriteRamSlot == c->primarySpriteRamSlot &&
+            s->currentAnimationFrame == c->currentAnimationFrame && (s->status & SPRITE_STATUS_EXISTS)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+/* In place of a boss sprite's AI. A guest takes its random number from the authority's
+ * frame (as SpriteUpdate makes it), so both make the same choices. While the boss goes
+ * for the partner, the AI sees the partner's Samus; what it does to "Samus" then (a grab, a
+ * drain) is undone afterwards: it's the partner's game that does that, to them. */
+void CoopBossAI(void) {
+    struct CoopState* st = &gCoopState;
+    const struct CoopSamus* p = &gCoopLink.partner;
+    void (*ai)(void) = 0;
+    struct SamusData samus;
+    struct SamusPhysics physics;
+    u32 i, key = gCurrentSprite.spriteId | ((gCurrentSprite.properties & SP_SECONDARY_SPRITE) ? COOP_AI_SECONDARY : 0);
+    u16 energy;
+
+    for (i = 0; i < COOP_AI_HOOKS; i++) {
+        if (gCoopAIHooked[i] == key) {
+            ai = gCoopAIOriginal[i];
+            break;
+        }
+    }
+    if (ai == 0) {
+        return; /* can't happen: only these entries point here */
+    }
+    if (gCoopLink.magic != COOP_MAGIC) {
+        ai();
         return;
     }
-    for (i = 0; i < COOP_SPRITES; i++) {
-        b = &gCoopState.boss[i];
-        s = &gSpriteData[i];
-        if (!Boss(i)) {
-            b->id = COOP_SLOT_NONE;
-            continue;
+    if (st->rngFrom) {
+        gSpriteRng = ARRAY_ACCESS(sSpriteRandomNumberTable, st->rngFrame8 + CurrentSlot() + st->rngFrame16 / 16 +
+                                                               gCurrentSprite.xPosition + gCurrentSprite.yPosition);
+    }
+    if (!st->aimAtPartner || !p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
+        ai();
+        return;
+    }
+    samus = gSamusData;
+    physics = gSamusPhysics;
+    energy = gEquipment.currentEnergy;
+    gSamusData = p->data;
+    gSamusPhysics = p->physics;
+    ai();
+    gSamusData = samus;
+    gSamusPhysics = physics;
+    gEquipment.currentEnergy = energy;
+    st->aimed++;
+}
+
+static u32 Random(void) {
+    gCoopState.seed = gCoopState.seed * 1103515245 + 12345 + gCoopLink.frame;
+    return (gCoopState.seed >> 16) & 0x7FFF;
+}
+
+/* ---- Health --------------------------------------------------------------------------- */
+
+/* Our rows of the stats table, one per boss sprite the boss functions look up. Only the
+ * health column is ours: those functions read no other. A window spans the ids that one
+ * function looks up (Deorem's two places, the Zebetites' two sprites). */
+#define ROW SPRITE_STATS_COUNT /* u16s in a stats table row */
+static u16 sHpKraid[1], sHpDeorem[(PSPRITE_DEOREM_SECOND_LOCATION - PSPRITE_DEOREM_FIRST_LOCATION) * ROW + 1],
+    sHpCocoon[1], sHpRidley[1], sHpMotherBrain[1], sHpAcidWorm[1],
+    sHpZebetite[(PSPRITE_ZEBETITE_TWO_AND_FOUR - PSPRITE_ZEBETITE_ONE_AND_THREE) * ROW + 1], sHpImago[1],
+    sHpMechaRidley[1], sHpDeoremEye[1], sHpMotherBrainPart[1], sHpMechaRidleyPart[1], sHpCocoonVine[1];
+
+#define WINDOW(sec, first, last, rows) {sec, first, last, 0, (u32) (rows) - (first) * ROW * 2, rows}
+const struct CoopHpWindow gCoopHpWindows[COOP_HP_WINDOWS] = {
+    WINDOW(0, PSPRITE_KRAID, PSPRITE_KRAID, sHpKraid),
+    WINDOW(0, PSPRITE_DEOREM_FIRST_LOCATION, PSPRITE_DEOREM_SECOND_LOCATION, sHpDeorem),
+    WINDOW(0, PSPRITE_IMAGO_COCOON, PSPRITE_IMAGO_COCOON, sHpCocoon),
+    WINDOW(0, PSPRITE_RIDLEY, PSPRITE_RIDLEY, sHpRidley),
+    WINDOW(0, PSPRITE_MOTHER_BRAIN, PSPRITE_MOTHER_BRAIN, sHpMotherBrain),
+    WINDOW(0, PSPRITE_ACID_WORM, PSPRITE_ACID_WORM, sHpAcidWorm),
+    WINDOW(0, PSPRITE_ZEBETITE_ONE_AND_THREE, PSPRITE_ZEBETITE_TWO_AND_FOUR, sHpZebetite),
+    WINDOW(0, PSPRITE_IMAGO, PSPRITE_IMAGO, sHpImago),
+    WINDOW(0, PSPRITE_MECHA_RIDLEY, PSPRITE_MECHA_RIDLEY, sHpMechaRidley),
+    WINDOW(1, SSPRITE_DEOREM_EYE, SSPRITE_DEOREM_EYE, sHpDeoremEye),
+    WINDOW(1, SSPRITE_MOTHER_BRAIN_PART, SSPRITE_MOTHER_BRAIN_PART, sHpMotherBrainPart),
+    WINDOW(1, SSPRITE_MECHA_RIDLEY_PART, SSPRITE_MECHA_RIDLEY_PART, sHpMechaRidleyPart),
+    WINDOW(1, SSPRITE_IMAGO_COCOON_VINE, SSPRITE_IMAGO_COCOON_VINE, sHpCocoonVine),
+};
+
+/* Sets our rows to the game's health times `percent`, unless a boss is alive here. */
+void CoopBossHealth(u32 percent) {
+    const struct CoopHpWindow* w;
+    u32 i, id, health;
+
+    if (percent < 10) {
+        percent = 100;
+    }
+    if (percent == gCoopState.bossPercent || CoopBossHere()) {
+        return;
+    }
+    gCoopState.bossPercent = percent;
+    for (i = 0; i < COOP_HP_WINDOWS; i++) {
+        w = &gCoopHpWindows[i];
+        for (id = w->first; id <= w->last; id++) {
+            health = (w->secondary ? sSecondarySpriteStats[id] : sPrimarySpriteStats[id])[SPRITE_STATS_HEALTH];
+            health = health * percent / 100;
+            w->rows[(id - w->first) * ROW] = health > 0xFFFF ? 0xFFFF : health;
         }
-        if (b->id != s->spriteId || b->kind != Kind(s)) {
-            b->id = s->spriteId; /* new here: its health so far is the game's, not a hit */
-            b->kind = Kind(s);
-            b->health = s->health;
-            continue;
-        }
-        if (together && s->health < b->health) {
-            damage = b->health - s->health;
-            flags = b->kind;
-            if (s->health == 0 || (s->properties & SP_DESTROYED)) {
-                flags |= COOP_BOSS_KILLED;
-            }
-            if (!CoopEmit(COOP_EV_BOSS_HIT, i | flags, s->spriteId, damage & 0xFF, damage >> 8, s->health & 0xFF,
-                          s->health >> 8, gCurrentRoom)) {
-                continue; /* the ring is full: report it next frame */
-            }
-        }
-        b->health = s->health;
     }
 }
 
-/* The partner's hit on their copy of this boss: take it off ours, down to their health.
- * Even while ours is in its intro and can't be shot: it keeps the health, and its AI acts
- * on it (a boss at 0 dies) once its fight starts. */
-void CoopApplyBossHit(const u8* arg) {
-    struct SpriteData* s;
-    struct CoopBoss* b;
-    u32 slot = arg[0] & COOP_BOSS_SLOT, flags = arg[0] & ~COOP_BOSS_SLOT;
-    u32 damage = arg[2] | (arg[3] << 8), theirs = arg[4] | (arg[5] << 8), target, applied;
+/* ---- Each frame ----------------------------------------------------------------------- */
 
-    if (slot >= COOP_SPRITES || arg[6] != gCurrentRoom || !Boss(slot)) {
+void CoopBossesReset(void) {
+    gCoopState.target = 0;
+    gCoopState.aggroTimer = 0;
+    gCoopState.bossPercent = 0;
+}
+
+/* The guest: the authority's fight, taken in with its sprites (enemies.c ApplySnapshot). */
+void CoopApplyBossState(const struct CoopBossState* b) {
+    gBossWork = b->work;
+    gSubSpriteData1 = b->sub1;
+    gSubSpriteData2 = b->sub2;
+    gCoopState.target = b->target;
+    gCoopState.rngFrame8 = b->frame8;
+    gCoopState.rngFrame16 = b->frame16;
+}
+
+/* Each frame, after the snapshot: who the boss goes for, and the frame its numbers use. */
+void CoopBossesFrame(void) {
+    struct CoopLink* l = &gCoopLink;
+    struct CoopState* st = &gCoopState;
+    boolu32 here;
+
+    CoopBossHealth(l->enemyHealth);
+    here = gSubGameMode1 == SUB_GAME_MODE_PLAYING && CoopBossHere();
+    l->bossHere = here;
+    st->rngFrom = FALSE;
+    st->aimAtPartner = FALSE;
+    if (!here || l->role == COOP_ROLE_ALONE) {
+        st->aggroTimer = 0;
         return;
     }
-    s = &gSpriteData[slot];
-    if (s->spriteId != arg[1] || Kind(s) != (flags & COOP_BOSS_SECONDARY)) {
+    if (l->role == COOP_ROLE_AUTHORITY) {
+        /* Every few seconds, a chance to turn on the other Samus. */
+        if (++st->aggroTimer >= AGGRO_FRAMES) {
+            st->aggroTimer = 0;
+            if (Random() % 100 < l->aggro) {
+                st->target ^= 1;
+                st->switches++;
+            }
+        }
+        l->bossTarget = st->target;
+        st->aimAtPartner = st->target == 1;
         return;
     }
+    /* The guest: the authority's frame counters, one frame on from the last snapshot's. */
+    st->rngFrame8++;
+    st->rngFrame16++;
+    st->rngFrom = TRUE;
+    st->aimAtPartner = st->target == 0;
+}
+
+/* The authority: the guest's hit on the boss. Its own hits went through the boss's own
+ * code in the guest's game; here we take the damage off. A kill goes through the game's
+ * ProjectileDealDamage, so the boss plays its own death. */
+void CoopApplyBossHit(struct SpriteData* s, u32 damage, boolu32 killed) {
     if (s->health == 0 || (s->properties & SP_DESTROYED)) {
         return; /* already dying here */
     }
-    target = s->health > damage ? s->health - damage : 0;
-    if (theirs < target) {
-        target = theirs; /* they're further on (they fought it before we came in) */
-    }
-    if (flags & COOP_BOSS_KILLED) {
-        target = 0;
-    }
-    if (target >= s->health) {
-        return;
-    }
-    applied = s->health - target;
-    if (target == 0) {
-        ProjectileDealDamage(s, s->health); /* as the game kills it: SP_DESTROYED, its dying pose */
-    } else {
-        s->health = target;
+    if (killed || damage >= s->health) {
+        ProjectileDealDamage(s, s->health);
+    } else if (damage != 0) {
+        s->health -= damage;
         s->properties |= SP_DAMAGED;
         if (SPRITE_GET_ISFT(*s) < 2) {
             SPRITE_CLEAR_AND_SET_ISFT(*s, 2); /* a flash, without making it invincible to our own shots */
         }
     }
-    b = &gCoopState.boss[slot];
-    if (b->id == s->spriteId && b->kind == Kind(s)) {
-        b->health = b->health > applied ? b->health - applied : 0; /* not ours to report */
+    if (!(s->properties & SP_SECONDARY_SPRITE) && s->spriteId == PSPRITE_KRAID) {
+        gSubSpriteData1.health = s->health; /* Kraid keeps a copy, set only in its own hit code */
     }
 }

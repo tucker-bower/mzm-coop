@@ -60,6 +60,11 @@ const struct CoopHeader gCoopHeader = {
     .offPartnerShotOam = OFF(partnerShotOam),
     .offShotCount = SOFF(shotCount),
     .offSelfFlags = SOFF(flags),
+    .offDamageTaken = OFF(damageTaken),
+    .offAggro = OFF(aggro),
+    .offBossHere = OFF(bossHere),
+    .offSnapBoss = OFF(snapshot) + __builtin_offsetof(struct CoopSnapshot, boss),
+    .bossSize = sizeof(struct CoopBossState),
 };
 
 _Static_assert(sizeof(struct CoopLink) <= COOP_MAILBOX_MAX, "the mailbox must leave room for the module's own RAM");
@@ -71,6 +76,12 @@ _Static_assert(__builtin_offsetof(struct CoopLink, suitPartner) == __builtin_off
 _Static_assert(__builtin_offsetof(struct CoopRing, head) == 0 && __builtin_offsetof(struct CoopRing, tail) == 1 &&
                __builtin_offsetof(struct CoopRing, msg) == 4, "mailbox.ts reads a ring as head, tail, then messages at 4");
 
+_Static_assert(__builtin_offsetof(struct CoopBossState, work) == 8 &&
+               __builtin_offsetof(struct CoopBossState, sub1) == 8 + sizeof(struct BossWork) &&
+               __builtin_offsetof(struct CoopBossState, sub2) == 8 + sizeof(struct BossWork) + sizeof(struct SubSpriteData) &&
+               sizeof(struct CoopBossState) == 8 + sizeof(struct BossWork) + 2 * sizeof(struct SubSpriteData),
+               "enemies.ts sends a boss fight as 8 bytes of head, gBossWork, gSubSpriteData1 and 2");
+_Static_assert(__builtin_offsetof(struct CoopBossState, frame16) == 4, "enemies.ts: present, target, frame8, pad, frame16");
 _Static_assert(__builtin_offsetof(struct CoopSnapshot, mask) == 8 && __builtin_offsetof(struct CoopSnapshot, sprite) == 12,
                "mailbox.ts and enemies.ts write a snapshot as seq, area, room, spriteset, pad, mask, sprites");
 
@@ -108,6 +119,8 @@ static void InitLink(void) {
     l->palBody = 15;
     l->palAlt = 15;
     l->enemyHealth = 100;
+    l->damageTaken = 100;
+    l->aggro = 50;
     gCoopState.magic = COOP_MAGIC;
     CoopEnemiesReset();
     CoopBossesReset();
@@ -158,9 +171,6 @@ static void RunCommands(void) {
             case COOP_CMD_HIT:
                 CoopApplyHit(m->arg);
                 break;
-            case COOP_CMD_BOSS_HIT:
-                CoopApplyBossHit(m->arg);
-                break;
             case COOP_CMD_WARP:
                 CoopWarp(m->arg);
                 r->tail++;
@@ -200,10 +210,18 @@ void CoopFrame(void) {
     InitLink();
     l->frame++;
     RunCommands();
+    CoopDamageFrame();
     CoopEnemiesFrame();
     CoopBossesFrame();
     CoopProgressReport();
     WritePresence(l);
+}
+
+/* The title's demos run the game's own frames too, bosses included: their stats rows
+ * need the game's health. */
+void CoopDemoFrame(void) {
+    InitLink();
+    CoopBossHealth(100);
 }
 
 /* Replaces VBlankCodeInGame as the in-game vblank callback. */

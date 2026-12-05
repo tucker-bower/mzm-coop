@@ -112,22 +112,22 @@ export const tests: Test[] = [
     },
   },
   {
-    name: "enemy health: 200% with a partner, the game's own alone",
+    name: "enemy health: Medium is the game's own alone, doubled with a partner; Easy halves both",
     async run() {
       needRom();
       const p = await inSkreeRoom();
       const linked = skree(p.a.game, 9)!.health;
       p.done();
-      const q = await inSkreeRoom({ ...defaults(), enemyHealth: 100 });
-      const own = skree(q.a.game, 9)!.health;
+      const q = await inSkreeRoom({ ...defaults(), level: 0, enemyHp: 50 });
+      const easy = skree(q.a.game, 9)!.health;
       q.done();
       const solo = new CoopHost((await core()).newGame(coopRom()), defaults(), true);
       solo.game.loadState((await linkedPair()).a.game.saveState());
       warp(solo.game, ROOM.area, ROOM.room, 0xff, () => solo.step(0));
       for (let i = 0; i < 10; i++) solo.step(0);
       const alone = skree(solo.game, 9)!.health;
-      assert.equal(own, alone, "100% is the game's own");
       assert.equal(linked, alone * 2, `200% with a partner (${linked} vs ${alone})`);
+      assert.equal(easy, alone, "Easy with a partner: the game's own");
       solo.game.destroy();
     },
   },

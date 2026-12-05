@@ -51,7 +51,7 @@ We looked for a game whose community has no co-op yet, that would be fun with tw
 - **Online:** share a room code and play, with no account and no server.
 - **Couch:** two controllers in one browser tab, side by side or stacked.
 - **Randomizer built in:** drop in a randomized ROM, and co-op layers onto it. Both players need the same seed, and the lobby compares the two to check.
-- **Adventure settings:** every change we make to the game is a setting with a sensible default: enemy health with a partner, revives, save refills, PvP (off by default).
+- **Adventure settings:** every change we make to the game is a setting with a sensible default: a Difficulty (Easy to Nightmare, or Custom: enemy health, damage taken, boss aggro), revives, save refills, PvP (off by default).
 - **Bug reports:** a key that sends us what happened.
 
 ## Design philosophy

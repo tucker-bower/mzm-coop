@@ -20,12 +20,12 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 7
+#define COOP_VERSION 8
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
 #define COOP_MAILBOX 0x0203F300
-#define COOP_MAILBOX_MAX 0xB00
+#define COOP_MAILBOX_MAX 0xA40
 
 /* Partner graphics go in two of the eight sprite graphics slots (2 KB, two rows of 32 tiles
  * each, at 0x06014000), whichever this room's enemies leave free: the host picks them per
@@ -58,16 +58,12 @@ enum CoopCommand {
     COOP_CMD_ITEM,      /* area, room, type, x, y, flags: an item the partner took (COOP_ITEM_*) */
     COOP_CMD_WARP,      /* area, room (0xFF: the door's), door (0xFF: the room's first), cutscene to play on the way (0: none) */
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
-    COOP_CMD_BOSS_HIT,  /* slot | COOP_BOSS_*, spriteId, damage lo, hi, their health lo, hi, room: on their copy */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
 #define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */
 #define COOP_HIT_FROZEN (1 << 1)    /* the ice beam froze it */
 #define COOP_HIT_TAKEN (1 << 2)     /* a drop the partner picked up */
 #define COOP_HIT_SECONDARY (1 << 3) /* spriteId is a secondary sprite's */
-#define COOP_BOSS_SLOT 0x1F            /* a boss hit's first byte: the slot, and these */
-#define COOP_BOSS_SECONDARY (1 << 5)   /* spriteId is a secondary sprite's (a part) */
-#define COOP_BOSS_KILLED (1 << 6)      /* it died of it */
 
 /* Events, game to host. */
 enum CoopEvent {
@@ -76,7 +72,6 @@ enum CoopEvent {
     COOP_EV_ABILITIES, /* beams, beamsOn, suit, suitOn: what this player has now */
     COOP_EV_GRANTED,   /* kind (1 item: type; 2 abilities: new beams, new suit): a command changed something */
     COOP_EV_HIT,       /* as COOP_CMD_HIT: a guest's hit on one of the authority's sprites */
-    COOP_EV_BOSS_HIT,  /* as COOP_CMD_BOSS_HIT: our Samus's hit on our copy of a boss */
 };
 
 struct CoopMsg {
@@ -123,6 +118,21 @@ struct CoopSamus {
     struct CoopShot shot[COOP_SHOTS];
 };
 
+/* A boss fight's state outside its sprites (bosses.c): the authority's, sent with its
+ * sprites, so the guest's game runs the same fight (docs/design/shared-bosses.md). Its host
+ * makes it after the frame: present and target from the mailbox, the rest from the game. */
+struct CoopBossState {
+    u8 present;      /* 1: a boss fight is on, and the rest is valid */
+    u8 target;       /* whose Samus the boss goes for: 0 the authority's, 1 the guest's */
+    u8 frame8;       /* the authority's gFrameCounter8Bit and 16Bit after its frame: the */
+    u8 pad;          /* sprites' random numbers come from them */
+    u16 frame16;
+    u16 pad2;
+    struct BossWork work;
+    struct SubSpriteData sub1;
+    struct SubSpriteData sub2;
+};
+
 /* The authority's sprites, as its host last sent them (written by the host, read by the
  * module). A new seq is applied once, at the start of the next frame. */
 #define COOP_SPRITES 24
@@ -131,10 +141,12 @@ struct CoopSnapshot {
     u8 area;
     u8 room;
     u8 spriteset;
-    u8 pad;
+    u8 flags; /* COOP_SNAP_BOSS: boss is the authority's */
     u32 mask; /* bit n: sprite[n] holds the authority's slot n */
     struct SpriteData sprite[COOP_SPRITES];
+    struct CoopBossState boss;
 };
+#define COOP_SNAP_BOSS (1 << 0)
 
 struct CoopLink {
     u32 magic;
@@ -151,9 +163,13 @@ struct CoopLink {
     u8 suitPartner;
     u8 role;             /* COOP_ROLE_*, by the host */
     u8 partnerShotOam;   /* OAM entries drawn for the partner's shots last vblank (for tests) */
-    u16 enemyHealth;     /* percent: new enemies' health while the partner is linked, by the host */
-    u16 pad2;
+    u16 enemyHealth;     /* percent: enemies' and bosses' health, for everyone playing (D36), by the host */
+    u16 damageTaken;     /* percent: what hits take off Samus's energy (D36), by the host */
     u32 sharedMask;      /* bit n: sprite slot n holds a shared enemy, by the module each frame */
+    u8 aggro;            /* percent: a boss's chance to switch target every few seconds (D36), by the host */
+    u8 bossHere;         /* 1: a boss fight is on in this room, by the module each frame */
+    u8 bossTarget;       /* an authority's: whose Samus its boss goes for (as CoopBossState), by the module */
+    u8 pad3;
     struct CoopRing toGame;
     struct CoopRing toHost;
     struct CoopSamus self;    /* written by the module, read by the host */
@@ -197,6 +213,11 @@ struct CoopHeader {
     u16 offPartnerShotOam;
     u16 offShotCount;
     u16 offSelfFlags;
+    u16 offDamageTaken;
+    u16 offAggro;
+    u16 offBossHere;
+    u16 offSnapBoss;
+    u16 bossSize;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

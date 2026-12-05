@@ -3,7 +3,7 @@ import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
 import { List, helpBar, hints, type Item } from "../widgets.ts";
-import { ADVENTURE, PLAYER, BUILT_IN_PRESETS, describe, step, presetCode, presetFromCode, save, type SettingDef, type Values, type Preset } from "../../settings.ts";
+import { ADVENTURE, PLAYER, BUILT_IN_PRESETS, CUSTOM, applyLevel, describe, step, presetCode, presetFromCode, save, type SettingDef, type Values, type Preset } from "../../settings.ts";
 import { title } from "./common.ts";
 import { TextEntry } from "./text_entry.ts";
 
@@ -61,7 +61,8 @@ export class SettingsScreen implements Screen<"done"> {
         { label: "Co-op menu", value: "Esc, F2 or Home", help: "Opens the co-op menu while you play. The game itself keeps running.", id: "m" },
       ];
     } else {
-      items = this.defs.filter((d) => d.page === page).map((d) => ({
+      // A Difficulty other than Custom sets the challenge, and hides what it sets.
+      items = this.defs.filter((d) => d.page === page && (!d.custom || this.values.level === CUSTOM)).map((d) => ({
         label: d.label,
         value: describe(d, this.values[d.id]),
         help: d.help + (d.live ? "" : " (Coming in a later milestone.)"),
@@ -129,6 +130,7 @@ export class SettingsScreen implements Screen<"done"> {
       const def = this.defs.find((d) => d.id === id);
       if (def?.live) {
         this.values[id] = step(def, this.values[id], ev.dir);
+        if (id === "level") applyLevel(this.values);
         this.persist();
         if (id === "scale") app.layout();
         this.build();

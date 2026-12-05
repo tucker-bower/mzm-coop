@@ -65,7 +65,9 @@ export const tests: Test[] = [
       assert.ok(l.offPartner === l.offSelf + l.samusSize, "partner follows self");
       assert.ok(l.offSnapshot >= l.offSelf + 2 * l.samusSize, "the snapshot follows partner");
       assert.equal(l.spriteSize, G.SPRITE_SIZE);
-      assert.equal(l.offSnapshot + SNAPSHOT_SPRITES + G.SPRITE_SLOTS * l.spriteSize, l.linkSize, "the struct ends with the snapshot's sprites");
+      assert.equal(l.offSnapBoss, l.offSnapshot + SNAPSHOT_SPRITES + G.SPRITE_SLOTS * l.spriteSize, "the boss block follows the snapshot's sprites");
+      assert.equal(l.bossSize, G.COOP_BOSS_STATE_SIZE);
+      assert.equal(l.offSnapBoss + l.bossSize, l.linkSize, "and ends the struct");
       assert.equal(l.ringSize, 16);
       assert.equal(l.offToHost - l.offToGame, 4 + 16 * 8, "rings are 4 + 16 messages of 8 bytes");
       // In play the module wrote its magic where the layout says, and its presence fields agree with the game's.

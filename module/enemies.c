@@ -6,8 +6,8 @@
  * what its Samus did to them (a hit, a kill, a freeze, a drop taken) goes to the
  * authority as an event, which applies it with the game's own damage code.
  *
- * Only regular enemies, item drops and their secondary sprites are shared. A player's
- * own sprites (statues, items, stations, elevators, bosses...) are never touched.
+ * Regular enemies, item drops, bosses (bosses.c) and their secondary sprites are shared.
+ * A player's own sprites (statues, items, stations, elevators...) are never touched.
  */
 #include "module.h"
 #include "macros.h"
@@ -24,9 +24,22 @@
 #include "projectile_util.h"
 
 #define HOLD_FRAMES 45 /* keep our own version of a slot we hit, until the authority agrees */
+#define DEATH_FRAMES 45 /* a boss (or a part) dying runs on its own here before we follow again */
 
-/* Shared primary sprites: regular enemies and drops. Not bosses (M6), statues, items,
- * stations, elevators, gates, event triggers or scenery. */
+/* A guest's boss (or part) dies by the game's own code, here, so this game plays its death
+ * and sets its events itself: a kill doesn't reach us as a moment we could replay (the
+ * authority applies our hit and runs the death in one frame). For a while after, the slot
+ * is ours. */
+static void DieHere(struct SpriteData* s, struct CoopSlot* c) {
+    if (!(s->properties & SP_DESTROYED)) {
+        ProjectileDealDamage(s, s->health);
+    }
+    c->hold = DEATH_FRAMES;
+    c->flags |= COOP_SLOT_DYING;
+}
+
+/* Shared primary sprites: regular enemies and drops (and bosses: bosses.c). Not statues,
+ * items, stations, elevators, gates, event triggers or scenery. */
 static const u8 sSharedIds[] = {
     PSPRITE_ZOOMER_YELLOW, PSPRITE_ZOOMER_RED, PSPRITE_ZEELA, PSPRITE_ZEELA_RED,
     PSPRITE_RIPPER_BROWN, PSPRITE_RIPPER_PURPLE, PSPRITE_ZEB, PSPRITE_ZEB_BLUE,
@@ -54,6 +67,9 @@ static boolu32 IsDrop(u32 id) {
 
 static boolu32 SharedId(u32 id) {
     u32 i;
+    if (CoopBossId(id)) {
+        return TRUE;
+    }
     for (i = 0; i < sizeof(sSharedIds); i++) {
         if (sSharedIds[i] == id) {
             return TRUE;
@@ -153,10 +169,17 @@ static void ReportHits(void) {
         } else {
             continue;
         }
-        if (CoopEmit(COOP_EV_HIT, i, c->id, damage & 0xFF, damage >> 8, flags, gCurrentArea, gCurrentRoom)) {
+        if (!CoopEmit(COOP_EV_HIT, i, c->id, damage & 0xFF, damage >> 8, flags, gCurrentArea, gCurrentRoom)) {
+            continue;
+        }
+        if (!CoopBossSlot(gSpriteData, i)) {
             c->hold = HOLD_FRAMES;
             c->heldHealth = same ? s->health : 0;
+        } else if (flags & COOP_HIT_KILLED) {
+            DieHere(&gSpriteData[i], c);
         }
+        /* A boss isn't held otherwise: its parts move as one, and the authority's next
+         * frame has the hit soon enough. */
     }
 }
 
@@ -178,6 +201,18 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         mine = (s->status & SPRITE_STATUS_EXISTS) && !Shared(gSpriteData, i);
         if (mine) {
             continue; /* our own sprite: never overwritten (theirs, if any, isn't shown) */
+        }
+        if (c->flags & COOP_SLOT_DYING) {
+            if (c->hold != 0) {
+                continue; /* its death is running here */
+            }
+            c->flags &= ~COOP_SLOT_DYING;
+        }
+        if (theirs && CoopBossSlot(snap->sprite, i) && (a->health == 0 || (a->properties & SP_DESTROYED)) &&
+            (s->status & SPRITE_STATUS_EXISTS) && s->spriteId == a->spriteId && Kind(s) == Kind(a) && s->health != 0 &&
+            !(s->properties & SP_DESTROYED)) {
+            DieHere(s, c); /* it died there: it dies here, its own way */
+            continue;
         }
         if (c->hold != 0) {
             /* We hit this one: keep our version until the authority has the hit too. */
@@ -213,6 +248,14 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         c->id = s->spriteId;
         c->flags = Kind(s) | COOP_SLOT_SCALED; /* the authority scaled it */
     }
+    for (i = 0; i < COOP_SPRITES; i++) {
+        if (gCoopState.slot[i].flags & COOP_SLOT_DYING) {
+            return; /* a death running here keeps its own boss state too */
+        }
+    }
+    if (snap->flags & COOP_SNAP_BOSS) {
+        CoopApplyBossState(&snap->boss);
+    }
 }
 
 /* Authority or alone, with a partner linked: new enemies get the "Enemy health" setting. */
@@ -226,6 +269,9 @@ static void ScaleNewEnemies(u32 percent) {
         c = &gCoopState.slot[i];
         if (c->id == COOP_SLOT_NONE || (c->flags & (COOP_SLOT_SCALED | COOP_SLOT_SECONDARY))) {
             continue;
+        }
+        if (CoopBossSlot(gSpriteData, i)) {
+            continue; /* bosses are scaled by the stats table (bosses.c) */
         }
         if (s->pose == SPRITE_POSE_UNINITIALIZED) {
             continue; /* its health is set when it first runs */
@@ -293,6 +339,11 @@ void CoopApplyHit(const u8* arg) {
     }
     if ((s->properties & SP_DESTROYED) || s->pose == SPRITE_POSE_DESTROYED || s->health == 0) {
         return; /* already dying here */
+    }
+    if (CoopBossSlot(gSpriteData, slot)) {
+        CoopApplyBossHit(s, damage, flags & COOP_HIT_KILLED);
+        gCoopState.slot[slot].health = s->health;
+        return;
     }
     if (flags & COOP_HIT_KILLED && damage < s->health) {
         damage = s->health;

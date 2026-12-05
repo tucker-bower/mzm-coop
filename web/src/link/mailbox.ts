@@ -2,11 +2,11 @@
 // header in the ROM, so it is written once, in C; test `mailbox layout` checks it.
 // The host writes only this struct; the module changes the game (D25).
 import type { Game } from "../core.ts";
-import { COOP_SELF_BOSS } from "../generated/game.ts";
+import { COOP_SELF_BOSS, COOP_SNAP_BOSS } from "../generated/game.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 7;
+export const COOP_VERSION = 8;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -43,6 +43,11 @@ export interface Layout {
   offPartnerShotOam: number;
   offShotCount: number;
   offSelfFlags: number;
+  offDamageTaken: number;
+  offAggro: number;
+  offBossHere: number;
+  offSnapBoss: number;
+  bossSize: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -51,6 +56,7 @@ export const FIELDS = [
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
   "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
   "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
+  "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -140,10 +146,22 @@ export class Mailbox {
     this.game.write8(this.base + this.layout.offSuitSelf + 1, partner);
   }
 
-  /** This game's part in shared enemies (COOP_ROLE_*) and new enemies' health in percent. */
+  /** This game's part in shared enemies (COOP_ROLE_*), and enemies' and bosses' health in percent. */
   setEnemies(role: number, healthPercent: number): void {
     this.game.write8(this.base + this.layout.offRole, role);
     this.game.write16(this.base + this.layout.offEnemyHealth, healthPercent);
+  }
+
+  /** "Damage taken" and "Boss aggro", in percent (D36). */
+  setChallenge(damageTaken: number, aggro: number): void {
+    this.game.write16(this.base + this.layout.offDamageTaken, damageTaken);
+    this.game.write8(this.base + this.layout.offAggro, aggro);
+  }
+
+  /** Whether a boss fight is on in this room, and (an authority's) whose Samus it goes for. */
+  get boss(): { here: boolean; target: number } {
+    const at = this.base + this.layout.offBossHere;
+    return { here: this.game.read8(at) !== 0, target: this.game.read8(at + 1) };
   }
 
   /** Sprite slots holding shared enemies after the last frame (bit n: slot n). */
@@ -160,6 +178,8 @@ export class Mailbox {
       this.game.writeBytes(at + SNAPSHOT_SPRITES + i * n, sprites.subarray(from, from + n));
       from += n;
     }
+    // A boss fight's state follows the sprites, when the head's flags say it's there.
+    if (head[7] & COOP_SNAP_BOSS) this.game.writeBytes(this.base + this.layout.offSnapBoss, sprites.subarray(from, from + this.layout.bossSize));
     // The header last: a new seq is what tells the module there's something new.
     this.game.writeBytes(at, head);
   }

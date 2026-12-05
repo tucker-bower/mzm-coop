@@ -23,12 +23,19 @@ struct CoopSlot {
 #define COOP_SLOT_NONE 0xFF
 #define COOP_SLOT_SECONDARY (1 << 0)
 #define COOP_SLOT_SCALED (1 << 1) /* enemy health applied (or came from the authority) */
+#define COOP_SLOT_DYING (1 << 2)  /* a boss or part dying here on its own (enemies.c DieHere) */
 
-/* What bosses.c remembers of each slot holding a boss or a part of one. */
-struct CoopBoss {
-    u16 health; /* as the frame left it, less what the partner's hits took since */
-    u8 id;      /* COOP_SLOT_NONE: no boss here */
-    u8 kind;    /* COOP_BOSS_SECONDARY or 0 */
+/* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
+#define COOP_AI_HOOKS 38
+#define COOP_AI_SECONDARY 0x100
+#define COOP_HP_WINDOWS 13
+struct CoopHpWindow {
+    u8 secondary; /* in sSecondarySpriteStats, not sPrimarySpriteStats */
+    u8 first;     /* the ids it covers */
+    u8 last;
+    u8 pad;
+    u32 literal;  /* what the boss functions' pointer to the table becomes: rows, less first's offset */
+    u16* rows;
 };
 
 struct CoopState {
@@ -40,7 +47,21 @@ struct CoopState {
     u8 pad[2];
     u32 snapshotSeq;  /* the last snapshot applied */
     struct CoopSlot slot[COOP_SPRITES];
-    struct CoopBoss boss[COOP_SPRITES];
+    /* bosses.c */
+    u32 seed;
+    u16 bossPercent;    /* the health our stats rows hold now (0: not set yet) */
+    u16 rngFrame16;     /* a guest's: the authority's frame counters for this frame */
+    u8 rngFrame8;
+    u8 rngFrom;         /* use them */
+    u8 aimAtPartner;    /* this frame, bosses go for the partner's Samus */
+    u8 target;          /* an authority's choice (as CoopBossState.target), or the snapshot's */
+    u16 aggroTimer;
+    u16 switches;       /* times the authority's boss switched target (tests) */
+    u32 aimed;          /* boss AI runs that saw the partner's Samus (tests) */
+    /* damage.c */
+    u16 lastEnergy;
+    u8 energyKnown;
+    u8 damageRest;      /* hundredths of a point of damage carried over */
 };
 extern struct CoopState gCoopState;
 
@@ -67,10 +88,17 @@ void CoopEnemiesFrame(void);
 void CoopApplyHit(const u8* arg);
 
 /* bosses.c */
+boolu32 CoopBossId(u32 id);
+boolu32 CoopBossSlot(const struct SpriteData* all, u32 n);
+boolu32 CoopBossHere(void);
 void CoopBossesReset(void);
 void CoopBossesFrame(void);
-void CoopApplyBossHit(const u8* arg);
-boolu32 CoopBossHere(void);
+void CoopBossHealth(u32 percent);
+void CoopApplyBossState(const struct CoopBossState* b);
+void CoopApplyBossHit(struct SpriteData* s, u32 damage, boolu32 killed);
+
+/* damage.c */
+void CoopDamageFrame(void);
 
 /* world.c */
 void CoopWarp(const u8* arg);
