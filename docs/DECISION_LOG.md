@@ -87,3 +87,6 @@ Each extra Samus needs two more free graphics slots (D23 finds two in most rooms
 
 **D29: Shared enemies by room authority** (agent-default, 2026-12-05; [design](design/shared-enemies.md))
 Options: lockstep (impossible: two different players), per-sprite ownership (best when far apart, but handoffs and split parents), or one authority per room. The player in the room longer runs its enemies; the other's game takes the authority's sprite slots each frame, runs its own frame on top, and reports its Samus's hits, which the authority applies with the game's own damage code. Only listed regular enemies, drops and their secondary sprites are shared; a player's own sprites (statues, stations, items, bosses) are never touched. A slot the guest hit keeps the guest's version until the authority agrees, so hits show at once. Enemy health (default 200%) is applied once per new enemy by a linked authority. Bosses come with M6.
+
+**D30: Shared enemies are always on** (owner, 2026-12-05)
+Fighting enemies together is the core of co-op, not an option, so there is no "Share enemies" setting. "Enemy health" stays, to tune the difficulty.

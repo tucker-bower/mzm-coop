@@ -35,8 +35,6 @@ export const ADVENTURE: SettingDef[] = [
     help: "Suits, beams, bombs and boots one of you finds are both of yours." },
   { id: "shareTanks", page: "Co-op", label: "Share tanks", kind: toggle, default: 1, live: true,
     help: "A tank either of you takes raises both your maximums, and is gone from both worlds. Off: you each find your own." },
-  { id: "shareEnemies", page: "Co-op", label: "Share enemies", kind: toggle, default: 1, live: true,
-    help: "In the same room you fight the same enemies, and both of you can hit them. Off: you each fight your own." },
   { id: "shareMap", page: "Co-op", label: "Share the map", kind: toggle, default: 1, live: false,
     help: "Rooms either of you explores show on both maps." },
   { id: "shareWorld", page: "Co-op", label: "Share the world", kind: toggle, default: 1, live: false,

@@ -245,7 +245,7 @@ export const tests: Test[] = [
       const roles: number[] = [];
       const mb = { setEnemies: (role: number) => roles.push(role), frame: 0 } as never;
       const game = { readBytes: () => new Uint8Array(G.SPRITE_SLOTS * G.SPRITE_SIZE), read8: () => 0 } as never;
-      const rules = { shareEnemies: 1, enemyHealth: 200 };
+      const rules = { enemyHealth: 200 };
       const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0 });
       const senior = new EnemySync(), junior = new EnemySync();
       // The junior has been in room 4 for 100 frames when the senior arrives.
@@ -258,10 +258,10 @@ export const tests: Test[] = [
       // However long the senior then stays, the verdict holds while they are together.
       for (let i = 0; i < 300; i++) senior.step(game, mb, at(4), at(4), 0, Verdict.APART, true, rules);
       assert.equal(senior.role, G.COOP_ROLE_GUEST, "sticky while together");
-      // The junior leaves: both alone. Sharing off: always alone.
+      // The junior leaves: both alone.
       senior.step(game, mb, at(4), at(5), 0, Verdict.APART, true, rules);
       assert.equal(senior.role, G.COOP_ROLE_ALONE);
-      junior.step(game, mb, at(4), at(4), 0, Verdict.SENIOR, false, { ...rules, shareEnemies: 0 });
+      junior.step(game, mb, at(5), at(4), 0, Verdict.APART, false, rules);
       assert.equal(junior.role, G.COOP_ROLE_ALONE);
     },
   },

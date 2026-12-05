@@ -55,7 +55,7 @@ export class EnemySync {
     } else if (me.valid) {
       this.roomAge = Math.min(this.roomAge + 1, 0xffff);
     }
-    const together = !!rules.shareEnemies && !!partner && partner.valid && me.valid &&
+    const together = !!partner && partner.valid && me.valid &&
       partner.area === me.area && partner.room === me.room;
     if (!together) this.verdict = Verdict.APART;
     else if (senior) {
