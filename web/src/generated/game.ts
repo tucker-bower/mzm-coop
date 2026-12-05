@@ -27,6 +27,7 @@ export const gSubGameMode3 = 0x03000c75;
 export const sCharactersGfx = 0x08415460;
 export const sCharacterWidths = 0x0840d7b0;
 export const sSpritesGraphicsPointers = 0x0875ebf8;
+export const gNextOamSlot = 0x03001382;
 
 /** Sizes of game objects in bytes, as the game was built (agbcc). */
 export const GAME_SIZES: Record<string, number> = {
@@ -39,6 +40,7 @@ export const GAME_SIZES: Record<string, number> = {
   gBgPointersAndDimensions: 32,
   gTilemapAndClipPointers: 12,
   sBrinstarDoors: 1188,
+  gProjectileData: 448,
 };
 
 export const BG_CLIP_DECOMP = 24;
@@ -90,6 +92,7 @@ export const ITEM_TYPE_ENERGY = 2;
 export const ITEM_TYPE_MISSILE = 1;
 export const ITEM_TYPE_POWER_BOMB = 4;
 export const ITEM_TYPE_SUPER_MISSILE = 3;
+export const PROJECTILE_SIZE = 28;
 export const SAMUS_DATA_SIZE = 30;
 export const SAMUS_PHYSICS_SIZE = 120;
 export const SD_POSE = 0;

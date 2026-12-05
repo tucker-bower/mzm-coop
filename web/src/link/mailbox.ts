@@ -5,7 +5,7 @@ import type { Game } from "../core.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 4;
+export const COOP_VERSION = 5;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -39,6 +39,8 @@ export interface Layout {
   offSnapshot: number;
   spriteSize: number;
   offSharedMask: number;
+  offPartnerShotOam: number;
+  offShotCount: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -46,7 +48,7 @@ export const FIELDS = [
   "offSelf", "offPartner", "samusSize", "offValid", "offArea", "offRoom", "offPalette",
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
   "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
-  "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask",
+  "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -156,6 +158,16 @@ export class Mailbox {
     }
     // The header last: a new seq is what tells the module there's something new.
     this.game.writeBytes(at, head);
+  }
+
+  /** OAM entries drawn for the partner's shots last vblank. */
+  get partnerShotOam(): number {
+    return this.game.read8(this.base + this.layout.offPartnerShotOam);
+  }
+
+  /** How many projectiles this player has out, as the module last published. */
+  get shotCount(): number {
+    return this.game.read8(this.base + this.layout.offSelf + this.layout.offShotCount);
   }
 
   get partnerOamCount(): number {

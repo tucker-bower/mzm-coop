@@ -18,13 +18,13 @@ const ADDRESSES = [
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",
   "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sAreaDoorsPointers", "gSubGameMode3",
-  "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers",
+  "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot",
 ];
 
 /** Object sizes from the game's ELF, for test `struct sizes`: agbcc's layout, not GCC's. */
 const SIZED = [
   "gEquipment", "gSamusData", "gSamusPhysics", "gSpriteData", "sTankIncreaseAmount", "sStartingHealthAmmo",
-  "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sBrinstarDoors",
+  "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sBrinstarDoors", "gProjectileData",
 ];
 const sizes = new Map<string, number>();
 

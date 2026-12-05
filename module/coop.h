@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 4
+#define COOP_VERSION 5
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -89,6 +89,16 @@ struct CoopRing {
 };
 
 /* One player's presence: what the partner's game needs to draw them. */
+/* One of the player's projectiles, for the partner to draw (shots.c). */
+#define COOP_SHOTS 16 /* MAX_AMOUNT_OF_PROJECTILES */
+struct CoopShot {
+    const u16* frame; /* its OAM frame now (ROM): a part count, then 3 halfwords per part */
+    u16 x;            /* in the room, in sub-pixels */
+    u16 y;
+    u8 status;        /* PROJ_STATUS_*: the flips and ABOVE_BG1 matter */
+    u8 pad[3];
+};
+
 struct CoopSamus {
     u8 valid;        /* 1 while the player is in a room and playing */
     u8 area;
@@ -101,6 +111,9 @@ struct CoopSamus {
     struct SamusData data;
     struct SamusPhysics physics; /* ROM pointers: valid in both games, which run the same ROM */
     u16 palette[32];
+    u8 shotCount;     /* shot[0..shotCount) are this player's projectiles */
+    u8 pad[3];
+    struct CoopShot shot[COOP_SHOTS];
 };
 
 /* The authority's sprites, as its host last sent them (written by the host, read by the
@@ -130,7 +143,7 @@ struct CoopLink {
     u8 suitSelf;         /* suit colours (see above), by the host */
     u8 suitPartner;
     u8 role;             /* COOP_ROLE_*, by the host */
-    u8 pad;
+    u8 partnerShotOam;   /* OAM entries drawn for the partner's shots last vblank (for tests) */
     u16 enemyHealth;     /* percent: new enemies' health while the partner is linked, by the host */
     u16 pad2;
     u32 sharedMask;      /* bit n: sprite slot n holds a shared enemy, by the module each frame */
@@ -174,6 +187,8 @@ struct CoopHeader {
     u16 offSnapshot;
     u16 spriteSize;
     u16 offSharedMask;
+    u16 offPartnerShotOam;
+    u16 offShotCount;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

@@ -20,6 +20,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence) and `CoopVBlank` (the game's vblank handler, then the drawing).
   - `partner.c`: draws the partner from the mailbox in the two sprite graphics slots the host picked, and recolours both Samuses to their suit colours.
   - `progress.c`: reports this file's collected items and abilities as events; adds the partner's, idempotently, with the game's own side effects (D26).
+  - `shots.c`: publishes this player's projectiles (frame pointer, position, flips) with its presence, and draws the partner's after the partner's Samus, as `ProjectileDraw` does. Drawn only: their damage comes from the partner's game (D32).
   - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
   - `world.c`: `CoopWarp`, used by tests to reach any room through the game's own room load.
   - `exports.c` (not linked): struct offsets and enum values for `generated/game.ts`.
@@ -43,7 +44,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 | Partner palettes | OBJ palettes 8 + each slot | 64 B |
 | Partner OAM | hardware OAM from `gNextOamSlot` | up to ~20 entries |
 
-`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, `role, enemyHealth, sharedMask`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self`, `partner`, and the enemy `snapshot` (`seq, area, room, spriteset, mask`, 24 sprite slots). Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics` and 32 palette colours. Test `memory` walks rooms in every area and checks the game never writes the free space around these.
+`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, `role, partnerShotOam, enemyHealth, sharedMask`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self`, `partner`, and the enemy `snapshot` (`seq, area, room, spriteset, mask`, 24 sprite slots). Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics`, 32 palette colours and up to 16 shots (`frame, x, y, status`). Test `memory` walks rooms in every area and checks the game never writes the free space around these.
 
 ## The page
 

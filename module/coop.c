@@ -57,6 +57,8 @@ const struct CoopHeader gCoopHeader = {
     .offSnapshot = OFF(snapshot),
     .spriteSize = sizeof(struct SpriteData),
     .offSharedMask = OFF(sharedMask),
+    .offPartnerShotOam = OFF(partnerShotOam),
+    .offShotCount = SOFF(shotCount),
 };
 
 _Static_assert(sizeof(struct CoopLink) <= COOP_MAILBOX_MAX, "the mailbox must leave room for the module's own RAM");
@@ -182,6 +184,7 @@ static void WritePresence(struct CoopLink* l) {
     }
     s->paletteSize = size;
     CopyHalves(s->palette, gSamusPalette, size);
+    CoopWriteShots(s);
 }
 
 /* Main loop, before InGameMainLoop. */
@@ -204,4 +207,5 @@ void CoopVBlank(void) {
     }
     CoopRecolorSelf();
     CoopDrawPartner();
+    CoopDrawPartnerShots();
 }

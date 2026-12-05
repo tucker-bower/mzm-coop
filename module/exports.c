@@ -15,6 +15,7 @@
 #include "module.h"
 #include "structs/connection.h"
 #include "data/block_data.h"
+#include "structs/projectile.h"
 
 #define EXPORT(name, value) __asm__(".global " #name "\n.equ " #name ", %c0" :: "i"(value))
 #define OFFSET(name, type, member) EXPORT(name, __builtin_offsetof(type, member))
@@ -50,6 +51,7 @@ void Exports(void) {
     OFFSET(SD_X, struct SamusData, xPosition);
     OFFSET(SD_Y, struct SamusData, yPosition);
     EXPORT(SPRITE_SIZE, sizeof(struct SpriteData));
+    EXPORT(PROJECTILE_SIZE, sizeof(struct ProjectileData));
     EXPORT(SPRITE_SLOTS, MAX_AMOUNT_OF_SPRITES);
     OFFSET(SP_STATUS, struct SpriteData, status);
     OFFSET(SP_Y, struct SpriteData, yPosition);

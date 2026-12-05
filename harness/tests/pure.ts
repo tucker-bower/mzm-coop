@@ -251,6 +251,7 @@ export const tests: Test[] = [
         ["gSamusData", G.SAMUS_DATA_SIZE, 1],
         ["gSamusPhysics", G.SAMUS_PHYSICS_SIZE, 1],
         ["gSpriteData", G.SPRITE_SIZE, G.SPRITE_SLOTS],
+        ["gProjectileData", G.PROJECTILE_SIZE, 16],
         ["sTankIncreaseAmount", G.TANK_LIST_SIZE, 3],
         ["gBgPointersAndDimensions", G.BG_POINTERS_SIZE, 1],
         ["gTilemapAndClipPointers", G.TILEMAP_CLIP_SIZE, 1],
