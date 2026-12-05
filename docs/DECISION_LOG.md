@@ -1,0 +1,62 @@
+# Decision log
+
+Why we chose what we chose. Search for a Dnn rather than reading it through: later decisions can supersede earlier ones.
+
+Format: **ID: decision** (owner | agent-default, date), then the context, the options considered, and why. "Owner" decisions are Tucker's; "agent-default" ones are reversible defaults the agent chose and Tucker can overturn.
+
+**D1: Zero Mission first, Fusion next; A Link to the Past shelved** (owner, 2026-12-05)
+ALttPO already gives *A Link to the Past* working online co-op, so building another would waste our effort. Minish Cap was considered and passed on: classic Zelda is puzzle-paced, and co-op shines with action. Zero Mission has running and gunning, upgrades to share and bosses to fight together, and no working co-op exists. Fusion follows on the same engine lineage.
+
+**D2: Each player runs their own copy of the game** (agent-default, from SOTN Co-op, 2026-12-05)
+As in SOTN Co-op: two full games that trade events, not one game with two players in lockstep. Lockstep needs both machines to run the same frame with the same input. It stutters when the link is slow, and it doesn't let two players be in different rooms, which is most of a Metroid. Each game draws the other's Samus from what it's told.
+
+**D3: Browser only, desktop first** (owner default, README open question 5, 2026-12-05)
+Open a page, drop your ROM, share a code. No installer. Phones later.
+
+**D4: mGBA compiled to WebAssembly, behind one adapter** (agent-default, 2026-12-05)
+Options: mGBA (accurate, MPL-2.0, already built for the web by gbajs3), VBA-M, or a JS emulator (gbajs). mGBA is the most accurate and the best maintained. It's built with Emscripten as an ES module (`MODULARIZE`), so several games share one heap: the couch, the title screen behind the menus, and the harness's two-game tests. Everything else talks to it through `core/coop_core.c` (`mzc_*`) and `web/src/core.ts`, so the core could be swapped. The commit is pinned in `core/build.sh`.
+
+**D5: The co-op module is C built against the decompilation, in free cartridge space** (agent-default, 2026-12-05)
+metroidret/mzm builds a matching ROM, so its symbols give exact addresses and struct layouts. Our module is compiled with modern GCC (`arm-none-eabi-gcc`, Thumb, `-Os`) against the decomp's headers, then linked at ROM 0x08C00000, past the end of the 8 MB game. We don't rebuild the game itself, so we never need the game's bytes in our build. GCC's struct layouts were checked against the decomp's map.
+
+**D6: Hooks swap one pointer and chain to whatever was there** (agent-default, 2026-12-05)
+A Thumb `BL` reaches only ±4 MB, and our module is 12 MB in, so hooks can't be branch patches. Instead each hook replaces a pointer the game calls through: the in-game case of the main loop's jump table (0x08000294) and the in-game vblank callback (0x0800C730). The patcher copies the old pointer into the module's chain slot, and the module calls it after its own work. Because it chains to whatever pointer the ROM has, it works on a randomizer's ROM as well as retail. A guard refuses a ROM whose slot doesn't hold a ROM pointer.
+
+**D7: The patch is our bytes only, applied in the browser** (agent-default, from SOTN Co-op D9, 2026-12-05)
+`coop.patch.json` holds the module (base64) and the hook list. No game bytes: `make_patch.ts` and a test check no 16-byte run of retail appears in it. The page applies it to the player's own ROM in memory. The ROM is kept in the browser's IndexedDB and never uploaded.
+
+**D8: Free RAM and graphics found by experiment** (agent-default, 2026-12-05)
+The mailbox and module RAM live at the end of EWRAM (0x0203F300 to 0x0203FFFF). It was painted and played through; the game didn't write there. The partner's graphics use OBJ VRAM rows 28-31 (tile 896 up), and palettes 6 and 7, which Samus's rooms leave empty. **Risk:** boss rooms, cutscenes and other areas may use them. Each needs checking as play reaches it (research.md).
+
+**D9: Partner drawn from her own ROM pointers** (agent-default, 2026-12-05)
+Both games run the same ROM, so the partner's `SamusPhysics` (pointers to her graphics and OAM lists for this frame) is valid in both. The module DMA-copies those graphics into the partner's rows and writes her OAM in the same order `SamusDraw` uses, during vblank. This gives her every pose and animation the game has, for 120 bytes a frame of link traffic.
+
+**D10: The UI is drawn in the game's own font, over its own title screen** (owner request, from SOTN Co-op D192, 2026-12-05)
+Players of SOTN Co-op loved its menus in the game's font and art. Here the font is read from the player's ROM at run time (4bpp sheet at 0x415460, widths at 0x40D7B0), the logo is cut from a hidden run of the title screen, and the live title screen, with its music, is the backdrop. No art is shipped. The font has no arrows or `<>`, so ◀▶▲▼ are drawn in its style (outline 1, fill 4).
+
+**D11: Online is WebRTC, signalled through ntfy.sh, with room codes** (agent-default, 2026-12-05)
+Two data channels: reliable and ordered for JSON events, unordered with no retransmits for presence each frame. Signalling needs a public relay. ntfy.sh is free, needs no account and supports SSE, so there's no server of our own to run. The topic is a SHA-256 of the room code, so the code isn't readable from the topic name. Six characters from 32 unambiguous letters and digits (no 0/O, 1/I). ICE is non-trickle with Google and Cloudflare STUN. No TURN yet, so some strict networks won't connect (help page says so). Revisit if players hit it.
+
+**D12: Settings are split into adventure settings (shared, presets) and your settings (personal)** (owner request, from SOTN Co-op, 2026-12-05)
+Adventure settings are the host's: what's shared, how tough, the game. They come in pages, with four built-in presets, your own saved presets, and preset codes (`MZC1-` + base64 of only the values that differ from the defaults) to paste to friends. A joiner takes the host's settings. Your settings are yours alone: name, suit colour, picture, sound, controls, streamer mode. Settings that aren't built yet are shown, marked SOON and disabled, so players see what's coming.
+
+**D13: Energy and ammo stay each player's own; capacity is shared** (owner default, README open question 2, 2026-12-05)
+
+**D14: Enemy health with a partner defaults to 200%** (owner default, README open question 3, 2026-12-05)
+An adventure setting (Challenge page). Not live yet: it lands with M4, shared enemies.
+
+**D15: The Zero Suit section happens to both players** (owner default, README open question 4, 2026-12-05)
+
+**D16: AGPL-3.0** (owner default, README open question 6, 2026-12-05)
+
+**D17: The co-op menu never pauses the game** (agent-default, from SOTN Co-op, 2026-12-05)
+Online, the partner plays on, so pausing your game would desync your sense of time. Escape (or F2, or a controller's Home button) opens it over the running game. The game's own Start pause still works.
+
+**D18: Saves are the cartridge's, kept per mode in the browser** (agent-default, 2026-12-05)
+Each game's battery save is written to IndexedDB when it changes (checked every ten seconds and on quit), under a key per mode: solo, host, guest, couch player 1 and 2. Joint saves (both players' progress in one) are M3.
+
+**D19: Tests make their in-game state fresh, not from a savestate fixture** (agent-default, 2026-12-05)
+A savestate holds the CPU's place inside the module's code. After the module is rebuilt, an old state resumes in the wrong code: the first fixture soft-reset the game 62 frames after loading. The harness now plays from power-on into the game each time (about a second at 40× speed).
+
+**D20: Node runs the TypeScript directly; esbuild bundles the page** (agent-default, 2026-12-05)
+Node 22's type stripping runs `.ts` with no build step for the harness and tools, which rules out TypeScript-only syntax such as parameter properties. esbuild bundles the page in milliseconds. `tsc --noEmit` is the type check.
