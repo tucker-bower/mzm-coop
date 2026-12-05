@@ -24,6 +24,13 @@ struct CoopSlot {
 #define COOP_SLOT_SECONDARY (1 << 0)
 #define COOP_SLOT_SCALED (1 << 1) /* enemy health applied (or came from the authority) */
 
+/* What bosses.c remembers of each slot holding a boss or a part of one. */
+struct CoopBoss {
+    u16 health; /* as the frame left it, less what the partner's hits took since */
+    u8 id;      /* COOP_SLOT_NONE: no boss here */
+    u8 kind;    /* COOP_BOSS_SECONDARY or 0 */
+};
+
 struct CoopState {
     u32 magic;
     u8 reported[8];   /* entries of each area's collected list already sent as COOP_EV_ITEM */
@@ -33,6 +40,7 @@ struct CoopState {
     u8 pad[2];
     u32 snapshotSeq;  /* the last snapshot applied */
     struct CoopSlot slot[COOP_SPRITES];
+    struct CoopBoss boss[COOP_SPRITES];
 };
 extern struct CoopState gCoopState;
 
@@ -57,6 +65,11 @@ void CoopAddItem(const u8* arg);
 void CoopEnemiesReset(void);
 void CoopEnemiesFrame(void);
 void CoopApplyHit(const u8* arg);
+
+/* bosses.c */
+void CoopBossesReset(void);
+void CoopBossesFrame(void);
+void CoopApplyBossHit(const u8* arg);
 
 /* world.c */
 void CoopWarp(const u8* arg);

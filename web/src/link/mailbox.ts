@@ -5,7 +5,7 @@ import type { Game } from "../core.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 5;
+export const COOP_VERSION = 6;
 const MSG_BYTES = 8;
 
 export interface Layout {

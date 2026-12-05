@@ -21,6 +21,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `partner.c`: draws the partner from the mailbox in the two sprite graphics slots the host picked, and recolours both Samuses to their suit colours.
   - `progress.c`: reports this file's collected items and abilities as events; adds the partner's, idempotently, with the game's own side effects (D26).
   - `shots.c`: publishes this player's projectiles (frame pointer, position, flips) with its presence, and draws the partner's after the partner's Samus, as `ProjectileDraw` does. Drawn only: their damage comes from the partner's game (D32).
+  - `bosses.c`: shared bosses (M6). Each game runs its own boss; its Samus's hits go to the partner, whose module takes them off the same sprite, down to the lower health (D33).
   - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
   - `world.c`: `CoopWarp`, used by tests to reach any room through the game's own room load.
   - `exports.c` (not linked): struct offsets and enum values for `generated/game.ts`.

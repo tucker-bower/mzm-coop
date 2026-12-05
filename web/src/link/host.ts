@@ -44,6 +44,9 @@ export class CoopHost {
   /** A presence that has arrived since the last frame, waiting to go into the mailbox. */
   private incoming: Uint8Array | null = null;
   private latestFrame = -1;
+  /** Our presences' sequence number. The host's own, not the game's frame counter, which
+   *  jumps back when a game is reset or reloaded (and the partner would then ignore us). */
+  private presenceSeq = 0;
   private pingSent = 0;
   private presenceBuf: Uint8Array | null = null;
 
@@ -66,12 +69,14 @@ export class CoopHost {
 
   attach(link: Link): void {
     this.link = link;
+    this.latestFrame = -1; // a new link: the partner's numbering starts again
+    this.enemies.newLink();
     link.onFast = (d) => this.receiveFast(d);
     link.onReliable = (m) => {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
       if (m.t === "rules") this.rules = { ...this.rules, ...m.rules };
       if (m.t === "item" || m.t === "abil" || m.t === "sync") this.progress.receive(m as ProgressMsg, this.mailbox, this.rules);
-      if (m.t === "hit") this.enemies.receiveHit(m as HitMsg, this.mailbox);
+      if (m.t === "hit" || m.t === "boss") this.enemies.receiveHit(m as HitMsg, this.mailbox);
       this.onReliable(m);
     };
     // Catch the partner up on everything this game has (idempotent on their side).
@@ -126,7 +131,7 @@ export class CoopHost {
       if (!this.presenceBuf) this.presenceBuf = new Uint8Array(PRES_HEAD + n);
       const pkt = this.presenceBuf;
       pkt[0] = Fast.PRES;
-      const f = this.mailbox.frame;
+      const f = this.presenceSeq = (this.presenceSeq + 1) >>> 0;
       pkt[1] = f & 0xff; pkt[2] = (f >>> 8) & 0xff; pkt[3] = (f >>> 16) & 0xff; pkt[4] = (f >>> 24) & 0xff;
       pkt[5] = this.enemies.roomAge & 0xff; pkt[6] = this.enemies.roomAge >> 8;
       pkt[7] = this.senior ? this.enemies.verdict : 0;

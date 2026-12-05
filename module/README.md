@@ -10,6 +10,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `partner.c` | Drawing the partner in the slots the host picked; suit colours for both Samuses |
 | `progress.c` | Reporting this file's items and abilities; adding the partner's (D26) |
 | `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's, as the game draws its own |
+| `bosses.c` | Shared bosses: reporting our hits on a boss, taking the partner's off ours (D33) |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
 | `world.c` | `CoopWarp`: any room, through the game's own room load |
 | `hooks.s` | The two hook stubs and their chain slots |

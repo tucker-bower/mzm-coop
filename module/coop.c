@@ -109,6 +109,7 @@ static void InitLink(void) {
     l->enemyHealth = 100;
     gCoopState.magic = COOP_MAGIC;
     CoopEnemiesReset();
+    CoopBossesReset();
 }
 
 /* Queues an event for the host. FALSE if the ring is full: try again next frame. */
@@ -156,6 +157,9 @@ static void RunCommands(void) {
             case COOP_CMD_HIT:
                 CoopApplyHit(m->arg);
                 break;
+            case COOP_CMD_BOSS_HIT:
+                CoopApplyBossHit(m->arg);
+                break;
             case COOP_CMD_WARP:
                 CoopWarp(m->arg);
                 r->tail++;
@@ -195,6 +199,7 @@ void CoopFrame(void) {
     l->frame++;
     RunCommands();
     CoopEnemiesFrame();
+    CoopBossesFrame();
     CoopProgressReport();
     WritePresence(l);
 }

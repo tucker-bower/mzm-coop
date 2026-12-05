@@ -1,6 +1,6 @@
 # Link protocol
 
-What two games say to each other. Version `PROTOCOL = 1` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
+What two games say to each other. Version `PROTOCOL = 3` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
 
 ## Channels
 
@@ -22,6 +22,7 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 | `bye` | `reason?` | Leaving |
 | `item` | `area, room, type, x, y` | A new entry in this game's collected-items list ("Share tanks") |
 | `hit` | `a`: `[slot, spriteId, damage lo, damage hi, flags, area, room]` (`COOP_HIT_*` flags: killed, frozen, taken, secondary) | A guest's Samus hurt, killed, froze or picked up one of the authority's sprites (M4) |
+| `boss` | `a`: `[slot \| flags, spriteId, damage lo, damage hi, health lo, health hi, room]` (`COOP_BOSS_*` flags: secondary, killed) | Either player's Samus hit their copy of a boss while both are in its room; the other takes it off theirs, down to the lower health (M6) |
 | `abil` | `bits`: `[beams, beamsOn, suit, suitOn]`, owned and switched on | This game's abilities grew ("Share upgrades") |
 | `sync` | `items`: `[area, room, type, x, y][]`, `bits` | On link: everything this game has, so a late or returning partner catches up |
 
@@ -46,4 +47,4 @@ PRES goes every frame (~250 bytes, ~15 KB/s); SNAP, from an authority with a gue
 
 Progress is a union that only grows: the items each player took, by location, and their ability bits. Every message can arrive any number of times. The receiver's module adds an item only if it isn't in this file's collected list (then the tank's capacity, by the game's own table and cap, and its block vanishes if the receiver is in that room), and ORs ability bits in. Nothing is a delta, so nothing double-counts and nothing echoes: an item the module adds is marked as already reported. Current energy and ammo are topped up only with "Tanks refill: Both". Commands wait until the receiver is in play and not in a banner. When a file starts on either side, the host gives its game all the partner's items and bits again.
 
-Planned: `map`, `event`, `boss`, and room authority for shared enemies (M4).
+Planned: `map` and `event`.

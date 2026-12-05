@@ -34,6 +34,23 @@ export const tests: Test[] = [
     },
   },
   {
+    // The game's frame counter jumps back when a game is reset or reloaded; presence is
+    // numbered by the host, so the partner keeps seeing you.
+    name: "a partner whose game went back in time is still seen",
+    async run() {
+      needRom();
+      const { a, b, run, done } = await linkedPair();
+      const early = b.game.saveState();
+      run(200, 0, Key.Left);
+      b.game.loadState(early); // B's game is 200 frames younger now
+      run(20, 0, Key.Right);
+      run(10); // B stands still, so a frame's lag doesn't matter
+      const seen = a.partnerPresence!;
+      assert.equal(seen.x, b.self().x, "A sees where B is now");
+      done();
+    },
+  },
+  {
     name: "the partner never draws over enemy graphics or the freeze palettes",
     async run() {
       needRom();

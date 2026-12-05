@@ -20,8 +20,9 @@ export const Verdict = { APART: 0, SENIOR: 1, JUNIOR: 2 } as const;
 const HEAD = 12; // seq u32, area, room, spriteset, pad, mask u32: the mailbox's CoopSnapshot head
 
 export interface HitMsg {
-  t: "hit";
-  /** COOP_EV_HIT's arguments: slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room. */
+  /** "hit": a guest's hit on the authority's enemy. "boss": a hit on our copy of a boss (M6). */
+  t: "hit" | "boss";
+  /** COOP_EV_HIT's or COOP_EV_BOSS_HIT's arguments (module/coop.h). */
   a: number[];
 }
 
@@ -36,10 +37,12 @@ export class EnemySync {
   sendFast: (d: Uint8Array) => void = () => {};
   sendHit: (m: HitMsg) => void = () => {};
   /** Snapshots taken in and hits passed on, for tests and the overlay. */
-  stats = { snapsIn: 0, snapsOut: 0, hitsOut: 0, hitsIn: 0 };
+  stats = { snapsIn: 0, snapsOut: 0, hitsOut: 0, hitsIn: 0, bossOut: 0, bossIn: 0 };
   private roomKey = -1;
   private incoming: Uint8Array | null = null;
   private latestSeq = -1;
+  /** Our snapshots' sequence number: ours, not the game's frame counter (see host.ts presenceSeq). */
+  private snapSeq = 0;
   private sprites: Uint8Array | null = null;
 
   /**
@@ -71,7 +74,7 @@ export class EnemySync {
     }
     mailbox.setEnemies(role, partner ? rules.enemyHealth ?? 100 : 100);
 
-    if (role === G.COOP_ROLE_AUTHORITY) this.sendSnapshot(game, mailbox.frame, mailbox.sharedMask);
+    if (role === G.COOP_ROLE_AUTHORITY) this.sendSnapshot(game, (this.snapSeq = (this.snapSeq + 1) >>> 0), mailbox.sharedMask);
     if (role === G.COOP_ROLE_GUEST && this.incoming) {
       const d = this.incoming;
       const mask = d[9] | (d[10] << 8) | (d[11] << 16) | (d[12] << 24);
@@ -81,15 +84,29 @@ export class EnemySync {
     this.incoming = null;
   }
 
-  /** The game's events: a guest's hits go to the authority. */
+  /** A new link: the partner's snapshot numbering starts again. */
+  newLink(): void {
+    this.latestSeq = -1;
+  }
+
+  /** The game's events: a guest's hits go to the authority; anyone's boss hits to the partner in the room. */
   event(ev: RingMsg): void {
-    if (ev.type !== G.COOP_EV_HIT || this.role !== G.COOP_ROLE_GUEST) return;
-    this.stats.hitsOut++;
-    this.sendHit({ t: "hit", a: ev.args.slice(0, 7) });
+    if (ev.type === G.COOP_EV_HIT && this.role === G.COOP_ROLE_GUEST) {
+      this.stats.hitsOut++;
+      this.sendHit({ t: "hit", a: ev.args.slice(0, 7) });
+    } else if (ev.type === G.COOP_EV_BOSS_HIT && this.role !== G.COOP_ROLE_ALONE) {
+      this.stats.bossOut++;
+      this.sendHit({ t: "boss", a: ev.args.slice(0, 7) });
+    }
   }
 
   /** The partner's hit on our sprites. The module checks it's still the same sprite in the same room. */
   receiveHit(m: HitMsg, mailbox: Mailbox): void {
+    if (m.t === "boss") {
+      this.stats.bossIn++;
+      mailbox.command(G.COOP_CMD_BOSS_HIT, ...m.a);
+      return;
+    }
     this.stats.hitsIn++;
     mailbox.command(G.COOP_CMD_HIT, ...m.a);
   }

@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 5
+#define COOP_VERSION 6
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -57,12 +57,16 @@ enum CoopCommand {
     COOP_CMD_ITEM,      /* area, room, type, x, y, flags: an item the partner took (COOP_ITEM_*) */
     COOP_CMD_WARP,      /* area, room, door (0xFF: the room's first door within the area) */
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
+    COOP_CMD_BOSS_HIT,  /* slot | COOP_BOSS_*, spriteId, damage lo, hi, their health lo, hi, room: on their copy */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
 #define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */
 #define COOP_HIT_FROZEN (1 << 1)    /* the ice beam froze it */
 #define COOP_HIT_TAKEN (1 << 2)     /* a drop the partner picked up */
 #define COOP_HIT_SECONDARY (1 << 3) /* spriteId is a secondary sprite's */
+#define COOP_BOSS_SLOT 0x1F            /* a boss hit's first byte: the slot, and these */
+#define COOP_BOSS_SECONDARY (1 << 5)   /* spriteId is a secondary sprite's (a part) */
+#define COOP_BOSS_KILLED (1 << 6)      /* it died of it */
 
 /* Events, game to host. */
 enum CoopEvent {
@@ -71,6 +75,7 @@ enum CoopEvent {
     COOP_EV_ABILITIES, /* beams, beamsOn, suit, suitOn: what this player has now */
     COOP_EV_GRANTED,   /* kind (1 item: type; 2 abilities: new beams, new suit): a command changed something */
     COOP_EV_HIT,       /* as COOP_CMD_HIT: a guest's hit on one of the authority's sprites */
+    COOP_EV_BOSS_HIT,  /* as COOP_CMD_BOSS_HIT: our Samus's hit on our copy of a boss */
 };
 
 struct CoopMsg {

@@ -13,5 +13,6 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/presence.ts` | Seeing the partner: drawing, never over enemies, suit colours, the font |
 | `tests/progress.ts` | Shared progression with real pickups: tanks, upgrades, late join, pause, sharing off |
 | `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only |
+| `tests/bosses.ts` | Each boss's room: one health pool, hits at the same moment, a kill in one game killing it in the other its own way, a late arrival catching up |
 | `tests/enemies.ts` | Shared enemies in the Skree room: the same enemies, the guest's real shots, kills, who runs the room, enemy health, own sprites untouched |
 | `tests/memory.ts` | The free EWRAM stays free in every area (slow, ~35 s) |
