@@ -403,7 +403,7 @@ const HELP: Record<string, string> = {
   "How to play":
     "Each of you explores Zebes on your own screen. When you're in the same room, you see each other.\n" +
     "The finder in the corner says where your partner is when they're out of sight.\n" +
-    "Coming next: upgrades either of you finds power up both of you, the same enemies for both, bosses together and warping to your partner.",
+    "Upgrades and tanks either of you finds are both of yours, and a tank one of you takes is gone for the other (Adventure settings, Co-op page). Coming next: bosses together and warping to your partner.",
   Controls:
     "Keyboard: arrows to move, X jump (A), Z shoot (B), A and S for L and R, Enter is Start, Backspace is Select.\n" +
     "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.",

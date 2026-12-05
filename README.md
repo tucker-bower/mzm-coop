@@ -6,7 +6,7 @@ A browser-based co-op mod for *Metroid: Zero Mission*, for online and couch play
 
 To play: open a web page, drop in your copy of the game, then host or join with a room code. There's nothing to install, no account and no server to set up.
 
-> **Status: design.** Nothing is built yet. This README is the brief for the first prototype, and every decision in it is open to review. [*Fusion*](#next-metroid-fusion) is the planned next game.
+> **Status: first prototype (M0, M1, start of M2).** Drop your ROM in the page, then play solo, on the couch, or online with a room code. You see your partner's Samus when you share a room, and upgrades and tanks are shared. Not yet played by hand. Where each part stands: [docs/ROADMAP.md](docs/ROADMAP.md); building it: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md). [*Fusion*](#next-metroid-fusion) is the planned next game.
 
 ### AI usage disclaimer
 AI writes this code, as it did for [SOTN Co-op](https://github.com/tucker-bower/sotn-coop). A human designs it, makes the architecture and game-feel decisions, and playtests it. All source is public, and the prior work it builds on is credited below.
