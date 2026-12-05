@@ -1,9 +1,14 @@
-// Tests that need no ROM: settings, preset codes, the protocol's input checks, hues.
+// Tests that need no ROM and no emulator: settings, presets, the protocol's input checks,
+// suit colours, the progress union and the handshake.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp } from "../../web/src/settings.ts";
 import { parseReliable, localPair, pump, Fast } from "../../web/src/link/protocol.ts";
-import { shiftHue } from "../../web/src/link/mailbox.ts";
+import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
+import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
+import { Progress } from "../../web/src/link/progress.ts";
+import { handshake } from "../../web/src/play/lobby.ts";
+import * as G from "../../web/src/generated/game.ts";
 import { normalizeCode, newRoomCode } from "../../web/src/link/rtc.ts";
 
 export const tests: Test[] = [
@@ -84,15 +89,153 @@ export const tests: Test[] = [
     },
   },
   {
-    name: "hue shift keeps black and grey and BGR555 range",
+    name: "suit colours change only warm armour colours, and stay in range",
     run() {
-      assert.equal(shiftHue(0, 120), 0);
+      const visor = (3 << 10) | (31 << 5) | 0; // green
       const grey = (16 << 10) | (16 << 5) | 16;
-      assert.equal(shiftHue(grey, 90), grey);
-      for (let c = 0; c < 0x8000; c += 97) {
-        const s = shiftHue(c, 137);
-        assert.ok(s >= 0 && s < 0x8000);
+      const gold = (0 << 10) | (20 << 5) | 26, red = (0 << 10) | (5 << 5) | 28;
+      for (const s of SUIT_COLOURS) {
+        assert.equal(recolor(visor, s.code), visor, `${s.label} keeps the visor`);
+        assert.equal(recolor(grey, s.code), grey, `${s.label} keeps greys`);
+        assert.equal(recolor(0, s.code), 0);
+        for (let c = 0; c < 0x10000; c += 61) assert.ok(recolor(c, s.code) <= 0xffff);
       }
+      assert.equal(recolor(gold, 0), gold);
+      assert.notEqual(recolor(gold, SUIT_COLOURS[1].code), gold, "Fusion changes gold");
+      assert.notEqual(recolor(red, SUIT_COLOURS[1].code), red, "Fusion changes red");
+    },
+  },
+  {
+    name: "matching suit colours: the junior shows the next, both sides agree",
+    run() {
+      for (let a = 0; a < SUIT_COLOURS.length; a++) for (let b = 0; b < SUIT_COLOURS.length; b++) {
+        const [s1, p1] = suitsFor(a, b, true);
+        const [s2, p2] = suitsFor(b, a, false);
+        assert.equal(s1, p2, "senior's own = what the junior shows for them");
+        assert.equal(p1, s2, "junior's own = what the senior shows for them");
+        assert.notEqual(s1, p1, "never the same");
+      }
+    },
+  },
+  {
+    name: "reliable messages: progress messages are checked field by field",
+    run() {
+      assert.ok(parseReliable(JSON.stringify({ t: "item", area: 0, room: 1, type: 1, x: 13, y: 7 })));
+      assert.equal(parseReliable(JSON.stringify({ t: "item", area: 0, room: 1, type: 1, x: 300, y: 7 })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "abil", bits: [1, 2, 3] })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "sync", items: [[0, 1, 1, 13]], bits: [0, 0, 0, 0] })), null);
+      assert.ok(parseReliable(JSON.stringify({ t: "sync", items: [[0, 1, 1, 13, 7]], bits: [0, 0, 0, 0] })));
+      for (const old of ["gain", "loc"]) assert.equal(parseReliable(JSON.stringify({ t: old })), null, old);
+    },
+  },
+  {
+    name: "progress is a union: repeats, echoes and resyncs add nothing twice",
+    run() {
+      const cmds: RingMsg[] = [];
+      let events: RingMsg[] = [];
+      const mb = {
+        command: (type: number, ...args: number[]) => cmds.push({ type, args }),
+        events: () => events.splice(0),
+        flush: () => {},
+      } as never;
+      const rules = { shareTanks: 1, shareAbilities: 1, refillBoth: 0 };
+      const p = new Progress();
+      const sent: unknown[] = [];
+      p.send = (m) => sent.push(m);
+      p.step(mb, G.GM_INGAME, rules);
+      assert.equal(cmds.shift()?.type, G.COOP_CMD_SESSION, "a file starting resets the module's reports");
+      // The partner's tank, three ways: live, again, and in a sync.
+      const item = { t: "item", area: 0, room: 1, type: 1, x: 13, y: 7 } as const;
+      p.receive(item, mb, rules);
+      p.receive(item, mb, rules);
+      p.receive({ t: "sync", items: [[0, 1, 1, 13, 7]], bits: [0, 0, 0, 0] }, mb, rules);
+      assert.equal(cmds.filter((c) => c.type === G.COOP_CMD_ITEM).length, 1, "given to the game once");
+      // The module reports it back as ours (it is now in our list): not sent back.
+      events = [{ type: G.COOP_EV_ITEM, args: [0, 1, 1, 13, 7, 0, 0] }];
+      p.step(mb, G.GM_INGAME, rules);
+      assert.equal(sent.length, 0, "no echo");
+      // Our own find goes out once, however often the module reports it.
+      events = [{ type: G.COOP_EV_ITEM, args: [0, 2, 2, 3, 4, 0, 0] }, { type: G.COOP_EV_ITEM, args: [0, 2, 2, 3, 4, 0, 0] }];
+      p.step(mb, G.GM_INGAME, rules);
+      assert.equal(sent.length, 1);
+      // Abilities only grow: a loss (the Zero Suit) isn't sent.
+      events = [{ type: G.COOP_EV_ABILITIES, args: [1, 1, 64, 64, 0, 0, 0] }];
+      p.step(mb, G.GM_INGAME, rules);
+      events = [{ type: G.COOP_EV_ABILITIES, args: [0, 0, 0, 0, 0, 0, 0] }];
+      p.step(mb, G.GM_INGAME, rules);
+      assert.equal(sent.length, 2, "the gain went, the loss didn't");
+      // Title, then a file again: the partner's tank goes in again; the pause screen doesn't count.
+      cmds.length = 0;
+      p.step(mb, G.GM_MAP_SCREEN, rules);
+      p.step(mb, G.GM_INGAME, rules);
+      assert.equal(cmds.length, 0, "back from pause: nothing");
+      p.step(mb, G.GM_TITLE, rules);
+      p.step(mb, G.GM_INGAME, rules);
+      assert.deepEqual(cmds.map((c) => c.type), [G.COOP_CMD_SESSION, G.COOP_CMD_ITEM]);
+    },
+  },
+  {
+    name: "progress: with sharing off, nothing goes and nothing comes",
+    run() {
+      const cmds: RingMsg[] = [];
+      const events: RingMsg[] = [{ type: G.COOP_EV_ITEM, args: [0, 2, 2, 3, 4, 0, 0] }, { type: G.COOP_EV_ABILITIES, args: [1, 1, 0, 0, 0, 0, 0] }];
+      const mb = { command: (type: number, ...args: number[]) => cmds.push({ type, args }), events: () => events.splice(0), flush: () => {} } as never;
+      const rules = { shareTanks: 0, shareAbilities: 0, refillBoth: 0 };
+      const p = new Progress();
+      const sent: unknown[] = [];
+      p.send = (m) => sent.push(m);
+      p.step(mb, G.GM_INGAME, rules);
+      p.receive({ t: "item", area: 0, room: 1, type: 1, x: 13, y: 7 }, mb, rules);
+      p.receive({ t: "abil", bits: [1, 1, 0, 0] }, mb, rules);
+      assert.equal(sent.length, 0);
+      assert.deepEqual(cmds.map((c) => c.type), [G.COOP_CMD_SESSION]);
+      assert.deepEqual(p.syncMessage(rules), { t: "sync", items: [], bits: [0, 0, 0, 0] });
+    },
+  },
+  {
+    name: "handshake refuses a different ROM or version, and a closed link",
+    async run() {
+      const helo = (rom: string, v = 1) => ({ t: "helo", v, rom, name: "x", suit: 0, host: false }) as const;
+      const tryPair = async (theirs: ReturnType<typeof helo>) => {
+        const [a, b] = localPair();
+        b.onReliable = () => {};
+        const pending = handshake(a, helo("same"), 1000);
+        b.sendReliable(theirs);
+        pump(a);
+        return pending;
+      };
+      assert.equal((await tryPair(helo("same"))).rom, "same");
+      await assert.rejects(tryPair(helo("other")), /different files/);
+      await assert.rejects(tryPair(helo("same", 99)), /different versions/);
+      const [a, b] = localPair();
+      const p = handshake(a, helo("same"), 1000);
+      b.close("gone");
+      await assert.rejects(p, /gone/);
+    },
+  },
+  {
+    name: "struct sizes: the module's view of each game struct matches the game's",
+    run() {
+      // agbcc (the game) pads every struct to a multiple of 4; GCC (the module) doesn't.
+      // Fields line up either way, so a single object only differs in tail padding, but a
+      // table must be stepped by the game's stride (module.h COOP_DOOR_STRIDE).
+      const pad = (n: number) => (n + 3) & ~3;
+      const want: [string, number, number][] = [
+        // [game object, GCC struct size, count]
+        ["gEquipment", G.EQUIPMENT_SIZE, 1],
+        ["gSamusData", G.SAMUS_DATA_SIZE, 1],
+        ["gSamusPhysics", G.SAMUS_PHYSICS_SIZE, 1],
+        ["gSpriteData", G.SPRITE_SIZE, G.SPRITE_SLOTS],
+        ["sTankIncreaseAmount", G.TANK_LIST_SIZE, 3],
+        ["gBgPointersAndDimensions", G.BG_POINTERS_SIZE, 1],
+        ["gTilemapAndClipPointers", G.TILEMAP_CLIP_SIZE, 1],
+      ];
+      for (const [name, size, count] of want) {
+        assert.equal(G.GAME_SIZES[name], pad(size) * count, `${name}: ${count} x ${size} bytes in GCC`);
+        if (count > 1) assert.equal(size, pad(size), `${name}'s stride differs: step it by ${pad(size)}`);
+      }
+      assert.equal(G.DOOR_STRIDE, pad(G.DOOR_SIZE), "module.h COOP_DOOR_STRIDE is a struct Door as the game lays it out");
+      assert.equal(G.GAME_SIZES.sBrinstarDoors % G.DOOR_STRIDE, 0, "the door tables step by DOOR_STRIDE");
     },
   },
 ];

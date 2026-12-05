@@ -20,8 +20,9 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 | `rules` | `rules`: changed adventure settings | Host changed settings live |
 | `chat` | `text` | Reserved |
 | `bye` | `reason?` | Leaving |
-| `gain` | `energy, missiles, supers, pbs` (capacity added), `beams, beamsOn, suit, suitOn` (bits newly owned and newly switched on) | This player's capacity or upgrades went up by themselves (not from the partner). Sent once |
-| `loc` | `area, room, type, x, y` | A new entry in this game's collected-items list |
+| `item` | `area, room, type, x, y` | A new entry in this game's collected-items list ("Share tanks") |
+| `abil` | `bits`: `[beams, beamsOn, suit, suitOn]`, owned and switched on | This game's abilities grew ("Share upgrades") |
+| `sync` | `items`: `[area, room, type, x, y][]`, `bits` | On link: everything this game has, so a late or returning partner catches up |
 
 Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 
@@ -39,8 +40,8 @@ PRES goes every frame (~250 bytes, ~15 KB/s). The receiver keeps only the newest
 
 `hostRoom(code)` and `joinRoom(code)` meet on the ntfy.sh topic `mzmc` + the first 12 bytes, in hex, of SHA-256(`"mzm-coop/" + code`). The joiner posts an offer, and the host answers. ICE is gathered fully before sending (non-trickle). Joining gives up after 25 s, and a silent link after 20 s, each with a message saying what to try.
 
-## Progression (M2, `web/src/link/progress.ts`)
+## Progression (M2, `web/src/link/progress.ts`, D26)
 
-`gain` is applied once and then counted as seen, so it never echoes back. Capacity is added, capped at the game's limits; current ammo and energy are only topped up with "Tanks refill: Both". Bits are ORed in, so owned-but-unknown items (Plasma, Space Jump, Gravity before the full suit) stay unknown for both. `loc` is skipped if the location is already in the list, so it's idempotent. Both wait until the receiver is in play.
+Progress is a union that only grows: the items each player took, by location, and their ability bits. Every message can arrive any number of times. The receiver's module adds an item only if it isn't in this file's collected list (then the tank's capacity, by the game's own table and cap, and its block vanishes if the receiver is in that room), and ORs ability bits in. Nothing is a delta, so nothing double-counts and nothing echoes: an item the module adds is marked as already reported. Current energy and ammo are topped up only with "Tanks refill: Both". Commands wait until the receiver is in play and not in a banner. When a file starts on either side, the host gives its game all the partner's items and bits again.
 
-Planned: `map`, `event`, `boss`, and a catch-up when a partner joins mid-game.
+Planned: `map`, `event`, `boss`, and room authority for shared enemies (M4).

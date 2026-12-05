@@ -1,9 +1,12 @@
 // The host's view of the mailbox (module/coop.h). The layout is read from the module's
-// header in the ROM, so it is written once, in C; test `mailbox_layout` checks it.
+// header in the ROM, so it is written once, in C; test `mailbox layout` checks it.
+// The host writes only this struct; the module changes the game (D25).
 import type { Game } from "../core.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
+export const COOP_VERSION = 3;
+const MSG_BYTES = 8;
 
 export interface Layout {
   version: number;
@@ -25,11 +28,19 @@ export interface Layout {
   offDataY: number;
   offCamX: number;
   offCamY: number;
+  offSlotA: number;
+  offPalBody: number;
+  offSuitSelf: number;
+  offToGame: number;
+  offToHost: number;
+  ringSize: number;
 }
 
-const FIELDS = [
+/** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
+export const FIELDS = [
   "offSelf", "offPartner", "samusSize", "offValid", "offArea", "offRoom", "offPalette",
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
+  "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
 ] as const;
 
 /** Reads the layout from a patched ROM image (or a running game's ROM). Null if unpatched. */
@@ -57,10 +68,18 @@ export interface Presence {
   camY: number;
 }
 
+/** A message in a ring: a type and up to seven byte arguments. */
+export interface RingMsg {
+  type: number;
+  args: number[];
+}
+
 /** A game's mailbox, by the layout in its ROM. */
 export class Mailbox {
   readonly layout: Layout;
   private game: Game;
+  /** Commands waiting for room in the game's ring. */
+  private outbox: RingMsg[] = [];
 
   constructor(game: Game, layout: Layout) {
     this.game = game;
@@ -70,45 +89,101 @@ export class Mailbox {
   static of(game: Game): Mailbox {
     const l = readLayout(game.region(8));
     if (!l) throw new Error("This ROM has no co-op module.");
+    if (l.version !== COOP_VERSION) throw new Error(`Co-op module version ${l.version}; this page expects ${COOP_VERSION}.`);
     return new Mailbox(game, l);
   }
 
+  private get base(): number {
+    return this.layout.mailbox;
+  }
+
   get ready(): boolean {
-    return this.game.read32(this.layout.mailbox) === COOP_MAGIC;
+    return this.game.read32(this.base) === COOP_MAGIC;
   }
 
   get frame(): number {
-    return this.game.read32(this.layout.mailbox + this.layout.offFrame);
+    return this.game.read32(this.base + this.layout.offFrame);
   }
 
-  get options(): number {
-    return this.game.read16(this.layout.mailbox + this.layout.offOptions);
-  }
   set options(v: number) {
-    this.game.write16(this.layout.mailbox + this.layout.offOptions, v);
+    this.game.write16(this.base + this.layout.offOptions, v);
   }
 
-  setPartnerPalettes(body: number, alt: number): void {
-    // palBody and palAlt follow options in the struct.
-    this.game.write8(this.layout.mailbox + this.layout.offOptions + 2, body);
-    this.game.write8(this.layout.mailbox + this.layout.offOptions + 3, alt);
+  /** Where the module draws the partner: two sprite graphics slots (0xFF: none) and their palettes. */
+  setPartnerSlots(slotA: number, slotB: number): void {
+    const m = this.base, l = this.layout;
+    this.game.write8(m + l.offSlotA, slotA);
+    this.game.write8(m + l.offSlotA + 1, slotB);
+    const body = slotA < 8 ? 8 + slotA : slotB < 8 ? 8 + slotB : 15;
+    this.game.write8(m + l.offPalBody, body);
+    this.game.write8(m + l.offPalBody + 1, slotB < 8 ? 8 + slotB : body);
+  }
+
+  /** Suit colour codes (settings.ts SUIT_COLOURS) for this player and the partner. */
+  setSuits(self: number, partner: number): void {
+    this.game.write8(this.base + this.layout.offSuitSelf, self);
+    this.game.write8(this.base + this.layout.offSuitSelf + 1, partner);
   }
 
   get partnerOamCount(): number {
-    return this.game.read16(this.layout.mailbox + this.layout.offPartnerOamCount);
+    return this.game.read16(this.base + this.layout.offPartnerOamCount);
   }
 
   /** This player's presence, as raw bytes: what goes on the wire. */
   readSelf(): Uint8Array {
-    return this.game.readBytes(this.layout.mailbox + this.layout.offSelf, this.layout.samusSize);
+    return this.game.readBytes(this.base + this.layout.offSelf, this.layout.samusSize);
   }
 
   writePartner(bytes: Uint8Array): void {
-    this.game.writeBytes(this.layout.mailbox + this.layout.offPartner, bytes.subarray(0, this.layout.samusSize));
+    this.game.writeBytes(this.base + this.layout.offPartner, bytes.subarray(0, this.layout.samusSize));
   }
 
   clearPartner(): void {
-    this.game.write8(this.layout.mailbox + this.layout.offPartner + this.layout.offValid, 0);
+    this.game.write8(this.base + this.layout.offPartner + this.layout.offValid, 0);
+  }
+
+  /** Queues a command for the module; it runs at the next safe point in play. */
+  command(type: number, ...args: number[]): void {
+    this.outbox.push({ type, args });
+    this.flush();
+  }
+
+  /** Commands not yet in the game's ring (it holds 16). */
+  get pending(): number {
+    return this.outbox.length;
+  }
+
+  /** Moves queued commands into the ring as it has room. Call between frames. */
+  flush(): void {
+    if (!this.outbox.length || !this.ready) return;
+    const r = this.base + this.layout.offToGame, n = this.layout.ringSize;
+    let head = this.game.read8(r);
+    const tail = this.game.read8(r + 1);
+    while (this.outbox.length && ((head - tail) & 0xff) < n) {
+      const m = this.outbox.shift()!;
+      const bytes = new Uint8Array(MSG_BYTES);
+      bytes[0] = m.type;
+      m.args.slice(0, 7).forEach((v, i) => (bytes[1 + i] = v & 0xff));
+      this.game.writeBytes(r + 4 + (head % n) * MSG_BYTES, bytes);
+      head = (head + 1) & 0xff;
+    }
+    this.game.write8(r, head);
+  }
+
+  /** Takes the game's events. Call between frames. */
+  events(): RingMsg[] {
+    if (!this.ready) return [];
+    const r = this.base + this.layout.offToHost, n = this.layout.ringSize;
+    const head = this.game.read8(r);
+    let tail = this.game.read8(r + 1);
+    const out: RingMsg[] = [];
+    while (tail !== head) {
+      const b = this.game.readBytes(r + 4 + (tail % n) * MSG_BYTES, MSG_BYTES);
+      out.push({ type: b[0], args: Array.from(b.subarray(1)) });
+      tail = (tail + 1) & 0xff;
+    }
+    this.game.write8(r + 1, tail);
+    return out;
   }
 
   /** Decodes the fields of a presence that the host cares about. */
@@ -125,34 +200,22 @@ export class Mailbox {
       camY: u16(l.offCamY),
     };
   }
-
-  /** Recolours a presence's palette in place: the partner's own suit colour. */
-  tint(bytes: Uint8Array, hueShift: number): void {
-    const o = this.layout.offPalette;
-    for (let i = 0; i < 32; i++) {
-      const c = bytes[o + i * 2] | (bytes[o + i * 2 + 1] << 8);
-      const t = shiftHue(c, hueShift);
-      bytes[o + i * 2] = t & 0xff;
-      bytes[o + i * 2 + 1] = t >> 8;
-    }
-  }
 }
 
-/** Rotates a GBA BGR555 colour's hue by `deg` degrees; keeps index 0 (transparent) as is. */
-export function shiftHue(c: number, deg: number): number {
-  if (deg === 0) return c;
-  let r = (c & 31) / 31, g = ((c >> 5) & 31) / 31, b = ((c >> 10) & 31) / 31;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let h = 0;
-  if (d) {
-    if (max === r) h = ((g - b) / d) % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
+/** One colour in a suit colour: the same as Recolor in module/partner.c (test `suit colours`). */
+export function recolor(c: number, suit: number): number {
+  const r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31, hi = c & 0x8000;
+  if (suit === 0 || r <= b || r < g) return c;
+  switch (g * 2 > r ? suit & 0xf : suit >> 4) {
+    case 1: return hi | b | (g << 5) | (r << 10);
+    case 2: return hi | g | (r << 5) | (b << 10);
+    case 3: return hi | r | (b << 5) | (g << 10);
+    case 4: return hi | g | (b << 5) | (r << 10);
+    case 5: return hi | b | (r << 5) | (g << 10);
+    case 6: {
+      const v = (r * 2 + g * 5 + b) >> 3;
+      return hi | v | (v << 5) | (Math.min(31, (v * 9) >> 3) << 10);
+    }
+    default: return c;
   }
-  h = (h * 60 + deg + 360) % 360;
-  const s = max ? d / max : 0, v = max;
-  const C = v * s, X = C * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - C;
-  [r, g, b] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
-  const q = (x: number) => Math.round((x + m) * 31) & 31;
-  return q(r) | (q(g) << 5) | (q(b) << 10) | (c & 0x8000);
 }

@@ -1,48 +1,16 @@
-// Shared progression (M2): what one of you finds, both of you get.
-//
-// Events, not state copies (SOTN Co-op's rule). Each game watches its own Samus between
-// frames and reports what it gained:
-//   - gain: capacity (energy, missiles, supers, power bombs) went up, or new upgrade bits
-//     appeared. Sent once. The partner adds it, and counts it as already seen, so it never
-//     echoes back. Watching the result rather than the pickup means it works on a
-//     randomizer's ROM too, whatever it put where.
-//   - loc: a new entry in the game's collected-items list (area, room, x, y). The partner
-//     adds it to theirs, so that tank is gone from their world too ("Items taken once").
-//     Without it, each of you can take each tank, and both get both.
-// Writes wait until the game is in play, not paused or in a cutscene.
-import type { Game } from "../core.ts";
+// Shared progression (M2), on the host's side. Progress is a union that only grows (D26):
+// the items each player has taken, by location, and the abilities each has. The module
+// reports this player's (COOP_EV_ITEM, COOP_EV_ABILITIES); we send them on, and give the
+// partner's to the module as commands, which add each one once, the way the game's own
+// pickup code would (module/progress.c). Because adding something twice changes nothing,
+// catching up is just sending everything again: to a partner who joins late or
+// reconnects (`sync`), and to our own game whenever a file starts.
 import type { Values } from "../settings.ts";
+import type { Mailbox, RingMsg } from "./mailbox.ts";
+import * as G from "../generated/game.ts";
 
-const MAIN_GAME_MODE = 0x03000c70;
-const SUB_GAME_MODE = 0x03000c72;
-const GM_INGAME = 4;
-const PLAYING = 2;
-const EQUIPMENT = 0x03001530;
-const ITEMS_COLLECTED = 0x02036c00; // [8 areas][64] of { room, type, x, y }; room 0xFF ends a list
-const ITEMS_COUNT = 0x03000063; // u8 per area
-const AREAS = 8;
-const ITEMS_PER_AREA = 64;
-
-// gEquipment field offsets (include/structs/samus.h).
-const MAX_ENERGY = 0, MAX_MISSILES = 2, MAX_SUPERS = 4, MAX_PBS = 5;
-const CUR_ENERGY = 6, CUR_MISSILES = 8, CUR_SUPERS = 10, CUR_PBS = 11;
-const BEAMS = 12, BEAMS_ON = 13, SUIT = 14, SUIT_ON = 15;
-
-export interface Gain {
-  t: "gain";
-  energy: number;
-  missiles: number;
-  supers: number;
-  pbs: number;
-  /** Upgrade bits newly owned (beams and bombs; suit and misc), and newly switched on. */
-  beams: number;
-  beamsOn: number;
-  suit: number;
-  suitOn: number;
-}
-
-export interface Loc {
-  t: "loc";
+export interface ItemMsg {
+  t: "item";
   area: number;
   room: number;
   type: number;
@@ -50,184 +18,135 @@ export interface Loc {
   y: number;
 }
 
-interface Snapshot {
-  energy: number;
-  missiles: number;
-  supers: number;
-  pbs: number;
-  beams: number;
-  beamsOn: number;
-  suit: number;
-  suitOn: number;
+export interface AbilMsg {
+  t: "abil";
+  /** Owned and switched on: beams and bombs, suit and misc (gEquipment's bit sets). */
+  bits: [number, number, number, number];
 }
+
+export interface SyncMsg {
+  t: "sync";
+  items: [number, number, number, number, number][];
+  bits: [number, number, number, number];
+}
+
+export type ProgressMsg = ItemMsg | AbilMsg | SyncMsg;
 
 const BEAM_NAMES = ["Long Beam", "Ice Beam", "Wave Beam", "Plasma Beam", "Charge Beam", "", "", "Bombs"];
 const SUIT_NAMES = ["Hi-Jump", "Speed Booster", "Space Jump", "Screw Attack", "Varia Suit", "Gravity Suit", "Morph Ball", "Power Grip"];
+const TANK_NAMES: Record<number, string> = {
+  [G.ITEM_TYPE_ENERGY]: "Energy Tank",
+  [G.ITEM_TYPE_MISSILE]: "Missile Tank",
+  [G.ITEM_TYPE_SUPER_MISSILE]: "Super Missile Tank",
+  [G.ITEM_TYPE_POWER_BOMB]: "Power Bomb Tank",
+};
 
-/** "Long Beam", "Missile Tank" and so on, for the toast. */
-export function describeGain(g: Gain): string {
+/** "Long Beam, Morph Ball", for the toast. */
+export function abilityNames(beams: number, suit: number): string[] {
   const names: string[] = [];
   for (let i = 0; i < 8; i++) {
-    if (g.beams & (1 << i) && BEAM_NAMES[i]) names.push(BEAM_NAMES[i]);
-    if (g.suit & (1 << i)) names.push(SUIT_NAMES[i]);
+    if (beams & (1 << i) && BEAM_NAMES[i]) names.push(BEAM_NAMES[i]);
+    if (suit & (1 << i)) names.push(SUIT_NAMES[i]);
   }
-  if (g.energy > 0) names.push("Energy Tank");
-  if (g.missiles > 0) names.push("Missile Tank");
-  if (g.supers > 0) names.push("Super Missile Tank");
-  if (g.pbs > 0) names.push("Power Bomb Tank");
-  return names.join(", ");
+  return names;
 }
 
+/** Main modes that return to the same file: the pause screen and cutscenes. Anything else, then play, is a new start. */
+const SAME_FILE = new Set([G.GM_INGAME, G.GM_MAP_SCREEN, G.GM_CUTSCENE]);
+
+const key = (area: number, room: number, x: number, y: number) => `${area}:${room}:${x}:${y}`;
+
 export class Progress {
-  readonly game: Game;
-  /** What this game has, as far as we've accounted for it: own gains plus the partner's. */
-  private seen: Snapshot | null = null;
-  /** Frames left before gains count after entering play (loading a file sets everything). */
-  private settle = 0;
-  private known = new Set<string>();
-  private pending: (Gain | Loc)[] = [];
-  /** Called with each event to send to the partner. */
-  send: (m: Gain | Loc) => void = () => {};
-  /** Called when a partner's gain is applied here (for a toast). */
-  onApplied: (g: Gain) => void = () => {};
-
-  constructor(game: Game) {
-    this.game = game;
-  }
-
-  private playing(): boolean {
-    return this.game.read16(MAIN_GAME_MODE) === GM_INGAME && this.game.read16(SUB_GAME_MODE) === PLAYING;
-  }
-
-  private snapshot(): Snapshot {
-    const g = this.game, e = EQUIPMENT;
-    return {
-      energy: g.read16(e + MAX_ENERGY), missiles: g.read16(e + MAX_MISSILES),
-      supers: g.read8(e + MAX_SUPERS), pbs: g.read8(e + MAX_PBS),
-      beams: g.read8(e + BEAMS), beamsOn: g.read8(e + BEAMS_ON),
-      suit: g.read8(e + SUIT), suitOn: g.read8(e + SUIT_ON),
-    };
-  }
+  /** Everything the partner has told us of. Given to our game again whenever a file starts. */
+  private partnerItems = new Map<string, ItemMsg>();
+  private partnerBits: [number, number, number, number] = [0, 0, 0, 0];
+  /** Ours, as reported for the file being played, and already sent. */
+  private mine = new Map<string, ItemMsg>();
+  private myBits: [number, number, number, number] = [0, 0, 0, 0];
+  private lastMode = -1;
+  /** Called with each message for the partner. */
+  send: (m: ProgressMsg) => void = () => {};
+  /** Called with what the partner's find gave this game ("Long Beam"), for a toast. */
+  onGranted: (what: string) => void = () => {};
 
   /** Each frame, after the game ran. */
-  step(rules: Values): void {
-    if (this.game.read16(MAIN_GAME_MODE) !== GM_INGAME) {
-      // Title, file select, cutscenes: start afresh when play begins.
-      this.seen = null;
-      return;
+  step(mailbox: Mailbox, mainMode: number, rules: Values): void {
+    if (mainMode === G.GM_INGAME && !SAME_FILE.has(this.lastMode)) {
+      // A file has started (new, loaded or reloaded): the module reports it all afresh,
+      // and the partner's finds go in again.
+      this.mine.clear();
+      this.myBits = [0, 0, 0, 0];
+      mailbox.command(G.COOP_CMD_SESSION);
+      this.giveAll(mailbox, rules);
     }
-    const now = this.snapshot();
-    if (!this.seen) {
-      this.seen = now;
-      this.settle = 30;
-      this.scanLocs(false);
-      return;
-    }
-    if (this.settle > 0) {
-      this.settle--;
-      this.seen = now;
-      this.scanLocs(false);
-      return;
-    }
-    this.detectGain(now);
-    this.scanLocs(true);
-    if (this.playing() && this.pending.length) {
-      for (const m of this.pending.splice(0)) this.apply(m, rules);
+    this.lastMode = mainMode;
+    for (const ev of mailbox.events()) this.event(ev, rules);
+    mailbox.flush();
+  }
+
+  private event(ev: RingMsg, rules: Values): void {
+    const a = ev.args;
+    if (ev.type === G.COOP_EV_ITEM) {
+      const m: ItemMsg = { t: "item", area: a[0], room: a[1], type: a[2], x: a[3], y: a[4] };
+      const k = key(m.area, m.room, m.x, m.y);
+      if (this.mine.has(k)) return;
+      this.mine.set(k, m);
+      if (rules.shareTanks && !this.partnerItems.has(k)) this.send(m);
+    } else if (ev.type === G.COOP_EV_ABILITIES) {
+      const bits = [a[0], a[1], a[2], a[3]] as [number, number, number, number];
+      const grew = bits.some((b, i) => b & ~this.myBits[i]);
+      this.myBits = bits;
+      if (grew && rules.shareAbilities) this.send({ t: "abil", bits });
+    } else if (ev.type === G.COOP_EV_GRANTED) {
+      const what = a[0] === 1 ? TANK_NAMES[a[1]] : a[0] === 2 ? abilityNames(a[1], a[2]).join(", ") : "";
+      if (what) this.onGranted(what);
     }
   }
 
-  private detectGain(now: Snapshot): void {
-    const s = this.seen!;
-    const up = (a: number, b: number) => Math.max(0, a - b);
-    const g: Gain = {
-      t: "gain",
-      energy: up(now.energy, s.energy), missiles: up(now.missiles, s.missiles),
-      supers: up(now.supers, s.supers), pbs: up(now.pbs, s.pbs),
-      beams: now.beams & ~s.beams, beamsOn: now.beamsOn & ~s.beamsOn,
-      suit: now.suit & ~s.suit, suitOn: now.suitOn & ~s.suitOn,
+  /** What we have, for a partner who has just linked. */
+  syncMessage(rules: Values): SyncMsg {
+    return {
+      t: "sync",
+      items: rules.shareTanks ? [...this.mine.values()].map((m) => [m.area, m.room, m.type, m.x, m.y]) : [],
+      bits: rules.shareAbilities ? this.myBits : [0, 0, 0, 0],
     };
-    // Losses (the Zero Suit section, a reload) just lower what we've seen; they aren't sent.
-    this.seen = now;
-    if (g.energy || g.missiles || g.supers || g.pbs || g.beams || g.beamsOn || g.suit || g.suitOn) this.send(g);
   }
 
-  /** New entries in the collected-items list are sent (when `report`), and remembered. */
-  private scanLocs(report: boolean): void {
-    for (let area = 0; area < AREAS; area++) {
-      const n = Math.min(this.game.read8(ITEMS_COUNT + area), ITEMS_PER_AREA);
-      for (let i = 0; i < n; i++) {
-        const a = ITEMS_COLLECTED + (area * ITEMS_PER_AREA + i) * 4;
-        const room = this.game.read8(a);
-        if (room === 0xff) break;
-        const key = `${area}:${room}:${this.game.read8(a + 2)}:${this.game.read8(a + 3)}`;
-        if (this.known.has(key)) continue;
-        this.known.add(key);
-        if (report) this.send({ t: "loc", area, room, type: this.game.read8(a + 1) << 24 >> 24, x: this.game.read8(a + 2), y: this.game.read8(a + 3) });
-      }
+  /** A partner's message. Applied by the module when this game is next in play. */
+  receive(m: ProgressMsg, mailbox: Mailbox, rules: Values): void {
+    if (m.t === "item") this.takeItem(m, mailbox, rules);
+    else if (m.t === "abil") this.takeBits(m.bits, mailbox, rules);
+    else {
+      for (const [area, room, type, x, y] of m.items) this.takeItem({ t: "item", area, room, type, x, y }, mailbox, rules);
+      this.takeBits(m.bits, mailbox, rules);
     }
   }
 
-  /** A partner's event: applied when this game is next in play. */
-  receive(m: Gain | Loc): void {
-    this.pending.push(m);
+  private takeItem(m: ItemMsg, mailbox: Mailbox, rules: Values): void {
+    const k = key(m.area, m.room, m.x, m.y);
+    if (!rules.shareTanks || this.partnerItems.has(k)) return;
+    this.partnerItems.set(k, m);
+    this.giveItem(m, mailbox, rules);
   }
 
-  private apply(m: Gain | Loc, rules: Values): void {
-    const g = this.game, e = EQUIPMENT;
-    if (m.t === "loc") {
-      if (!rules.shareItems) return;
-      const key = `${m.area}:${m.room}:${m.x}:${m.y}`;
-      if (this.known.has(key) || m.area >= AREAS) return;
-      const n = g.read8(ITEMS_COUNT + m.area);
-      if (n >= ITEMS_PER_AREA) return;
-      const a = ITEMS_COLLECTED + (m.area * ITEMS_PER_AREA + n) * 4;
-      g.write8(a, m.room);
-      g.write8(a + 1, m.type & 0xff);
-      g.write8(a + 2, m.x);
-      g.write8(a + 3, m.y);
-      g.write8(ITEMS_COUNT + m.area, n + 1);
-      this.known.add(key);
-      return;
-    }
-    const s = this.seen;
-    if (!s) return;
-    let applied = false;
-    if (rules.shareTanks && (m.energy || m.missiles || m.supers || m.pbs)) {
-      const add16 = (max: number, cur: number, d: number, cap: number) => {
-        if (!d) return;
-        const v = Math.min(cap, g.read16(e + max) + d);
-        g.write16(e + max, v);
-        // A tank fills what it adds for the finder; for the partner only with "Tanks refill: Both".
-        if (rules.refillBoth) g.write16(e + cur, Math.min(v, g.read16(e + cur) + d));
-      };
-      const add8 = (max: number, cur: number, d: number) => {
-        if (!d) return;
-        const v = Math.min(255, g.read8(e + max) + d);
-        g.write8(e + max, v);
-        if (rules.refillBoth) g.write8(e + cur, Math.min(v, g.read8(e + cur) + d));
-      };
-      add16(MAX_ENERGY, CUR_ENERGY, m.energy, 1299);
-      add16(MAX_MISSILES, CUR_MISSILES, m.missiles, 999);
-      add8(MAX_SUPERS, CUR_SUPERS, m.supers);
-      add8(MAX_PBS, CUR_PBS, m.pbs);
-      applied = true;
-    }
-    if (rules.shareAbilities && (m.beams || m.beamsOn || m.suit || m.suitOn)) {
-      g.write8(e + BEAMS, g.read8(e + BEAMS) | m.beams);
-      g.write8(e + BEAMS_ON, g.read8(e + BEAMS_ON) | m.beamsOn);
-      g.write8(e + SUIT, g.read8(e + SUIT) | m.suit);
-      g.write8(e + SUIT_ON, g.read8(e + SUIT_ON) | m.suitOn);
-      applied = true;
-    }
-    if (applied) {
-      // Count it as seen, so it isn't reported back as our own find.
-      this.seen = this.snapshot();
-      this.onApplied(m);
-    }
+  private takeBits(bits: number[], mailbox: Mailbox, rules: Values): void {
+    if (!rules.shareAbilities) return;
+    const grew = bits.some((b, i) => b & ~this.partnerBits[i]);
+    this.partnerBits = this.partnerBits.map((b, i) => b | bits[i]) as [number, number, number, number];
+    if (grew) mailbox.command(G.COOP_CMD_ABILITIES, ...this.partnerBits);
   }
 
-  /** For tests: what's waiting to be applied. */
-  get waiting(): number {
-    return this.pending.length;
+  private giveItem(m: ItemMsg, mailbox: Mailbox, rules: Values): void {
+    mailbox.command(G.COOP_CMD_ITEM, m.area, m.room, m.type, m.x, m.y, rules.refillBoth ? G.COOP_ITEM_REFILL : 0);
+  }
+
+  private giveAll(mailbox: Mailbox, rules: Values): void {
+    if (rules.shareTanks) for (const m of this.partnerItems.values()) this.giveItem(m, mailbox, rules);
+    if (rules.shareAbilities && this.partnerBits.some((b) => b)) mailbox.command(G.COOP_CMD_ABILITIES, ...this.partnerBits);
+  }
+
+  /** For tests: what the partner has given us, and what we've reported. */
+  get counts(): { partner: number; mine: number } {
+    return { partner: this.partnerItems.size, mine: this.mine.size };
   }
 }

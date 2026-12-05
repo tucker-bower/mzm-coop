@@ -1,5 +1,6 @@
 // Shared helpers for the headless harness: load the core in Node, make games from
-// the ROM in roms/, step them with scripted input, and write screenshots.
+// the ROM in roms/, step them with scripted input, and write screenshots. Game state is
+// set up by playing (and by the module's warp), kept as in-memory checkpoints.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { createHash } from "node:crypto";
@@ -11,6 +12,12 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const OUT = join(ROOT, ".env", "out");
 
 import { applyPatch, type CoopPatch } from "../web/src/patch.ts";
+import * as G from "../web/src/generated/game.ts";
+import { Mailbox } from "../web/src/link/mailbox.ts";
+import { CoopHost } from "../web/src/link/host.ts";
+import { localPair, pump } from "../web/src/link/protocol.ts";
+import { defaults } from "../web/src/settings.ts";
+import { Skip } from "./test.ts";
 
 let corePromise: Promise<Core> | undefined;
 
@@ -44,31 +51,138 @@ export function coopRom(): Uint8Array {
   return applyPatch(retailRom(), coopPatch());
 }
 
-export const MAIN_GAME_MODE = 0x03000c70;
-export const GM_FILE_SELECT = 3;
-export const GM_INGAME = 4;
+export { G };
+
+/** Whether this machine has the ROM: game tests skip without it. */
+export const haveRom = existsSync(join(ROOT, "roms", "mzm_us.gba"));
+export function needRom(): void {
+  if (!haveRom) throw new Skip("no roms/mzm_us.gba");
+}
+
+export const playing = (g: Game) => g.read16(G.gMainGameMode) === G.GM_INGAME && g.read16(G.gSubGameMode1) === G.SUB_GAME_MODE_PLAYING;
 
 /** From power-on to file select, pressing Start now and then. */
 export function toFileSelect(g: Game): void {
-  for (let i = 0; i < 1200 && g.read16(MAIN_GAME_MODE) !== GM_FILE_SELECT; i++) g.runFrame(i % 20 < 2 ? Key.Start : 0);
+  for (let i = 0; i < 1200 && g.read16(G.gMainGameMode) !== G.GM_FILE_SELECT; i++) g.runFrame(i % 20 < 2 ? Key.Start : 0);
 }
 
 /**
  * From power-on into the game on a new file: Start and A through the menus and the
- * intro. Made fresh each time rather than kept as a savestate, so it can't go stale
- * when the module changes (a savestate holds the CPU inside the old module's code).
+ * intro, until five steady seconds of play. Made fresh in each process (and kept in
+ * memory by checkpoint()), never as a file, so it can't go stale when the module changes (D19).
  */
 export function toInGame(g: Game): void {
-  // The game is briefly in play before the intro text, so wait for five steady seconds.
   let steady = 0;
   for (let f = 0; f < 8000 && steady < 300; f++) {
-    const playing = g.read16(MAIN_GAME_MODE) === GM_INGAME && g.read16(0x03000c72) === 2;
-    steady = playing ? steady + 1 : 0;
+    const p = playing(g);
+    steady = p ? steady + 1 : 0;
     const k = Math.floor(f / 20) % 2 ? Key.A : Key.Start;
-    g.runFrame(playing ? 0 : f % 20 < 3 ? k : 0);
+    g.runFrame(p ? 0 : f % 20 < 3 ? k : 0);
   }
   if (steady < 300) throw new Error("couldn't get in game");
 }
+
+const checkpoints = new Map<string, Uint8Array>();
+
+/** A savestate made once per process by `make` on a fresh game, then reused. */
+export async function checkpoint(name: string, make: (g: Game) => void): Promise<Uint8Array> {
+  let s = checkpoints.get(name);
+  if (!s) {
+    const g = (await core()).newGame(coopRom());
+    make(g);
+    s = g.saveState();
+    g.destroy();
+    checkpoints.set(name, s);
+  }
+  return s;
+}
+
+/**
+ * In game, in the first room, past the moment Samus faces the screen and ignores the pad
+ * (about 200 frames), and turned to the side by a tap of Left: ready to take input.
+ */
+export function ready(): Promise<Uint8Array> {
+  return checkpoint("ready", (g) => {
+    toInGame(g);
+    hold(g, 0, 240);
+    hold(g, Key.Left, 4);
+    hold(g, 0, 20);
+  });
+}
+
+/** A game started from a checkpoint (by default `ready`). */
+export async function gameAt(state?: Uint8Array): Promise<Game> {
+  const g = (await core()).newGame(coopRom());
+  g.loadState(state ?? (await ready()));
+  return g;
+}
+
+/** Runs until play, then a few frames more. Throws after `max` frames. */
+export function untilPlaying(step: () => void, isPlaying: () => boolean, max = 600): void {
+  let n = 0;
+  for (let f = 0; f < max; f++) {
+    step();
+    n = isPlaying() ? n + 1 : 0;
+    if (n >= 10) return;
+  }
+  throw new Error("never got back to play");
+}
+
+/** The module's warp: into `room` of `area` by its first door (or `door`). Returns when in play there. */
+export function warp(g: Game, area: number, room: number, door = 0xff, step: () => void = () => g.runFrame(0)): void {
+  const mb = Mailbox.of(g);
+  mb.command(G.COOP_CMD_WARP, area, room, door);
+  for (let i = 0; i < 5 && mb.pending; i++) step();
+  untilPlaying(step, () => playing(g) && g.read8(G.gCurrentArea) === area, 900);
+}
+
+/** Two linked hosts from one checkpoint, as on the couch. `a` is the senior. */
+export async function linkedPair(rules = defaults(), state?: Uint8Array) {
+  const c = await core();
+  const st = state ?? (await ready());
+  const [la, lb] = localPair();
+  const a = new CoopHost(c.newGame(coopRom()), { ...rules }, true);
+  const b = new CoopHost(c.newGame(coopRom()), { ...rules }, false);
+  a.game.loadState(st);
+  b.game.loadState(st);
+  a.partner = { name: "B", suit: 1 };
+  b.partner = { name: "A", suit: 0 };
+  a.suit = 0;
+  b.suit = 1;
+  a.attach(la);
+  b.attach(lb);
+  /** One frame of both, with keys, and the link delivered. */
+  const step = (ka = 0, kb = 0) => {
+    a.step(ka);
+    b.step(kb);
+    pump(la);
+    pump(lb);
+  };
+  const run = (n: number, ka = 0, kb = 0) => {
+    for (let i = 0; i < n; i++) step(ka, kb);
+  };
+  const done = () => {
+    a.game.destroy();
+    b.game.destroy();
+  };
+  return { a, b, la, lb, step, run, done };
+}
+
+/** The game's collected-items list for an area, as [room, type, x, y]. */
+export function itemsOf(g: Game, area: number): number[][] {
+  const n = g.read8(G.gNumberOfItemsCollected + area);
+  const out: number[][] = [];
+  for (let i = 0; i < n; i++) out.push([...g.readBytes(G.gItemsCollected + (area * G.ITEMS_PER_AREA + i) * 4, 4)]);
+  return out;
+}
+
+export const equip = (g: Game) => ({
+  maxEnergy: g.read16(G.gEquipment + G.EQ_MAX_ENERGY),
+  maxMissiles: g.read16(G.gEquipment + G.EQ_MAX_MISSILES),
+  curMissiles: g.read16(G.gEquipment + G.EQ_CUR_MISSILES),
+  beams: g.read8(G.gEquipment + G.EQ_BEAMS),
+  suit: g.read8(G.gEquipment + G.EQ_SUIT),
+});
 
 export async function newGame(rom: Uint8Array = coopRom()): Promise<Game> {
   return (await core()).newGame(rom);

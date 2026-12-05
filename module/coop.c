@@ -1,23 +1,22 @@
 /* The co-op module: runs inside each game (docs/TECHNICAL_SUMMARY.md).
  *
- * Two hooks, both size-neutral pointer swaps (hooks.c lists them):
- * - CoopFrame runs at the start of every in-game frame, in the main loop. It reports
- *   this player's presence into the mailbox.
- * - CoopVBlank wraps the game's in-game vblank handler. After the game has uploaded
- *   its own sprites, it uploads the partner's graphics and adds the partner's sprites.
+ * Hooks, each a size-neutral pointer swap (tools/make_patch.ts lists them):
+ * - CoopFrame runs at the start of every in-game frame, in the main loop: a safe point,
+ *   between the game's frames. It runs the host's commands, reports events, and writes
+ *   this player's presence.
+ * - CoopVBlank wraps the game's in-game vblank handler: suit colours and the partner.
+ *
+ * This file is the dispatcher; each feature has its own file (partner.c, progress.c,
+ * world.c).
  */
-#include "coop.h"
+#include "module.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
 #include "constants/game_state.h"
-#include "constants/samus.h"
 #include "structs/game_state.h"
-#include "oam.h"
-#include "structs/connection.h"
-#include "structs/bg_clip.h"
 #include "structs/samus.h"
-#include "in_game.h"
+#include "structs/bg_clip.h"
 
 /* Chain slots in hooks.s, filled by the patcher with what each hook replaced. */
 extern void (*const gCoopVBlankOriginal)(void);
@@ -47,9 +46,24 @@ const struct CoopHeader gCoopHeader = {
     .offDataY = SOFF(data) + __builtin_offsetof(struct SamusData, yPosition),
     .offCamX = SOFF(camX),
     .offCamY = SOFF(camY),
+    .offSlotA = OFF(slotA),
+    .offPalBody = OFF(palBody),
+    .offSuitSelf = OFF(suitSelf),
+    .offToGame = OFF(toGame),
+    .offToHost = OFF(toHost),
+    .ringSize = COOP_RING_SIZE,
 };
 
 _Static_assert(sizeof(struct CoopLink) <= 0x600, "the mailbox must leave room for the module's own RAM");
+_Static_assert(sizeof(struct CoopMsg) == 8, "a ring message is 8 bytes");
+/* The host finds each pair by its first field (mailbox.ts): the second follows it. */
+_Static_assert(__builtin_offsetof(struct CoopLink, slotB) == __builtin_offsetof(struct CoopLink, slotA) + 1, "slotB follows slotA");
+_Static_assert(__builtin_offsetof(struct CoopLink, palAlt) == __builtin_offsetof(struct CoopLink, palBody) + 1, "palAlt follows palBody");
+_Static_assert(__builtin_offsetof(struct CoopLink, suitPartner) == __builtin_offsetof(struct CoopLink, suitSelf) + 1, "suitPartner follows suitSelf");
+_Static_assert(__builtin_offsetof(struct CoopRing, head) == 0 && __builtin_offsetof(struct CoopRing, tail) == 1 &&
+               __builtin_offsetof(struct CoopRing, msg) == 4, "mailbox.ts reads a ring as head, tail, then messages at 4");
+
+struct CoopState gCoopState;
 
 static void CopyHalves(void* dst, const void* src, u32 bytes) {
     u16* d = dst;
@@ -59,35 +73,87 @@ static void CopyHalves(void* dst, const void* src, u32 bytes) {
     }
 }
 
+static void Clear(void* p, u32 bytes) {
+    vu32* w = p;
+    for (bytes /= 4; bytes != 0; bytes--) {
+        *w++ = 0;
+    }
+}
+
 static void InitLink(void) {
     struct CoopLink* l = &gCoopLink;
-    if (l->magic == COOP_MAGIC && l->version == COOP_VERSION) {
+    if (l->magic == COOP_MAGIC && l->version == COOP_VERSION && gCoopState.magic == COOP_MAGIC) {
         return;
     }
     /* EWRAM was cleared at boot; a stale or foreign mailbox is reset here. */
-    {
-        vu32* w = (vu32*) l;
-        u32 i;
-        for (i = 0; i < sizeof(*l) / 4; i++) {
-            w[i] = 0;
-        }
-    }
+    Clear(l, sizeof(*l));
+    Clear(&gCoopState, sizeof(gCoopState));
     l->magic = COOP_MAGIC;
     l->version = COOP_VERSION;
     l->size = sizeof(*l);
     l->options = COOP_OPT_SHOW_PARTNER;
-    l->palBody = 6;
-    l->palAlt = 7;
+    l->slotA = COOP_NO_SLOT;
+    l->slotB = COOP_NO_SLOT;
+    l->palBody = 15;
+    l->palAlt = 15;
+    gCoopState.magic = COOP_MAGIC;
 }
 
-/* Main loop, before InGameHandler. */
-void CoopFrame(void) {
-    struct CoopLink* l = &gCoopLink;
+/* Queues an event for the host. FALSE if the ring is full: try again next frame. */
+boolu32 CoopEmit(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5) {
+    struct CoopRing* r = &gCoopLink.toHost;
+    struct CoopMsg* m;
+
+    if ((u8) (r->head - r->tail) >= COOP_RING_SIZE) {
+        return FALSE;
+    }
+    m = &r->msg[r->head % COOP_RING_SIZE];
+    m->type = type;
+    m->arg[0] = a0;
+    m->arg[1] = a1;
+    m->arg[2] = a2;
+    m->arg[3] = a3;
+    m->arg[4] = a4;
+    m->arg[5] = a5;
+    m->arg[6] = 0;
+    r->head++;
+    return TRUE;
+}
+
+/* Runs the host's commands. Only in play: not while loading a room, a tank's fanfare or a
+ * cutscene, so each runs where the game's own code would. */
+static void RunCommands(void) {
+    struct CoopRing* r = &gCoopLink.toGame;
+    struct CoopMsg* m;
+
+    while (r->tail != r->head) {
+        m = &r->msg[r->tail % COOP_RING_SIZE];
+        if (m->type != COOP_CMD_SESSION && (gSubGameMode1 != SUB_GAME_MODE_PLAYING || gCollectingTank)) {
+            return; /* keep it for a safer frame */
+        }
+        switch (m->type) {
+            case COOP_CMD_SESSION:
+                CoopProgressReset();
+                break;
+            case COOP_CMD_ABILITIES:
+                CoopGrantAbilities(m->arg);
+                break;
+            case COOP_CMD_ITEM:
+                CoopAddItem(m->arg);
+                break;
+            case COOP_CMD_WARP:
+                CoopWarp(m->arg);
+                r->tail++;
+                return; /* the room is reloading: the rest wait for play */
+        }
+        r->tail++;
+    }
+}
+
+static void WritePresence(struct CoopLink* l) {
     struct CoopSamus* s = &l->self;
     u16 size;
 
-    InitLink();
-    l->frame++;
     s->valid = gSubGameMode1 == SUB_GAME_MODE_PLAYING;
     s->area = gCurrentArea;
     s->room = gCurrentRoom;
@@ -105,102 +171,23 @@ void CoopFrame(void) {
     CopyHalves(s->palette, gSamusPalette, size);
 }
 
-/* Writes one Samus OAM list (count first, then 3 halfwords per entry) into hardware OAM.
- * Returns the next free slot. `lowByteCount` is how the game reads that list's count. */
-static u32 DrawList(const u16* src, u32 slot, s32 x, s32 y, u32 priority, u32 lowByteCount, u32 palBody, u32 palAlt) {
-    u16* oam;
-    u32 count;
-    u16 a0, a1, a2;
-    u32 pal;
-
-    if (src == NULL) {
-        return slot;
-    }
-    count = *src++;
-    if (lowByteCount) {
-        count = LOW_BYTE(count);
-    }
-    for (; count != 0 && slot < OAM_BUFFER_DATA_SIZE; count--, slot++) {
-        a0 = *src++;
-        a1 = *src++;
-        a2 = *src++;
-        oam = (u16*) OAM_BASE + slot * 4;
-        oam[0] = (a0 & 0xFF00) | ((a0 + y) & 0xFF);
-        oam[1] = (a1 & 0xFE00) | ((a1 + x) & 0x1FF);
-        pal = (a2 >> 12) == 0 ? palBody : palAlt;
-        oam[2] = ((a2 & 0x3FF) + COOP_PARTNER_TILE_BASE) | (priority << 10) | (pal << 12);
-    }
-    return slot;
-}
-
-static void DmaToVram(const void* src, u32 offset, u32 size) {
-    if (size != 0 && src != NULL) {
-        DMA3_COPY_16(src, COOP_PARTNER_VRAM + offset, size / 2);
-    }
-}
-
-static void DrawPartner(void) {
+/* Main loop, before InGameMainLoop. */
+void CoopFrame(void) {
     struct CoopLink* l = &gCoopLink;
-    const struct CoopSamus* p = &l->partner;
-    const struct SamusPhysics* ph = &p->physics;
-    s32 x, y;
-    u32 slot, priority, palBody, palAlt;
 
-    l->partnerOamCount = 0;
-    if (l->magic != COOP_MAGIC || !(l->options & COOP_OPT_SHOW_PARTNER)) {
-        return;
-    }
-    if (!p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
-        return;
-    }
-    if (gSubGameMode1 != SUB_GAME_MODE_PLAYING || gDisableDrawingSamusAndScrolling) {
-        return;
-    }
-
-    x = (s16) (SUB_PIXEL_TO_PIXEL(p->data.xPosition) - SUB_PIXEL_TO_PIXEL(gBg1XPosition));
-    y = (s16) (SUB_PIXEL_TO_PIXEL(p->data.yPosition) - SUB_PIXEL_TO_PIXEL(gBg1YPosition) + SUB_PIXEL_TO_PIXEL(EIGHTH_BLOCK_SIZE));
-    if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
-        return;
-    }
-
-    /* Graphics: the same offsets TransferSamusGraphics uses, moved to the partner's rows. */
-    DmaToVram(ph->pShouldersGfx, 0x000, ph->shoulderGfxSize);
-    DmaToVram(ph->pTorsoGfx, 0x400, ph->torsoGfxSize);
-    DmaToVram(ph->pLegsGfx, 0x280, ph->legsGfxSize);
-    DmaToVram(ph->pBodyLowerHalfGfx, 0x680, ph->bodyLowerHalfGfxSize);
-    DmaToVram(ph->pArmCannonGfxUpper, 0x800, ph->armCannonGfxUpperSize);
-    DmaToVram(ph->pArmCannonGfxLower, 0xC00, ph->armCannonGfxLowerSize);
-    DmaToVram(ph->pScrewSpeedGfx, 0x840, ph->screwSpeedGfxSize);
-    DmaToVram(ph->pScrewShinesparkGfx, 0xC40, ph->screwShinesparkGfxSize);
-
-    palBody = l->palBody & 0xF;
-    palAlt = l->palAlt & 0xF;
-    CopyHalves((u16*) PALRAM_OBJ + palBody * 16, p->palette, 32);
-    if (p->paletteSize > 32) {
-        CopyHalves((u16*) PALRAM_OBJ + palAlt * 16, p->palette + 16, 32);
-    }
-
-    /* The same order as SamusDraw, behind everything the game drew this frame. */
-    priority = p->onTop ? 1 : 2;
-    slot = gNextOamSlot;
-    if (ph->unk_36 & 0x20) {
-        slot = DrawList(ph->pScrewSpeedOam, slot, x, y, priority, FALSE, palBody, palAlt);
-    }
-    if (ph->unk_22 & ARM_CANNON_OAM_ORDER_IN_FRONT) {
-        slot = DrawList(ph->pArmCannonOam, slot, x, y, priority, TRUE, palBody, palAlt);
-    }
-    slot = DrawList(ph->pBodyOam, slot, x, y, priority, FALSE, palBody, palAlt);
-    if (ph->unk_22 & ARM_CANNON_OAM_ORDER_BEHIND) {
-        slot = DrawList(ph->pArmCannonOam, slot, x, y, priority, TRUE, palBody, palAlt);
-    }
-    if (ph->unk_36 & 0x10) {
-        slot = DrawList(ph->pScrewSpeedOam, slot, x, y, priority, TRUE, palBody, palAlt);
-    }
-    l->partnerOamCount = slot - gNextOamSlot;
+    InitLink();
+    l->frame++;
+    RunCommands();
+    CoopProgressReport();
+    WritePresence(l);
 }
 
 /* Replaces VBlankCodeInGame as the in-game vblank callback. */
 void CoopVBlank(void) {
     gCoopVBlankOriginal();
-    DrawPartner();
+    if (gCoopLink.magic != COOP_MAGIC) {
+        return;
+    }
+    CoopRecolorSelf();
+    CoopDrawPartner();
 }

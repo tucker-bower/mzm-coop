@@ -1,0 +1,53 @@
+// The help screen (ui/screens/README.md).
+import type { App, Screen } from "../app.ts";
+import type { Surface } from "../surface.ts";
+import type { Action } from "../input.ts";
+import { hints, wrap } from "../widgets.ts";
+import { title, VERSION } from "./common.ts";
+
+const HELP: Record<string, string> = {
+  "How to play":
+    "Each of you explores Zebes on your own screen. When you're in the same room, you see each other.\n" +
+    "The finder in the corner says where your partner is when they're out of sight.\n" +
+    "Upgrades and tanks either of you finds are both of yours, and a tank one of you takes is gone for the other (Adventure settings, Co-op page). Coming next: bosses together and warping to your partner.",
+  Controls:
+    "Keyboard: arrows to move, X jump (A), Z shoot (B), A and S for L and R, Enter is Start, Backspace is Select.\n" +
+    "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.",
+  Online:
+    "The host gets a room code; the partner types it in. Play goes directly between you, with no server of ours.\n" +
+    "If you can't connect: both of you try another network (a phone's hotspot works), or turn off a VPN. Some workplace and school networks block direct connections.",
+  About:
+    "Zero Mission Co-op " + VERSION + ". Built on the metroidret decompilation of Metroid Zero Mission, and mGBA by endrift. " +
+    "Your ROM never leaves your browser. Metroid is a trademark of Nintendo; this project is not affiliated with Nintendo. Buy the game.",
+};
+
+export class HelpScreen implements Screen<"done"> {
+  private pages = Object.keys(HELP);
+  private page = 0;
+
+  update(app: App, actions: Action[]): "done" | undefined {
+    for (const a of actions) {
+      if (a === "back" || a === "ok") return "done";
+      if (a === "right" || a === "pageR") this.page = (this.page + 1) % this.pages.length;
+      if (a === "left" || a === "pageL") this.page = (this.page + this.pages.length - 1) % this.pages.length;
+    }
+    if (app.input.mouse.clicked) this.page = (this.page + 1) % this.pages.length;
+    return undefined;
+  }
+
+  draw(app: App, s: Surface): void {
+    title(app, s, "HELP");
+    const name = this.pages[this.page];
+    s.textCentered(`${name}  (${this.page + 1}/${this.pages.length})`, s.w / 2, 36, "hot");
+    s.panel(30, 58, 420, 180);
+    let y = 64;
+    for (const para of HELP[name].split("\n")) {
+      for (const line of wrap(s, para, 400)) {
+        s.text(line, 40, y);
+        y += 16;
+      }
+      y += 6;
+    }
+    hints(s, [["◀▶", "Page"], ["Z", "Back"]]);
+  }
+}

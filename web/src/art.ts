@@ -2,10 +2,11 @@
 // title logo and the title screen's space backdrop. Nothing here is shipped: it is read
 // or rendered from the ROM each time the page starts, and never leaves the device.
 import { type Core, type Game, Key, SCREEN_W, SCREEN_H } from "./core.ts";
+import { gMainGameMode, GM_TITLE, sCharactersGfx, sCharacterWidths } from "./generated/game.ts";
 
 /** The text font: 4bpp tiles, glyph c's top half at tile c and its bottom at c + 32. */
-const FONT_GFX = 0x415460;
-const FONT_WIDTHS = 0x40d7b0;
+const FONT_GFX = sCharactersGfx - 0x08000000;
+const FONT_WIDTHS = sCharacterWidths - 0x08000000;
 const FONT_CHARS = 0x200;
 
 /** charmap.txt in the decompilation: the characters we draw. */
@@ -120,7 +121,7 @@ export interface Art {
 /** Runs a game until its main mode is `mode`, mashing nothing. */
 function runUntilMode(g: Game, mode: number, limit: number, keys = 0): boolean {
   for (let i = 0; i < limit; i++) {
-    if (g.read16(0x03000c70) === mode) return true;
+    if (g.read16(gMainGameMode) === mode) return true;
     g.runFrame(i % 16 < 2 ? keys : 0);
   }
   return false;
@@ -189,7 +190,7 @@ export class TitleBackdrop {
   step(): void {
     this.game.runFrame(0);
     // The title screen goes back to the intro after a while; bring it round again.
-    if (this.game.read16(0x03000c70) !== 2) runUntilMode(this.game, 2, 600, Key.Start);
+    if (this.game.read16(gMainGameMode) !== GM_TITLE) runUntilMode(this.game, 2, 600, Key.Start);
   }
 
   video(): Uint8Array {

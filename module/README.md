@@ -1,3 +1,17 @@
 # module
 
-The C code that runs inside the game: it publishes this Samus to the mailbox each frame and draws the partner's Samus each vblank. Built against the metroidret/mzm decompilation's headers and symbols by `build.sh`, which writes `web/public/coop.patch.json` (git-ignored). The layout the host reads is in the header at 0x08C00000 (`coop.h`). See docs/TECHNICAL_SUMMARY.md.
+The C that runs inside the game, built with `make` by `build.sh` against the metroidret/mzm decompilation's headers and symbols. `build.sh` also regenerates `web/src/generated/game.ts` and writes `web/public/coop.patch.json` (git-ignored). See docs/TECHNICAL_SUMMARY.md.
+
+| File | Holds |
+|---|---|
+| `coop.h` | The mailbox: everything the host and module share, and the header at 0x08C00000 the host reads its layout from |
+| `module.h` | What the module's files share: its RAM (`gCoopState`), prototypes, the game's door stride |
+| `coop.c` | The header, the command and event rings, `CoopFrame` and `CoopVBlank` |
+| `partner.c` | Drawing the partner in the slots the host picked; suit colours for both Samuses |
+| `progress.c` | Reporting this file's items and abilities; adding the partner's (D26) |
+| `world.c` | `CoopWarp`: any room, through the game's own room load |
+| `hooks.s` | The two hook stubs and their chain slots |
+| `exports.c` | Not linked: struct offsets and enum values for `generated/game.ts` |
+| `module.ld` | Where code and RAM go |
+| `Makefile` | The build: `-Wall -Werror`, header dependencies tracked |
+| `build.sh` | `make`, then `tools/gen_game.ts` and `tools/make_patch.ts` |

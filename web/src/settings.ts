@@ -34,11 +34,9 @@ export const ADVENTURE: SettingDef[] = [
   { id: "shareAbilities", page: "Co-op", label: "Share upgrades", kind: toggle, default: 1, live: true,
     help: "Suits, beams, bombs and boots one of you finds are both of yours." },
   { id: "shareTanks", page: "Co-op", label: "Share tanks", kind: toggle, default: 1, live: true,
-    help: "Energy, missile, super missile and power bomb tanks raise both your maximums." },
+    help: "A tank either of you takes raises both your maximums, and is gone from both worlds. Off: you each find your own." },
   { id: "shareMap", page: "Co-op", label: "Share the map", kind: toggle, default: 1, live: false,
     help: "Rooms either of you explores show on both maps." },
-  { id: "shareItems", page: "Co-op", label: "Items taken once", kind: toggle, default: 1, live: true,
-    help: "A tank or upgrade one of you takes is gone from both worlds. Off: you can each take each one, and both get both." },
   { id: "shareWorld", page: "Co-op", label: "Share the world", kind: toggle, default: 1, live: false,
     help: "Bosses beaten, hatches opened and events are the same in both games." },
   { id: "refillBoth", page: "Co-op", label: "Tanks refill", kind: { type: "choice", options: [
@@ -63,9 +61,6 @@ export const ADVENTURE: SettingDef[] = [
     help: "The game's own difficulty, chosen for both of you." },
   { id: "skipIntro", page: "Game", label: "Skip the intro", kind: toggle, default: 1, live: true,
     help: "Go straight from the menus to the file select." },
-  { id: "maxPlayers", page: "Game", label: "Max players", kind: { type: "choice", options: [
-    { value: 2, label: "2" }, { value: 3, label: "3" }, { value: 4, label: "4" }] }, default: 2, live: false,
-    help: "How many can join this adventure online." },
 ];
 
 export type Values = Record<string, number>;
@@ -84,7 +79,7 @@ export const BUILT_IN_PRESETS: Preset[] = [
   { name: "Co-op", builtIn: true, values: defaults() },
   { name: "Casual", builtIn: true, values: { ...defaults(), enemyHealth: 100, damageTaken: 50, refillBoth: 1 } },
   { name: "Hunter", builtIn: true, values: { ...defaults(), enemyHealth: 300, damageTaken: 150, revive: 0, difficulty: 1 } },
-  { name: "Just visiting", builtIn: true, values: { ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, shareItems: 0, enemyHealth: 100 } },
+  { name: "Just visiting", builtIn: true, values: { ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, enemyHealth: 100 } },
 ];
 
 /** A preset as a short code to paste to a friend: base64 of only the values that differ from the defaults. */
@@ -133,20 +128,37 @@ export function step(def: SettingDef, v: number, dir: number): number {
   return clamp(def, v + dir * k.step);
 }
 
-/** Suit colours: a hue turn applied to the partner's palette, as each player chooses for themselves. */
+/**
+ * Suit colours: each player's own, shown the same on both screens. Only Samus's warm armour
+ * colours change (the visor, greys and outlines stay), so Varia's shape and the beam glow
+ * still read. `code` is the module's: the gold ramp's recolour in the low nibble, the red
+ * ramp's in the high (module/coop.c Recolor: 1-5 swap colour channels, 6 is silver).
+ */
 export const SUIT_COLOURS = [
-  { label: "Classic", hue: 0 },
-  { label: "Gravity", hue: -110 },
-  { label: "Fusion", hue: 140 },
-  { label: "Dread", hue: -35 },
-  { label: "Emerald", hue: 70 },
-  { label: "Violet", hue: -150 },
+  { label: "Classic", code: 0x00 },
+  { label: "Fusion", code: 0x12 },
+  { label: "Gravity", code: 0x40 },
+  { label: "Dread", code: 0x61 },
+  { label: "Emerald", code: 0x52 },
+  { label: "Violet", code: 0x34 },
+  { label: "Silver", code: 0x16 },
 ];
+
+/** Partners who chose the same colour: the junior (joiner, player 2) shows the next one. */
+export function suitsFor(mine: number, theirs: number, senior: boolean): [number, number] {
+  const n = SUIT_COLOURS.length;
+  mine = ((mine % n) + n) % n;
+  theirs = ((theirs % n) + n) % n;
+  if (mine !== theirs) return [mine, theirs];
+  return senior ? [mine, (theirs + 1) % n] : [(mine + 1) % n, theirs];
+}
 
 /** Your settings: each player's own. */
 export const PLAYER: SettingDef[] = [
   { id: "suit", page: "You", label: "Suit colour", kind: { type: "choice", options: SUIT_COLOURS.map((s, i) => ({ value: i, label: s.label })) },
-    default: 2, live: true, help: "The colour your partner sees you in." },
+    default: 0, live: true, help: "Your armour's colour, on your screen and your partner's. If you both choose the same, whoever joined shows the next one." },
+  { id: "suit2", page: "You", label: "Player 2 colour", kind: { type: "choice", options: SUIT_COLOURS.map((s, i) => ({ value: i, label: s.label })) },
+    default: 1, live: true, help: "Couch co-op: player 2's armour colour." },
   { id: "scale", page: "Picture", label: "Picture", kind: { type: "choice", options: [
     { value: 0, label: "Pixel perfect" }, { value: 1, label: "Fill" }] }, default: 0, live: true,
     help: "Pixel perfect keeps every pixel square, at a whole multiple." },

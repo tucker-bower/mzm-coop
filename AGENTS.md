@@ -52,6 +52,10 @@ Git and PRs hold the history, so don't write session logs. Replace what's out of
 - **The player's ROM never leaves their device.** The page reads it locally; nothing uploads it.
 - **Keep each game deterministic.** Timing-dependent behaviour belongs in the host, never in the game.
 - **Emulator calls go through the one thin adapter** (`core/coop_core.c` and `web/src/core.ts`).
+- **The host writes only the mailbox.** Game state changes only in the module, by a command on the mailbox's ring, at a safe point in the frame, with the game's own side effects (D25). Tests may set up state directly; the page never does.
+- **No hand-copied game addresses or offsets in TypeScript.** They come from `web/src/generated/game.ts`, generated from the decompilation's ELF and `module/exports.c` by `module/build.sh` (D24). Need a new one? Add it to `tools/gen_game.ts` or `exports.c`.
+- **The game is built by agbcc**, which pads every struct to 4 bytes; the module's GCC doesn't. Step through game tables by the game's stride (test `struct sizes`).
+- **Keep files small and single-purpose.** A screen per file in `web/src/ui/screens/`, a feature per file in `module/`; `web/src/main.ts` stays a bootstrap under 100 lines. Split a file before it grows past ~300 lines.
 - **Hooks are size-neutral, and no retail code or data moves.** Each hook retargets an existing call.
 - **Minimize upstream diffs.** Our code lives in this repo. Changes to mGBA or the decompilation go in `patches/`, as small, well-commented hooks, against a pinned commit.
 - **Languages:** TypeScript for the page, host and harness; C for the module; shell or Python for tooling.
@@ -59,12 +63,19 @@ Git and PRs hold the history, so don't write session logs. Replace what's out of
 - Commit messages end with the session attribution lines. PR descriptions end with the Claude Code footer.
 
 ## Testing
-Co-op features count as working only when a test proves it, and that usually means two real games in one process.
+Co-op features count as working only when a test proves it, and that usually means two real games in one process (`linkedPair` in `harness/lib.ts`).
 ```
-npm test                      # the gate
-npm test -- <name>            # one test, by name or substring
+npm run test:pure             # tier 1: no ROM, no emulator, well under a second
+npm test                      # tier 2, the gate: every test not yet passed on this build, in parallel
+npm run smoke -- --online     # tier 3: the built page in a real browser, two tabs over WebRTC
+npm test -- <text>            # tests whose name contains <text>
+npm test -- -c progress       # one category (a file in harness/tests/)
+npm test -- --all             # ignore the cache
+npm test -- --history         # what each test has caught; flags tests that never fail
 ```
-Run the least that proves the change. Tests stay only while they pay: delete one that hasn't failed alone in a long while.
+A test that passed on this exact build isn't run again until the page, harness, patch or core changes. Set-up state is made by playing, or by the module's own `warp` command, and kept as in-memory checkpoints (`checkpoint()`): never savestate files.
+
+**Disprove the code; tests earn their keep.** Write a test to catch the code being wrong, not to show it right: real pickups, real enemies, a control game beside the co-op one. Check a new test fails on the bug it targets. Every result goes to `.env/out/history.jsonl`; a test `--history` shows has never failed in a long while is a candidate to delete. Run the least that proves the change.
 
 ## PR template
 ```

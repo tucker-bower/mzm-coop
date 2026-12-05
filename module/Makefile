@@ -1,0 +1,40 @@
+# The co-op module: C and a little assembly, against the decompilation's headers and
+# symbols. `make` from module/build.sh; outputs in $(OUT). Header dependencies are
+# tracked automatically (-MMD -MP); warnings are errors.
+ROOT    := $(abspath ..)
+MZM     := $(ROOT)/.env/src/mzm
+OUT     := $(ROOT)/.env/out/module
+CC      := arm-none-eabi-gcc
+CFLAGS  := -mthumb -mcpu=arm7tdmi -mthumb-interwork -mlong-calls -Os -ffreestanding -fno-builtin \
+           -nostdlib -fno-strict-aliasing -fno-common -Wall -Werror -Wno-unused-function \
+           -I$(MZM)/include -I$(ROOT)/module -MMD -MP
+SRCS    := coop.c partner.c progress.c world.c
+OBJS    := $(SRCS:%.c=$(OUT)/%.o) $(OUT)/hooks.o
+
+all: $(OUT)/coop.bin $(OUT)/exports.o
+
+$(OUT)/syms.ld: $(MZM)/mzm_us.elf | $(OUT)
+	arm-none-eabi-readelf -sW $< | awk '$$5=="GLOBAL" && $$7!="UND" && $$8 ~ /^[A-Za-z_][A-Za-z0-9_]*$$/ { printf "%s = 0x%s;\n", $$8, $$2 }' > $@
+
+$(OUT)/%.o: %.c | $(OUT)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/hooks.o: hooks.s | $(OUT)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/coop.elf: $(OBJS) module.ld $(OUT)/syms.ld
+	$(CC) $(CFLAGS) -T module.ld -L$(OUT) -Wl,--no-warn-rwx-segments $(OBJS) -lgcc -o $@
+	arm-none-eabi-size $@
+
+$(OUT)/coop.bin: $(OUT)/coop.elf
+	arm-none-eabi-objcopy -O binary -j .text $< $@
+	arm-none-eabi-nm $< | grep -E " (Coop[A-Za-z]*|gCoop[A-Za-z]*)$$" > $(OUT)/coop.syms
+
+$(OUT):
+	mkdir -p $@
+
+clean:
+	rm -rf $(OUT)
+
+-include $(OUT)/*.d
+.PHONY: all clean

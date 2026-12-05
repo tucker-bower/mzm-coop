@@ -1,3 +1,15 @@
 # harness
 
-Headless tests in Node: `npm test`. `lib.ts` loads the core, makes the co-op ROM the way the page does, and steps games. Each file in `tests/` exports a list of tests. Game tests need `roms/mzm_us.gba` and are skipped without it.
+Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags in AGENTS.md). Game tests need `roms/mzm_us.gba` and are skipped without it.
+
+| File | Holds |
+|---|---|
+| `run.ts` | The runner: a child process per file, in parallel; skips what passed on this build; `.env/out/history.jsonl` and `--history` |
+| `test.ts` | `Test` and `Skip` |
+| `lib.ts` | Making games: the co-op ROM, `ready()` (in game, as a checkpoint), `linkedPair()` (two linked hosts), `warp()`, `equip()`, keys |
+| `tests/pure.ts` | No ROM, no emulator: settings, protocol, progress union, suit colours, handshake, struct sizes |
+| `tests/patch.ts` | The patch carries no game bytes, chains hooks, and its mailbox layout matches the module |
+| `tests/core.ts` | The emulator: determinism, many games at once, heap growth |
+| `tests/presence.ts` | Seeing the partner: drawing, never over enemies, suit colours, the font |
+| `tests/progress.ts` | Shared progression with real pickups: tanks, upgrades, late join, pause, sharing off |
+| `tests/memory.ts` | The free EWRAM stays free in every area (slow, ~35 s) |

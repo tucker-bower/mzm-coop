@@ -2,18 +2,16 @@
 
 ## Setup
 
-You need Node 22+, and for the core and module, Emscripten and `arm-none-eabi-gcc`. Your Metroid Zero Mission (USA) ROM goes at `roms/mzm_us.gba` (git-ignored, never committed).
+You need Node 22+, `git`, `make`, `python3` and `arm-none-eabi-gcc`; Emscripten (in `~/emsdk`) only to rebuild the core. Your Metroid Zero Mission (USA) ROM goes at `roms/mzm_us.gba` (git-ignored, never committed). Then:
 
 ```bash
-npm install
+scripts/bootstrap.sh
 ```
 
-```bash
-core/build.sh      # mGBA → web/public/core/mzcore.{js,wasm}; clones mGBA into .env/src/mgba
-```
+That installs npm packages, builds agbcc and the metroidret/mzm decompilation (pinned) from your ROM into `.env/src/` (for the module's headers and symbols; it checks the rebuild matches your ROM), builds the core and the module, and ends with `scripts/doctor.sh`, which you can run any time to see what's missing. After that:
 
 ```bash
-module/build.sh    # module → web/public/coop.patch.json; needs the decomp in .env/src/mzm for symbols
+module/build.sh    # after changing module/: the patch, and web/src/generated/game.ts
 ```
 
 ```bash
@@ -29,6 +27,10 @@ npm run typecheck
 ```
 
 ```bash
+npm run test:pure
+```
+
+```bash
 npm test
 ```
 
@@ -41,7 +43,8 @@ The smoke run needs `npx playwright install chromium` once. Its screenshots go t
 ## Where things go
 
 - `core/`: the emulator adapter. Every emulator call goes through `mzc_*`.
-- `module/`: C that runs inside the game. Keep hooks to pointer swaps (DECISION_LOG D6) and add new hooks in `tools/make_patch.ts`, with the retail value as a guard.
+- `module/`: C that runs inside the game, a file per feature. Keep hooks to pointer swaps (DECISION_LOG D6) and add new hooks in `tools/make_patch.ts`, found from the game's symbols. A new way for the host to change the game is a new command in `coop.h`, not a new field (D25).
+- `web/src/generated/game.ts`: game addresses and offsets for TypeScript. Generated: add names to `tools/gen_game.ts` or `module/exports.c`, never by hand.
 - `web/src/`: the page. `link/` is everything about the partner; `ui/` the menus; `play/` the play screen.
 - `harness/`: headless tests. A test file in `harness/tests/` exports `tests`. Throw `Skip` when the machine lacks the ROM.
 - `docs/`: the technical summary, decisions, research, roadmap and protocol. Each fact has one home.

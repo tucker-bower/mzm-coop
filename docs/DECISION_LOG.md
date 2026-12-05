@@ -61,8 +61,26 @@ A savestate holds the CPU's place inside the module's code. After the module is 
 **D20: Node runs the TypeScript directly; esbuild bundles the page** (agent-default, 2026-12-05)
 Node 22's type stripping runs `.ts` with no build step for the harness and tools, which rules out TypeScript-only syntax such as parameter properties. esbuild bundles the page in milliseconds. `tsc --noEmit` is the type check.
 
-**D21: Progression is shared by watching results, sent as one-time gains** (agent-default, 2026-12-05)
+**D21: Progression is shared by watching results, sent as one-time gains** (agent-default, 2026-12-05; superseded by D26)
 Options: hook each pickup routine in the module, or watch `gEquipment` and the collected-items list from the host between frames. Watching results needs no new hooks, and works whatever a randomizer placed where: we never need to know what an item *is*, only what it gave. A gain is the rise in capacity or the new bits, sent once and then counted as seen on both sides, so there's no echo. Collected-item locations are shared separately ("Items taken once"), so a tank one player takes is gone for the other and can't be double-counted. Energy and ammo stay each player's own (D13). Losses are never sent, so the Zero Suit section and reloads don't spread.
 
-**D22: "Items taken once" split from "Share the world"** (agent-default, 2026-12-05)
+**D22: "Items taken once" split from "Share the world"** (agent-default, 2026-12-05; merged into "Share tanks" by D26)
 "Share the world" promised bosses, hatches and events, which aren't built. Rather than ship it half-working, the part that is built became its own setting, and "Share the world" stays SOON.
+
+**D23: The partner is drawn in two enemy graphics slots the room leaves free** (agent-default, 2026-12-05)
+The first build drew the partner in fixed OBJ VRAM rows 28-31 and palettes 6-7. Those rows are enemy graphics slots 6-7 and those palettes are the game's freeze and stun palettes: on the couch the partner wore enemy colours and enemies drew from the partner's tiles. Options: a fixed area (none is free in every room), shrinking the game's sprite budget (changes retail behaviour), or picking per room. The host picks two of the eight 2 KB slots the room's spriteset doesn't load (counting graphics that span slots, and any seen in use), with palettes 8 + slot, and the module re-checks `gSpriteData` before drawing. 54 of 340 rooms have fewer than two free (22 none), mostly boss rooms: there the partner isn't drawn yet; a fallback is open work.
+
+**D24: Game addresses and layouts are generated, never hand-copied** (agent-default, from the hygiene review, 2026-12-05)
+`module/build.sh` writes `web/src/generated/game.ts` from the decompilation's ELF (addresses, object sizes) and `module/exports.c` (struct offsets and enum values, as GCC sees them). The file is committed so the page builds without the decompilation. Hook sites in `tools/make_patch.ts` are found from function symbols the same way.
+
+**D25: The host writes only the mailbox; commands and events go through two rings** (agent-default, from the hygiene review, 2026-12-05)
+Before, the host wrote `gEquipment` and other game state between frames, and every feature added mailbox fields. Now the mailbox holds presence (continuous) plus a command ring (host to game) and an event ring (game to host): 16 messages of 8 bytes each, one producer and one consumer, touched by the host only between frames. The module runs commands only in play, outside an item banner, so each change happens with the game's own side effects (the minimap, the block's tiles and clipdata, the capacity cap). A new feature adds a command or an event, not fields; `COOP_VERSION` guards the layout.
+
+**D26: Progress is a union that only grows, and catch-up is sending it again** (agent-default, from the hygiene review, 2026-12-05; supersedes D21 and D22)
+What each player has is a set: the items taken (by location) and ability bits. The module reports this file's collected list and abilities as events; the host sends them on; the partner's module adds each one idempotently: an item already in its list is a no-op, and capacity follows from the item (the game's own per-tank amount and cap), never from a sent delta. So a late join, a reconnect or a reloaded file just sends everything again (a `sync` on link; all of the partner's on each file start), with no settle timer and no double counting. "Share tanks" now covers both the capacity and the tank vanishing; "Items taken once" is gone.
+
+**D27: Two players, not three or four** (agent-default, owner left it to judgement, 2026-12-05)
+Each extra Samus needs two more free graphics slots (D23 finds two in most rooms, rarely four), a mesh or relay of links, and room authority among N. That's a lot of complexity for a mode most people won't play. Revisit only if the slot problem gets a general answer.
+
+**D28: Step game tables by the game's stride: agbcc pads structs to 4** (agent-default, 2026-12-05)
+`struct Door` is 9 bytes to GCC and 12 in the game, so the first warp read the wrong doors. The module steps door tables by `COOP_DOOR_STRIDE`, and test `struct sizes` checks each struct we use against the game's own object sizes.

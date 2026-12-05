@@ -16,13 +16,17 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 ```
 
 - **Core** (`core/`): mGBA built to WebAssembly by `core/build.sh`, wrapped by `core/coop_core.c`. The `mzc_*` API covers lifecycle, a frame with keys, video, audio, memory regions, savestates and battery saves. `web/src/core.ts` is the TypeScript side: `Core.newGame(rom)` returns a `Game`.
-- **Module** (`module/`): C and a little assembly, compiled against the decompilation's headers by `module/build.sh` and linked at 0x08C00000. It runs inside the game:
-  - `CoopFrame`, each in-game frame (hooked into the main loop's in-game case): copies this Samus's data, physics, palette and camera into the mailbox's `self`.
-  - `CoopVBlank`, each in-game vblank: calls the game's own vblank handler, then `DrawPartner`. That draws `partner` from the mailbox, if she's in this room and on screen.
-- **Patch** (`tools/make_patch.ts` writes `web/public/coop.patch.json`; `web/src/patch.ts` applies it): pads the ROM to a whole MB, places the module, and swaps each hook's pointer, keeping the old one in the module's chain slot.
-- **Mailbox** (`web/src/link/mailbox.ts`): the module's header at 0x08C00000 lists the offsets of every field, so the host reads them rather than hard-coding them.
-- **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, writes the options, sends this player's presence and a ping each second, and writes the newest partner presence (tinted to their suit colour) into the mailbox. A partner unheard for two seconds is cleared.
-- **Progress** (`web/src/link/progress.ts`): watches `gEquipment` and the collected-items list between frames, sends what this player gained, and applies the partner's gains when the game is next in play (M2).
+- **Module** (`module/`): C and a little assembly, built with `make` against the decompilation's headers and symbols (`module/build.sh`), linked at 0x08C00000. A file per feature:
+  - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence) and `CoopVBlank` (the game's vblank handler, then the drawing).
+  - `partner.c`: draws the partner from the mailbox in the two sprite graphics slots the host picked, and recolours both Samuses to their suit colours.
+  - `progress.c`: reports this file's collected items and abilities as events; adds the partner's, idempotently, with the game's own side effects (D26).
+  - `world.c`: `CoopWarp`, used by tests to reach any room through the game's own room load.
+  - `exports.c` (not linked): struct offsets and enum values for `generated/game.ts`.
+- **Patch** (`tools/make_patch.ts` writes `web/public/coop.patch.json`; `web/src/patch.ts` applies it): pads the ROM to a whole MB, places the module, and swaps each hook's pointer, keeping the old one in the module's chain slot. Hook sites are found from the decompilation's function symbols.
+- **Generated symbols** (`web/src/generated/game.ts`, by `tools/gen_game.ts`): every game address, object size, struct offset and constant the TypeScript uses (D24). Committed.
+- **Mailbox** (`module/coop.h`, `web/src/link/mailbox.ts`): presence both ways, plus a command ring (host to game) and an event ring (game to host). The module's header at 0x08C00000 lists the offsets, so the host reads them rather than hard-coding them (D25).
+- **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, then: passes progress both ways, picks the partner's graphics slots for this room (`partner_gfx.ts`, D23), sets the suit colours, sends this player's presence and a ping each second, and writes a newly arrived partner presence into the mailbox. A partner unheard for two seconds is cleared. It writes only the mailbox.
+- **Progress** (`web/src/link/progress.ts`): sends the module's item and ability events to the partner; turns the partner's into commands; sends everything again (a `sync`) on link and on each file start (D26).
 - **Link** (`web/src/link/`): `protocol.ts` defines the messages and `localPair()`; `rtc.ts` is WebRTC with ntfy.sh signalling. See [link-protocol.md](link-protocol.md).
 - **Page** (`web/src/main.ts`, `ui/`, `play/`): the ROM drop, the app loop, menus and the play session.
 
@@ -30,25 +34,28 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 
 | What | Where | Size |
 |---|---|---|
-| Module code | ROM 0x08C00000 | ~1.5 KB |
-| Mailbox (`CoopLink`) | EWRAM 0x0203F300 | ~0x290 |
-| Module RAM | EWRAM 0x0203F900 | 0x700 reserved |
-| Partner graphics | OBJ VRAM tile 896 up (rows 28-31) | 4 KB |
-| Partner palettes | OBJ palettes 6 and 7 | 64 B |
+| Module code | ROM 0x08C00000 | ~3 KB |
+| Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0x2E8 |
+| Module RAM (`gCoopState`) | EWRAM 0x0203F900 | 20 B of 0x700 reserved |
+| Partner graphics | two of the eight 2 KB sprite graphics slots at 0x06014000, picked per room | 4 KB |
+| Partner palettes | OBJ palettes 8 + each slot | 64 B |
 | Partner OAM | hardware OAM from `gNextOamSlot` | up to ~20 entries |
 
-`CoopLink` is `magic, version, size, frame, options, palBody, palAlt, partnerOamCount, pad`, then `self` and `partner`. Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData` (30 bytes), `SamusPhysics` (0x78 bytes) and 32 palette colours.
+`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self` and `partner`. Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics` and 32 palette colours. Test `memory` walks rooms in every area and checks the game never writes the free space around these.
 
 ## The page
 
-- `main.ts`: loads the core and patch, asks for the ROM (first visit) or takes it from IndexedDB, identifies it (retail by SHA-1; any other `BMXE` counts as randomized or modified), patches it, and runs the main menu loop.
+- `main.ts`: a bootstrap. It loads the core and patch, asks for the ROM (first visit) or takes it from IndexedDB, identifies it (retail by SHA-1; any other `BMXE` counts as randomized or modified), patches it, and runs the main menu loop.
 - `ui/app.ts`: one 480×270 surface scaled to the window (whole multiples where it fits), stepped at the GBA's 59.73 Hz. `App.run(screen)` runs one screen until it returns a result, like a function call. The backdrop is a hidden game running the title screen.
-- `ui/surface.ts`: pixels, panels and text in the game's font. `ui/widgets.ts`: the list (rows, values, scrolling, mouse), help bars and button hints. `ui/screens.ts`: main menu, settings, text entry, wait, message and help screens. `ui/input.ts`: keyboard, gamepads and mouse, menu actions and GBA keys.
+- `ui/surface.ts`: pixels, panels and text in the game's font. `ui/widgets.ts`: the list (rows, values, scrolling, mouse), help bars and button hints. `ui/screens/`: a file per screen (main menu, settings, text entry, wait, message, help). `ui/rom_drop.ts`: asking for the ROM. `ui/input.ts`: keyboard, gamepads and mouse, menu actions and GBA keys.
 - `settings.ts`: every setting's definition (`ADVENTURE`, `PLAYER`), presets and preset codes, kept in `localStorage`.
+- `play/lobby.ts`: starting each mode (solo, couch, online host and join) and the handshake.
 - `play/session.ts`: the play screen for one or two games. It steps each game with its seat's device, pumps local links, plays audio, saves, and draws the partner finder and the co-op menu. `play/audio.ts` schedules each game's samples into Web Audio.
 
 ## Testing
 
-- `npm test` (`harness/run.ts`): 18 tests in Node, headless, at about 40× real time. Pure ones need nothing. Game ones need `roms/mzm_us.gba` and are skipped without it.
+Three tiers (AGENTS.md):
+- `npm run test:pure`: settings, protocol, progress union, suit colours, struct sizes. No ROM, no emulator.
+- `npm test` (`harness/run.ts`): 30 tests in Node, headless, a child process per file in parallel, skipping what passed on this build. Game tests need `roms/mzm_us.gba` and are skipped without it. Two linked games come from `linkedPair()`; rooms are reached with the module's warp; set-up state is kept as in-memory checkpoints.
 - `npm run smoke` (`tools/browser_smoke.ts`): drives the built page in headless Chromium and saves screenshots to `.env/out/web/`. With `-- --online` it links two tabs through the real signalling server.
-- `npm run typecheck`.
+- `npm run typecheck`; `npm run doctor` for the toolchain.

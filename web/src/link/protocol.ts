@@ -3,7 +3,7 @@
 // - reliable: ordered and resent. HELO, START, events (M2) and BYE, as JSON.
 // Nothing from the network is trusted: a malformed or oversized message is dropped.
 
-import type { Gain, Loc } from "./progress.ts";
+import type { ProgressMsg } from "./progress.ts";
 
 export const PROTOCOL = 1;
 
@@ -28,8 +28,7 @@ export type Reliable =
   | { t: "rules"; rules: Record<string, number> }
   | { t: "chat"; text: string }
   | { t: "bye"; reason?: string }
-  | Gain
-  | Loc;
+  | ProgressMsg;
 
 /** A link to one partner, whatever carries it. */
 export interface Link {
@@ -44,9 +43,8 @@ export interface Link {
 
 const MAX_RELIABLE = 16 * 1024;
 
-const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "gain", "loc"]);
-const GAIN_FIELDS = ["energy", "missiles", "supers", "pbs", "beams", "beamsOn", "suit", "suitOn"] as const;
-const LOC_FIELDS = ["area", "room", "type", "x", "y"] as const;
+const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync"]);
+const ITEM_FIELDS = ["area", "room", "type", "x", "y"] as const;
 const isInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
 export function parseReliable(text: string): Reliable | null {
@@ -55,8 +53,10 @@ export function parseReliable(text: string): Reliable | null {
     const m = JSON.parse(text) as Reliable;
     if (!m || typeof m !== "object" || Array.isArray(m) || !KNOWN.has((m as { t: unknown }).t as string)) return null;
     if (m.t === "chat" && typeof m.text !== "string") return null;
-    if (m.t === "gain" && !GAIN_FIELDS.every((f) => isInt(m[f], 0, 1299))) return null;
-    if (m.t === "loc" && !LOC_FIELDS.every((f) => isInt(m[f], -128, 255))) return null;
+    const bytes = (a: unknown, n: number) => Array.isArray(a) && a.length === n && a.every((v) => isInt(v, 0, 255));
+    if (m.t === "item" && !ITEM_FIELDS.every((f) => isInt(m[f], 0, 255))) return null;
+    if (m.t === "abil" && !bytes(m.bits, 4)) return null;
+    if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;
     if (m.t === "helo") {
       if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;
       m.name = m.name.slice(0, 12);

@@ -8,7 +8,9 @@
     "build": "node tools/build_web.ts",
     "dev": "node tools/build_web.ts --serve",
     "typecheck": "tsc --noEmit -p .",
-    "smoke": "node tools/browser_smoke.ts"
+    "smoke": "node tools/browser_smoke.ts",
+    "test:pure": "node harness/run.ts -c pure --serial",
+    "doctor": "bash scripts/doctor.sh"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

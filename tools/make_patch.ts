@@ -6,7 +6,10 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyPatch, type CoopPatch, type Hook } from "../web/src/patch.ts";
+import { execFileSync } from "node:child_process";
+import { applyPatch, ROM_BASE, type CoopPatch, type Hook } from "../web/src/patch.ts";
+import { COOP_ROM_BASE } from "../web/src/link/mailbox.ts";
+import { GM_INGAME, GM_COUNT } from "../web/src/generated/game.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, ".env/out/module");
@@ -23,27 +26,68 @@ const need = (n: string) => {
 };
 
 const mod = new Uint8Array(readFileSync(join(OUT, "coop.bin")));
-const base = 0x08c00000;
+const base = COOP_ROM_BASE;
+
+// Where the hooks go, found in the decompilation's build of the game (byte for byte the
+// retail ROM: scripts/bootstrap.sh checks) from its function symbols, not written down.
+const MZM = join(ROOT, ".env/src/mzm");
+const game = new Uint8Array(readFileSync(join(MZM, "mzm_us.gba")));
+const fns = new Map<string, { addr: number; size: number }>();
+for (const line of execFileSync("arm-none-eabi-nm", ["-S", join(MZM, "mzm_us.elf")], { encoding: "utf8", maxBuffer: 64 << 20 }).split("\n")) {
+  const [addr, size, , name] = line.trim().split(/\s+/);
+  if (name) fns.set(name, { addr: parseInt(addr, 16) & ~1, size: parseInt(size, 16) });
+}
+const word = (a: number) => (game[a - ROM_BASE] | (game[a - ROM_BASE + 1] << 8) | (game[a - ROM_BASE + 2] << 16) | (game[a - ROM_BASE + 3] << 24)) >>> 0;
+function fn(name: string): { addr: number; size: number } {
+  const f = fns.get(name);
+  if (!f) throw new Error(`make_patch: no function ${name} in the decompilation`);
+  return f;
+}
+/** The one word in `name`'s code and literals equal to `value`. */
+function literal(name: string, value: number): number {
+  const f = fn(name), found: number[] = [];
+  for (let a = (f.addr + 3) & ~3; a + 4 <= f.addr + f.size; a += 4) if (word(a) === value) found.push(a);
+  if (found.length !== 1) throw new Error(`make_patch: ${found.length} literals 0x${value.toString(16)} in ${name}`);
+  return found[0];
+}
+/** The jump table of the switch in `name` with `entries` cases: the switch loads its
+ *  address from a literal, and every entry points back into the function. */
+function jumpTable(name: string, entries: number): number {
+  const f = fn(name), inside = (v: number) => v >= f.addr && v < f.addr + f.size;
+  const found: number[] = [];
+  for (let a = (f.addr + 3) & ~3; a + 4 <= f.addr + f.size; a += 4) {
+    const t = word(a);
+    if (!inside(t) || t & 3) continue;
+    let n = 0;
+    while (t + 4 * n + 4 <= f.addr + f.size && inside(word(t + 4 * n))) n++;
+    if (n === entries) found.push(t);
+  }
+  if (found.length !== 1) throw new Error(`make_patch: ${found.length} jump tables in ${name}`);
+  return found[0];
+}
 
 // The hooks: where, what, and the chain slot (module/hooks.s).
+const caseAt = jumpTable("agbmain", GM_COUNT) + 4 * GM_INGAME;
+const vblankAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGame").addr | 1);
 const hooks: Hook[] = [
   {
-    // agbmain's switch: the jump table entry for GM_INGAME (4). Table at 0x08000284.
+    // agbmain's switch on gMainGameMode (a case per mode): the entry for GM_INGAME.
     name: "ingame_frame",
-    at: 0x08000284 + 4 * 4,
+    at: caseAt,
     value: need("CoopHookInGameCase") & ~1,
     chain: need("gCoopInGameCaseOriginal"),
-    retail: 0x080003cc,
+    retail: word(caseAt),
   },
   {
     // SetVBlankCodeInGame's literal: the in-game vblank callback.
     name: "ingame_vblank",
-    at: 0x0800c730,
+    at: vblankAt,
     value: need("CoopVBlank") | 1,
     chain: need("gCoopVBlankOriginal"),
-    retail: 0x0800ca6c | 1,
+    retail: word(vblankAt),
   },
 ];
+for (const h of hooks) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
 
 const patch: CoopPatch = {
   format: 1,
@@ -58,7 +102,7 @@ const romPath = join(ROOT, "roms/mzm_us.gba");
 if (existsSync(romPath)) {
   const retail = new Uint8Array(readFileSync(romPath));
   for (const h of hooks) {
-    const o = h.at - 0x08000000;
+    const o = h.at - ROM_BASE;
     const v = (retail[o] | (retail[o + 1] << 8) | (retail[o + 2] << 16) | (retail[o + 3] << 24)) >>> 0;
     if (v !== h.retail) throw new Error(`hook ${h.name}: retail has ${v.toString(16)}, expected ${h.retail.toString(16)}`);
   }

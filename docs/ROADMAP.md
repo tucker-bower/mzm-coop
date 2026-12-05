@@ -6,7 +6,7 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 |---|---|---|
 | M0 | Core, page and toolchain | **Done.** mGBA in wasm; ROM drop, patch and play in the browser; module runs through two hooks; determinism test |
 | M1 | Link and presence | **Done, prototype.** Online (WebRTC + room codes, two browser tabs linked in the smoke test), couch (two games, two devices), solo. The partner's Samus is drawn in your game when you share a room; the finder shows where she is otherwise. Not yet: partner on the map screen |
-| M2 | Shared progression | **Started.** Upgrades, tanks and "items taken once" are shared, live, with settings to turn each off (4 tests; B really morphs with A's Morph Ball). Not yet: the map, bosses and events, catch-up for a partner who joins later, a real pickup in a test (they write RAM as the pickup code does) |
+| M2 | Shared progression | **Mostly done.** Upgrades and tanks are shared as a union that only grows (D26): live, on a late join, on reconnect and on reloading a file, with settings to turn each off. Tested with real pickups: a tank vanishes from the partner's room, the partner really morphs with the Morph Ball. Not yet: the map, bosses and events |
 | M3 | Warp, revives, joint saves | — |
 | M4 | Shared rooms: same enemies | — |
 | M5 | The partner as a real second Samus | — |
@@ -16,10 +16,11 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 ## Known gaps in the prototype
 
 - **Not checked by hand** in a real browser with a person at the keys. Checked headless: menus, settings, solo and the online lobby, by screenshots.
-- **Free RAM and VRAM checked only near the start** (research.md). The partner may glitch in boss rooms or other areas.
+- **The partner isn't drawn in crowded rooms**: 54 of 340 rooms (mostly bosses) leave fewer than two sprite graphics slots free (D23). A fallback is open work.
+- **Enemies aren't shared yet** (M4): each player fights their own copy of the room.
 - **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect.
 - **Couch needs a controller for player 2.** Two players on one keyboard isn't offered.
 - **Controls aren't rebindable yet.** The Controls page lists the defaults.
 - **The partner isn't drawn during door transitions or on the map.**
 - **A shared suit may keep the old colours until the next room**, since the game sets Samus's palette at pickup.
-- **Progress made while apart isn't caught up:** gains are sent as they happen. If your partner joins after you've found things, they don't get them yet.
+- **Two players only** (D27).
