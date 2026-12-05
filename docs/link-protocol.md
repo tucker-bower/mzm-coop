@@ -21,6 +21,7 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 | `chat` | `text` | Reserved |
 | `bye` | `reason?` | Leaving |
 | `item` | `area, room, type, x, y` | A new entry in this game's collected-items list ("Share tanks") |
+| `hit` | `a`: `[slot, spriteId, damage lo, damage hi, flags, area, room]` (`COOP_HIT_*` flags: killed, frozen, taken, secondary) | A guest's Samus hurt, killed, froze or picked up one of the authority's sprites (M4) |
 | `abil` | `bits`: `[beams, beamsOn, suit, suitOn]`, owned and switched on | This game's abilities grew ("Share upgrades") |
 | `sync` | `items`: `[area, room, type, x, y][]`, `bits` | On link: everything this game has, so a late or returning partner catches up |
 
@@ -30,11 +31,12 @@ Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 
 | Type | Byte 0 | Then |
 |---|---|---|
-| PRES | 1 | u32 module frame, then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header) |
+| PRES | 1 | u32 module frame, u16 frames in this room, u8 enemies verdict (from the senior: 0 apart, 1 senior runs the room, 2 junior does), then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header) |
 | PING | 2 | f64 sender's `performance.now()` |
 | PONG | 3 | the PING's f64, echoed |
+| SNAP | 4 | The room authority's shared sprites, every frame: u32 seq (its module frame), u8 area, room, spriteset, pad, u32 slot mask, then 56 bytes per slot in the mask. The newest is kept |
 
-PRES goes every frame (~250 bytes, ~15 KB/s). The receiver keeps only the newest by frame number, since the channel is unordered. A ping goes every 60 frames, and its round trip is shown with the FPS.
+PRES goes every frame (~250 bytes, ~15 KB/s); SNAP, from an authority with a guest, about 56 bytes per enemy (a typical room: 0.2-0.6 KB, up to 30 KB/s). Fast messages over 2 KB are dropped. The receiver keeps only the newest by frame number, since the channel is unordered. A ping goes every 60 frames, and its round trip is shown with the FPS.
 
 ## Signalling
 

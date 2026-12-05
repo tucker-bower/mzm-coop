@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { retailRom, coopRom, coopPatch, needRom, gameAt, G } from "../lib.ts";
 import { applyPatch, fromBase64, PatchError } from "../../web/src/patch.ts";
-import { readLayout, Mailbox, FIELDS, COOP_VERSION } from "../../web/src/link/mailbox.ts";
+import { readLayout, Mailbox, FIELDS, COOP_VERSION, SNAPSHOT_SPRITES } from "../../web/src/link/mailbox.ts";
 
 export const tests: Test[] = [
   {
@@ -54,16 +54,18 @@ export const tests: Test[] = [
       needRom();
       const l = readLayout(coopRom())!;
       assert.equal(l.version, COOP_VERSION);
-      assert.ok(l.linkSize <= 0x600, "mailbox leaves room for module RAM");
+      assert.ok(l.mailbox + l.linkSize <= G.COOP_STATE, "the mailbox ends before the module's RAM");
       // Every offset is inside the struct, and none is left at zero by a header/TS mismatch.
       const inSamus = new Set(["offValid", "offArea", "offRoom", "offPalette", "offData", "offPhysics", "offDataX", "offDataY", "offCamX", "offCamY"]);
       for (const f of FIELDS) {
-        if (f === "samusSize" || f === "ringSize") continue;
+        if (f === "samusSize" || f === "ringSize" || f === "spriteSize") continue;
         if (inSamus.has(f)) assert.ok(l[f] < l.samusSize && (l[f] > 0 || f === "offValid"), `${f} = ${l[f]}`);
         else assert.ok(l[f] > 0 && l[f] < l.linkSize, `${f} = ${l[f]}`);
       }
       assert.ok(l.offPartner === l.offSelf + l.samusSize, "partner follows self");
-      assert.ok(l.offSelf + 2 * l.samusSize === l.linkSize, "the struct ends with partner");
+      assert.ok(l.offSnapshot >= l.offSelf + 2 * l.samusSize, "the snapshot follows partner");
+      assert.equal(l.spriteSize, G.SPRITE_SIZE);
+      assert.equal(l.offSnapshot + SNAPSHOT_SPRITES + G.SPRITE_SLOTS * l.spriteSize, l.linkSize, "the struct ends with the snapshot's sprites");
       assert.equal(l.ringSize, 16);
       assert.equal(l.offToHost - l.offToGame, 4 + 16 * 8, "rings are 4 + 16 messages of 8 bytes");
       // In play the module wrote its magic where the layout says, and its presence fields agree with the game's.

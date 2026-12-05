@@ -4,7 +4,7 @@
 INCLUDE syms.ld
 MEMORY {
     rom (rx) : ORIGIN = 0x08C00000, LENGTH = 1M
-    ram (rw) : ORIGIN = 0x0203F900, LENGTH = 0x700
+    ram (rw) : ORIGIN = 0x0203FE00, LENGTH = 0x200 /* COOP_MAILBOX + COOP_MAILBOX_MAX */
 }
 SECTIONS {
     .text : {

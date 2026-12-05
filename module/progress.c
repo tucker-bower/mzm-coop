@@ -53,7 +53,7 @@ void CoopProgressReport(void) {
         }
         while (*seen < n) {
             it = &gItemsCollected[area][*seen];
-            if (!CoopEmit(COOP_EV_ITEM, area, it->room, it->type, it->xPosition, it->yPosition, 0)) {
+            if (!CoopEmit(COOP_EV_ITEM, area, it->room, it->type, it->xPosition, it->yPosition, 0, 0)) {
                 return;
             }
             (*seen)++;
@@ -63,7 +63,7 @@ void CoopProgressReport(void) {
     if (!gCoopState.abilitiesSent || gCoopState.abilities[0] != e->beamBombs ||
         gCoopState.abilities[1] != e->beamBombsActivation || gCoopState.abilities[2] != e->suitMisc ||
         gCoopState.abilities[3] != e->suitMiscActivation) {
-        if (CoopEmit(COOP_EV_ABILITIES, e->beamBombs, e->beamBombsActivation, e->suitMisc, e->suitMiscActivation, 0, 0)) {
+        if (CoopEmit(COOP_EV_ABILITIES, e->beamBombs, e->beamBombsActivation, e->suitMisc, e->suitMiscActivation, 0, 0, 0)) {
             gCoopState.abilities[0] = e->beamBombs;
             gCoopState.abilities[1] = e->beamBombsActivation;
             gCoopState.abilities[2] = e->suitMisc;
@@ -88,7 +88,7 @@ void CoopGrantAbilities(const u8* arg) {
     e->suitMisc |= arg[2];
     e->suitMiscActivation |= arg[3] & e->suitMisc;
     if (newBeams | newSuit) {
-        CoopEmit(COOP_EV_GRANTED, 2, newBeams, newSuit, 0, 0, 0);
+        CoopEmit(COOP_EV_GRANTED, 2, newBeams, newSuit, 0, 0, 0, 0);
     }
 }
 
@@ -176,5 +176,5 @@ void CoopAddItem(const u8* arg) {
     if (area == gCurrentArea && room == gCurrentRoom && type != ITEM_TYPE_ABILITY) {
         RemoveBlock(x, y);
     }
-    CoopEmit(COOP_EV_GRANTED, 1, type, 0, 0, 0, 0);
+    CoopEmit(COOP_EV_GRANTED, 1, type, 0, 0, 0, 0, 0);
 }

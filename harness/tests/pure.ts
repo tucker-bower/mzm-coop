@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp } from "../../web/src/settings.ts";
-import { parseReliable, localPair, pump, Fast } from "../../web/src/link/protocol.ts";
+import { parseReliable, localPair, pump, Fast, PROTOCOL } from "../../web/src/link/protocol.ts";
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
+import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
 import * as G from "../../web/src/generated/game.ts";
 import { normalizeCode, newRoomCode } from "../../web/src/link/rtc.ts";
@@ -195,7 +196,7 @@ export const tests: Test[] = [
   {
     name: "handshake refuses a different ROM or version, and a closed link",
     async run() {
-      const helo = (rom: string, v = 1) => ({ t: "helo", v, rom, name: "x", suit: 0, host: false }) as const;
+      const helo = (rom: string, v = PROTOCOL) => ({ t: "helo", v, rom, name: "x", suit: 0, host: false }) as const;
       const tryPair = async (theirs: ReturnType<typeof helo>) => {
         const [a, b] = localPair();
         b.onReliable = () => {};
@@ -236,6 +237,58 @@ export const tests: Test[] = [
       }
       assert.equal(G.DOOR_STRIDE, pad(G.DOOR_SIZE), "module.h COOP_DOOR_STRIDE is a struct Door as the game lays it out");
       assert.equal(G.GAME_SIZES.sBrinstarDoors % G.DOOR_STRIDE, 0, "the door tables step by DOOR_STRIDE");
+    },
+  },
+  {
+    name: "enemies: the one in the room longer is its authority, until one leaves",
+    run() {
+      const roles: number[] = [];
+      const mb = { setEnemies: (role: number) => roles.push(role), frame: 0 } as never;
+      const game = { readBytes: () => new Uint8Array(G.SPRITE_SLOTS * G.SPRITE_SIZE), read8: () => 0 } as never;
+      const rules = { shareEnemies: 1, enemyHealth: 200 };
+      const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0 });
+      const senior = new EnemySync(), junior = new EnemySync();
+      // The junior has been in room 4 for 100 frames when the senior arrives.
+      for (let i = 0; i < 100; i++) junior.step(game, mb, at(4), at(3), 0, Verdict.APART, false, rules);
+      senior.step(game, mb, at(4), at(4), junior.roomAge, Verdict.APART, true, rules);
+      assert.equal(senior.verdict, Verdict.JUNIOR);
+      assert.equal(senior.role, G.COOP_ROLE_GUEST);
+      junior.step(game, mb, at(4), at(4), senior.roomAge, senior.verdict, false, rules);
+      assert.equal(junior.role, G.COOP_ROLE_AUTHORITY);
+      // However long the senior then stays, the verdict holds while they are together.
+      for (let i = 0; i < 300; i++) senior.step(game, mb, at(4), at(4), 0, Verdict.APART, true, rules);
+      assert.equal(senior.role, G.COOP_ROLE_GUEST, "sticky while together");
+      // The junior leaves: both alone. Sharing off: always alone.
+      senior.step(game, mb, at(4), at(5), 0, Verdict.APART, true, rules);
+      assert.equal(senior.role, G.COOP_ROLE_ALONE);
+      junior.step(game, mb, at(4), at(4), 0, Verdict.SENIOR, false, { ...rules, shareEnemies: 0 });
+      assert.equal(junior.role, G.COOP_ROLE_ALONE);
+    },
+  },
+  {
+    name: "enemies: hits and snapshots from the wire are checked",
+    run() {
+      assert.ok(parseReliable(JSON.stringify({ t: "hit", a: [2, 31, 2, 0, 1, 0, 4] })));
+      assert.equal(parseReliable(JSON.stringify({ t: "hit", a: [2, 31, 2, 0, 1, 0] })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "hit", a: [2, 31, 2, 0, 1, 0, 999] })), null);
+      const e = new EnemySync();
+      const snap = (mask: number, sprites: number, seq = 5) => {
+        const d = new Uint8Array(13 + sprites * G.SPRITE_SIZE);
+        d[0] = Fast.SNAP;
+        d[1] = seq;
+        d.set([mask & 0xff, (mask >> 8) & 0xff, (mask >> 16) & 0xff, mask >>> 24], 9);
+        return d;
+      };
+      const taken = () => (e as unknown as { incoming: Uint8Array | null }).incoming;
+      e.receiveSnapshot(snap(0b101, 1), G.SPRITE_SIZE);
+      assert.equal(taken(), null, "length must match the mask");
+      e.receiveSnapshot(snap(1 << 30, 1), G.SPRITE_SIZE);
+      assert.equal(taken(), null, "no slot past the game's 24");
+      e.receiveSnapshot(snap(0b101, 2), G.SPRITE_SIZE);
+      assert.ok(taken());
+      const first = taken();
+      e.receiveSnapshot(snap(0b1, 1, 4), G.SPRITE_SIZE);
+      assert.equal(taken(), first, "an older one is dropped");
     },
   },
 ];

@@ -4,11 +4,14 @@
 // Nothing from the network is trusted: a malformed or oversized message is dropped.
 
 import type { ProgressMsg } from "./progress.ts";
+import type { HitMsg } from "./enemies.ts";
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** Fast messages: the first byte is the type. */
-export const Fast = { PRES: 1, PING: 2, PONG: 3 } as const;
+export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;
+/** PRES: type, u32 module frame, u16 frames in this room, u8 enemies verdict (enemies.ts), then CoopSamus. */
+export const PRES_HEAD = 8;
 
 export interface Helo {
   t: "helo";
@@ -28,7 +31,8 @@ export type Reliable =
   | { t: "rules"; rules: Record<string, number> }
   | { t: "chat"; text: string }
   | { t: "bye"; reason?: string }
-  | ProgressMsg;
+  | ProgressMsg
+  | HitMsg;
 
 /** A link to one partner, whatever carries it. */
 export interface Link {
@@ -43,7 +47,7 @@ export interface Link {
 
 const MAX_RELIABLE = 16 * 1024;
 
-const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync"]);
+const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit"]);
 const ITEM_FIELDS = ["area", "room", "type", "x", "y"] as const;
 const isInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
@@ -56,6 +60,7 @@ export function parseReliable(text: string): Reliable | null {
     const bytes = (a: unknown, n: number) => Array.isArray(a) && a.length === n && a.every((v) => isInt(v, 0, 255));
     if (m.t === "item" && !ITEM_FIELDS.every((f) => isInt(m[f], 0, 255))) return null;
     if (m.t === "abil" && !bytes(m.bits, 4)) return null;
+    if (m.t === "hit" && !bytes(m.a, 7)) return null;
     if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;
     if (m.t === "helo") {
       if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;

@@ -7,7 +7,7 @@
  * - CoopVBlank wraps the game's in-game vblank handler: suit colours and the partner.
  *
  * This file is the dispatcher; each feature has its own file (partner.c, progress.c,
- * world.c).
+ * enemies.c, world.c).
  */
 #include "module.h"
 #include "macros.h"
@@ -52,9 +52,14 @@ const struct CoopHeader gCoopHeader = {
     .offToGame = OFF(toGame),
     .offToHost = OFF(toHost),
     .ringSize = COOP_RING_SIZE,
+    .offRole = OFF(role),
+    .offEnemyHealth = OFF(enemyHealth),
+    .offSnapshot = OFF(snapshot),
+    .spriteSize = sizeof(struct SpriteData),
+    .offSharedMask = OFF(sharedMask),
 };
 
-_Static_assert(sizeof(struct CoopLink) <= 0x600, "the mailbox must leave room for the module's own RAM");
+_Static_assert(sizeof(struct CoopLink) <= COOP_MAILBOX_MAX, "the mailbox must leave room for the module's own RAM");
 _Static_assert(sizeof(struct CoopMsg) == 8, "a ring message is 8 bytes");
 /* The host finds each pair by its first field (mailbox.ts): the second follows it. */
 _Static_assert(__builtin_offsetof(struct CoopLink, slotB) == __builtin_offsetof(struct CoopLink, slotA) + 1, "slotB follows slotA");
@@ -62,6 +67,9 @@ _Static_assert(__builtin_offsetof(struct CoopLink, palAlt) == __builtin_offsetof
 _Static_assert(__builtin_offsetof(struct CoopLink, suitPartner) == __builtin_offsetof(struct CoopLink, suitSelf) + 1, "suitPartner follows suitSelf");
 _Static_assert(__builtin_offsetof(struct CoopRing, head) == 0 && __builtin_offsetof(struct CoopRing, tail) == 1 &&
                __builtin_offsetof(struct CoopRing, msg) == 4, "mailbox.ts reads a ring as head, tail, then messages at 4");
+
+_Static_assert(__builtin_offsetof(struct CoopSnapshot, mask) == 8 && __builtin_offsetof(struct CoopSnapshot, sprite) == 12,
+               "mailbox.ts and enemies.ts write a snapshot as seq, area, room, spriteset, pad, mask, sprites");
 
 struct CoopState gCoopState;
 
@@ -96,11 +104,13 @@ static void InitLink(void) {
     l->slotB = COOP_NO_SLOT;
     l->palBody = 15;
     l->palAlt = 15;
+    l->enemyHealth = 100;
     gCoopState.magic = COOP_MAGIC;
+    CoopEnemiesReset();
 }
 
 /* Queues an event for the host. FALSE if the ring is full: try again next frame. */
-boolu32 CoopEmit(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5) {
+boolu32 CoopEmit(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6) {
     struct CoopRing* r = &gCoopLink.toHost;
     struct CoopMsg* m;
 
@@ -115,7 +125,7 @@ boolu32 CoopEmit(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5) {
     m->arg[3] = a3;
     m->arg[4] = a4;
     m->arg[5] = a5;
-    m->arg[6] = 0;
+    m->arg[6] = a6;
     r->head++;
     return TRUE;
 }
@@ -140,6 +150,9 @@ static void RunCommands(void) {
                 break;
             case COOP_CMD_ITEM:
                 CoopAddItem(m->arg);
+                break;
+            case COOP_CMD_HIT:
+                CoopApplyHit(m->arg);
                 break;
             case COOP_CMD_WARP:
                 CoopWarp(m->arg);
@@ -178,6 +191,7 @@ void CoopFrame(void) {
     InitLink();
     l->frame++;
     RunCommands();
+    CoopEnemiesFrame();
     CoopProgressReport();
     WritePresence(l);
 }

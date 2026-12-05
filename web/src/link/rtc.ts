@@ -10,6 +10,9 @@ const ICE: RTCIceServer[] = [
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** A six-character room code, easy to read out loud. */
+/** Fast messages bigger than this are dropped. */
+const MAX_FAST = 2048;
+
 export function newRoomCode(): string {
   const r = crypto.getRandomValues(new Uint8Array(6));
   return [...r].map((b) => ALPHABET[b % ALPHABET.length]).join("");
@@ -84,7 +87,8 @@ class RtcLink implements Link {
       if (m) this.onReliable(m);
     };
     this.fast.onmessage = (e) => {
-      if (e.data instanceof ArrayBuffer && e.data.byteLength <= 1200) this.onFast(new Uint8Array(e.data));
+      // The largest is a full enemy snapshot: 13 + 24 sprites of 56 bytes (enemies.ts).
+      if (e.data instanceof ArrayBuffer && e.data.byteLength <= MAX_FAST) this.onFast(new Uint8Array(e.data));
     };
     this.rel.onclose = () => this.fail("Your partner left.");
     pc.onconnectionstatechange = () => {

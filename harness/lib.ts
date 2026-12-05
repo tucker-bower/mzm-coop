@@ -168,6 +168,41 @@ export async function linkedPair(rules = defaults(), state?: Uint8Array) {
   return { a, b, la, lb, step, run, done };
 }
 
+export interface Sprite {
+  slot: number;
+  id: number;
+  secondary: boolean;
+  pose: number;
+  health: number;
+  /** In blocks (64 sub-pixels). */
+  x: number;
+  y: number;
+}
+
+/** The game's sprite slots that exist. */
+export function sprites(g: Game): Sprite[] {
+  const out: Sprite[] = [];
+  for (let i = 0; i < G.SPRITE_SLOTS; i++) {
+    const s = G.gSpriteData + i * G.SPRITE_SIZE;
+    if (!(g.read16(s + G.SP_STATUS) & 1)) continue;
+    out.push({
+      slot: i,
+      id: g.read8(s + G.SP_ID),
+      secondary: (g.read8(s + G.SP_PROPERTIES) & G.SP_PROPS_SECONDARY) !== 0,
+      pose: g.read8(s + G.SP_POSE),
+      health: g.read16(s + G.SP_HEALTH),
+      x: g.read16(s + G.SP_X) / 64,
+      y: g.read16(s + G.SP_Y) / 64,
+    });
+  }
+  return out;
+}
+
+/** Puts Samus at a block column (test setup), on the floor she's standing on. */
+export function placeSamus(g: Game, blockX: number): void {
+  g.write16(G.gSamusData + G.SD_X, blockX * 64 + 32);
+}
+
 /** The game's collected-items list for an area, as [room, type, x, y]. */
 export function itemsOf(g: Game, area: number): number[][] {
   const n = g.read8(G.gNumberOfItemsCollected + area);

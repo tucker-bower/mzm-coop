@@ -1,12 +1,14 @@
 // The host: runs once per frame beside each game, between frames. It reads the game's
 // mailbox, sends this player's presence, writes the partner's in, and passes progress
-// both ways (progress.ts). It writes only the mailbox; the module changes the game (D25).
+// (progress.ts) and shared enemies (enemies.ts) both ways. It writes only the mailbox;
+// the module changes the game (D25).
 // The game never touches the network.
 import { Progress, type ProgressMsg } from "./progress.ts";
 import { PartnerGfx } from "./partner_gfx.ts";
+import { EnemySync, type HitMsg } from "./enemies.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
-import { Fast, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
+import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
 import { SUIT_COLOURS, suitsFor, type Values } from "../settings.ts";
 import { gMainGameMode } from "../generated/game.ts";
 
@@ -33,6 +35,10 @@ export class CoopHost {
   onReliable: (m: Reliable) => void = () => {};
   readonly progress = new Progress();
   readonly partnerGfx = new PartnerGfx();
+  readonly enemies = new EnemySync();
+  /** What came with the partner's latest presence: frames in their room, and the senior's verdict. */
+  private partnerRoomAge = 0;
+  private partnerVerdict = 0;
   /** Things to tell the player ("Partner found the Long Beam"), taken by the session. */
   notes: string[] = [];
   /** A presence that has arrived since the last frame, waiting to go into the mailbox. */
@@ -50,6 +56,12 @@ export class CoopHost {
       if (this.link?.open) this.link.sendReliable(m);
     };
     this.progress.onGranted = (what) => this.notes.push(`${this.partner?.name ?? "Your partner"} found: ${what}`);
+    this.enemies.sendFast = (d) => {
+      if (this.link?.open) this.link.sendFast(d);
+    };
+    this.enemies.sendHit = (m) => {
+      if (this.link?.open) this.link.sendReliable(m);
+    };
   }
 
   attach(link: Link): void {
@@ -59,6 +71,7 @@ export class CoopHost {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
       if (m.t === "rules") this.rules = { ...this.rules, ...m.rules };
       if (m.t === "item" || m.t === "abil" || m.t === "sync") this.progress.receive(m as ProgressMsg, this.mailbox, this.rules);
+      if (m.t === "hit") this.enemies.receiveHit(m as HitMsg, this.mailbox);
       this.onReliable(m);
     };
     // Catch the partner up on everything this game has (idempotent on their side).
@@ -72,13 +85,17 @@ export class CoopHost {
   private receiveFast(d: Uint8Array): void {
     if (d.length < 1) return;
     if (d[0] === Fast.PRES) {
-      if (d.length !== 5 + this.mailbox.layout.samusSize) return;
+      if (d.length !== PRES_HEAD + this.mailbox.layout.samusSize) return;
       const frame = (d[1] | (d[2] << 8) | (d[3] << 16) | (d[4] << 24)) >>> 0;
       // Unordered channel: keep only the newest.
       if (frame <= this.latestFrame && this.latestFrame - frame < 1 << 30) return;
       this.latestFrame = frame;
-      this.incoming = d.subarray(5);
+      this.partnerRoomAge = d[5] | (d[6] << 8);
+      this.partnerVerdict = d[7] <= 2 ? d[7] : 0;
+      this.incoming = d.subarray(PRES_HEAD);
       this.partnerAge = 0;
+    } else if (d[0] === Fast.SNAP) {
+      this.enemies.receiveSnapshot(d, this.mailbox.layout.spriteSize);
     } else if (d[0] === Fast.PING && d.length === 9) {
       const pong = d.slice();
       pong[0] = Fast.PONG;
@@ -95,7 +112,9 @@ export class CoopHost {
     this.frames++;
     this.partnerAge++;
     if (!this.mailbox.ready) return;
-    this.progress.step(this.mailbox, this.game.read16(gMainGameMode), this.rules);
+    const events = this.mailbox.events();
+    this.progress.step(this.mailbox, this.game.read16(gMainGameMode), this.rules, events);
+    for (const ev of events) this.enemies.event(ev);
     this.mailbox.options = this.rules.showPartner ? 1 : 0;
     this.partnerGfx.step(this.game, this.mailbox);
     const [mine, theirs] = suitsFor(this.suit, this.partner?.suit ?? this.suit, this.senior);
@@ -104,12 +123,14 @@ export class CoopHost {
     const link = this.link;
     if (link?.open) {
       const n = this.mailbox.layout.samusSize;
-      if (!this.presenceBuf) this.presenceBuf = new Uint8Array(5 + n);
+      if (!this.presenceBuf) this.presenceBuf = new Uint8Array(PRES_HEAD + n);
       const pkt = this.presenceBuf;
       pkt[0] = Fast.PRES;
       const f = this.mailbox.frame;
       pkt[1] = f & 0xff; pkt[2] = (f >>> 8) & 0xff; pkt[3] = (f >>> 16) & 0xff; pkt[4] = (f >>> 24) & 0xff;
-      pkt.set(this.mailbox.readSelf(), 5);
+      pkt[5] = this.enemies.roomAge & 0xff; pkt[6] = this.enemies.roomAge >> 8;
+      pkt[7] = this.senior ? this.enemies.verdict : 0;
+      pkt.set(this.mailbox.readSelf(), PRES_HEAD);
       link.sendFast(pkt);
       if (this.frames - this.pingSent >= 60) {
         this.pingSent = this.frames;
@@ -129,6 +150,9 @@ export class CoopHost {
       this.mailbox.clearPartner();
       this.partnerPresence = null;
     }
+
+    this.enemies.step(this.game, this.mailbox, this.self(), this.link?.open ? this.partnerPresence : null,
+      this.partnerRoomAge, this.partnerVerdict, this.senior, this.rules);
   }
 
   /** This player's own presence, decoded (for the finder and tests). */

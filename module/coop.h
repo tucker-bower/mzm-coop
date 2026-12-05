@@ -17,12 +17,15 @@
 
 #include "types.h"
 #include "structs/samus.h"
+#include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 3
+#define COOP_VERSION 4
 #define COOP_ROM_BASE 0x08C00000
-/* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free memory"). */
+/* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
+ * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
 #define COOP_MAILBOX 0x0203F300
+#define COOP_MAILBOX_MAX 0xB00
 
 /* Partner graphics go in two of the eight sprite graphics slots (2 KB, two rows of 32 tiles
  * each, at 0x06014000), whichever this room's enemies leave free: the host picks them per
@@ -36,6 +39,13 @@
  * and outlines stay): the gold ramp by the low nibble, the red ramp by the high one.
  * 0 keeps, 1-5 swap the colour channels, 6 is silver. web/src/settings.ts names them. */
 
+/* Shared enemies (docs/design/shared-enemies.md): what this game is to the room it's in. */
+enum CoopRole {
+    COOP_ROLE_ALONE,     /* no partner here: the game runs its own enemies */
+    COOP_ROLE_AUTHORITY, /* the partner is here and sees our enemies */
+    COOP_ROLE_GUEST,     /* the partner's enemies: take the snapshot, report our hits */
+};
+
 /* Option bits the host sets each frame. */
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
 
@@ -46,8 +56,13 @@ enum CoopCommand {
     COOP_CMD_ABILITIES, /* beams, beamsOn, suit, suitOn: owned and switched on (OR'd in) */
     COOP_CMD_ITEM,      /* area, room, type, x, y, flags: an item the partner took (COOP_ITEM_*) */
     COOP_CMD_WARP,      /* area, room, door (0xFF: the room's first door within the area) */
+    COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
+#define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */
+#define COOP_HIT_FROZEN (1 << 1)    /* the ice beam froze it */
+#define COOP_HIT_TAKEN (1 << 2)     /* a drop the partner picked up */
+#define COOP_HIT_SECONDARY (1 << 3) /* spriteId is a secondary sprite's */
 
 /* Events, game to host. */
 enum CoopEvent {
@@ -55,6 +70,7 @@ enum CoopEvent {
     COOP_EV_ITEM,      /* area, room, type, x, y: in this file's collected list */
     COOP_EV_ABILITIES, /* beams, beamsOn, suit, suitOn: what this player has now */
     COOP_EV_GRANTED,   /* kind (1 item: type; 2 abilities: new beams, new suit): a command changed something */
+    COOP_EV_HIT,       /* as COOP_CMD_HIT: a guest's hit on one of the authority's sprites */
 };
 
 struct CoopMsg {
@@ -87,6 +103,19 @@ struct CoopSamus {
     u16 palette[32];
 };
 
+/* The authority's sprites, as its host last sent them (written by the host, read by the
+ * module). A new seq is applied once, at the start of the next frame. */
+#define COOP_SPRITES 24
+struct CoopSnapshot {
+    u32 seq;
+    u8 area;
+    u8 room;
+    u8 spriteset;
+    u8 pad;
+    u32 mask; /* bit n: sprite[n] holds the authority's slot n */
+    struct SpriteData sprite[COOP_SPRITES];
+};
+
 struct CoopLink {
     u32 magic;
     u16 version;
@@ -100,11 +129,16 @@ struct CoopLink {
     u8 palAlt;
     u8 suitSelf;         /* suit colours (see above), by the host */
     u8 suitPartner;
-    u16 pad;
+    u8 role;             /* COOP_ROLE_*, by the host */
+    u8 pad;
+    u16 enemyHealth;     /* percent: new enemies' health while the partner is linked, by the host */
+    u16 pad2;
+    u32 sharedMask;      /* bit n: sprite slot n holds a shared enemy, by the module each frame */
     struct CoopRing toGame;
     struct CoopRing toHost;
     struct CoopSamus self;    /* written by the module, read by the host */
     struct CoopSamus partner; /* written by the host, read by the module */
+    struct CoopSnapshot snapshot;
 };
 
 /* At COOP_ROM_BASE: how the host finds everything. */
@@ -135,6 +169,11 @@ struct CoopHeader {
     u16 offToGame;
     u16 offToHost;
     u16 ringSize;
+    u16 offRole;
+    u16 offEnemyHealth;
+    u16 offSnapshot;
+    u16 spriteSize;
+    u16 offSharedMask;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

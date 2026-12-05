@@ -8,7 +8,7 @@ CC      := arm-none-eabi-gcc
 CFLAGS  := -mthumb -mcpu=arm7tdmi -mthumb-interwork -mlong-calls -Os -ffreestanding -fno-builtin \
            -nostdlib -fno-strict-aliasing -fno-common -Wall -Werror -Wno-unused-function \
            -I$(MZM)/include -I$(ROOT)/module -MMD -MP
-SRCS    := coop.c partner.c progress.c world.c
+SRCS    := coop.c partner.c progress.c enemies.c world.c
 OBJS    := $(SRCS:%.c=$(OUT)/%.o) $(OUT)/hooks.o
 
 all: $(OUT)/coop.bin $(OUT)/exports.o

@@ -70,7 +70,7 @@ export class Progress {
   onGranted: (what: string) => void = () => {};
 
   /** Each frame, after the game ran. */
-  step(mailbox: Mailbox, mainMode: number, rules: Values): void {
+  step(mailbox: Mailbox, mainMode: number, rules: Values, events: RingMsg[] = mailbox.events()): void {
     if (mainMode === G.GM_INGAME && !SAME_FILE.has(this.lastMode)) {
       // A file has started (new, loaded or reloaded): the module reports it all afresh,
       // and the partner's finds go in again.
@@ -80,7 +80,7 @@ export class Progress {
       this.giveAll(mailbox, rules);
     }
     this.lastMode = mainMode;
-    for (const ev of mailbox.events()) this.event(ev, rules);
+    for (const ev of events) this.event(ev, rules);
     mailbox.flush();
   }
 

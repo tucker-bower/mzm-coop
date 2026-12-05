@@ -5,7 +5,7 @@ import type { Game } from "../core.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 3;
+export const COOP_VERSION = 4;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -34,6 +34,11 @@ export interface Layout {
   offToGame: number;
   offToHost: number;
   ringSize: number;
+  offRole: number;
+  offEnemyHealth: number;
+  offSnapshot: number;
+  spriteSize: number;
+  offSharedMask: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -41,13 +46,17 @@ export const FIELDS = [
   "offSelf", "offPartner", "samusSize", "offValid", "offArea", "offRoom", "offPalette",
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
   "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
+  "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask",
 ] as const;
+const HEADER_BYTES = 12 + FIELDS.length * 2;
+/** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
+export const SNAPSHOT_SPRITES = 12;
 
 /** Reads the layout from a patched ROM image (or a running game's ROM). Null if unpatched. */
 export function readLayout(rom: Uint8Array): Layout | null {
   const o = COOP_ROM_BASE - 0x08000000;
-  if (rom.length < o + 64) return null;
-  const dv = new DataView(rom.buffer, rom.byteOffset + o, 64);
+  if (rom.length < o + HEADER_BYTES) return null;
+  const dv = new DataView(rom.buffer, rom.byteOffset + o, HEADER_BYTES);
   if (dv.getUint32(0, true) !== COOP_MAGIC) return null;
   const l: Record<string, number> = {
     version: dv.getUint16(4, true),
@@ -123,6 +132,30 @@ export class Mailbox {
   setSuits(self: number, partner: number): void {
     this.game.write8(this.base + this.layout.offSuitSelf, self);
     this.game.write8(this.base + this.layout.offSuitSelf + 1, partner);
+  }
+
+  /** This game's part in shared enemies (COOP_ROLE_*) and new enemies' health in percent. */
+  setEnemies(role: number, healthPercent: number): void {
+    this.game.write8(this.base + this.layout.offRole, role);
+    this.game.write16(this.base + this.layout.offEnemyHealth, healthPercent);
+  }
+
+  /** Sprite slots holding shared enemies after the last frame (bit n: slot n). */
+  get sharedMask(): number {
+    return this.game.read32(this.base + this.layout.offSharedMask) >>> 0;
+  }
+
+  /** Writes a snapshot of the authority's sprites, as it came on the wire (enemies.ts). */
+  writeSnapshot(head: Uint8Array, sprites: Uint8Array, mask: number): void {
+    const at = this.base + this.layout.offSnapshot, n = this.layout.spriteSize;
+    let from = 0;
+    for (let i = 0; i < 32; i++) {
+      if (!((mask >>> i) & 1)) continue;
+      this.game.writeBytes(at + SNAPSHOT_SPRITES + i * n, sprites.subarray(from, from + n));
+      from += n;
+    }
+    // The header last: a new seq is what tells the module there's something new.
+    this.game.writeBytes(at, head);
   }
 
   get partnerOamCount(): number {
