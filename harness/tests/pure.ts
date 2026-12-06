@@ -14,6 +14,7 @@ import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
 import { Together, WAIT, type TogetherMsg, type Now } from "../../web/src/link/together.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
 import { RoomBlocks, BLOCKS_PER_MSG, type BlocksMsg } from "../../web/src/link/room_blocks.ts";
+import { KINDS, PRIVATE_EVENTS } from "../../web/src/link/world.ts";
 import type { Game } from "../../web/src/core.ts";
 import type { Mailbox } from "../../web/src/link/mailbox.ts";
 import * as G from "../../web/src/generated/game.ts";
@@ -262,6 +263,7 @@ export const tests: Test[] = [
         ["sTankIncreaseAmount", G.TANK_LIST_SIZE, 3],
         ["gBgPointersAndDimensions", G.BG_POINTERS_SIZE, 1],
         ["gTilemapAndClipPointers", G.TILEMAP_CLIP_SIZE, 1],
+        ["gHatchData", G.HATCH_SIZE, G.HATCH_SLOTS],
       ];
       for (const [name, size, count] of want) {
         assert.equal(G.GAME_SIZES[name], pad(size) * count, `${name}: ${count} x ${size} bytes in GCC`);
@@ -560,6 +562,22 @@ export const tests: Test[] = [
       for (const bad of [{ ...msg, a: [3] }, { ...msg, w: 0 }, { ...msg, w: 300 }, { ...msg, bg1: 5 }, { t: "blocks?", a: [1, 999] }]) {
         assert.equal(parseReliable(JSON.stringify(bad)), null, JSON.stringify(bad).slice(0, 60));
       }
+    },
+  },
+  {
+    name: "shared world (D43): a world message names real words only, and a file's own events stay out",
+    async run() {
+      const ok = (w: unknown) => parseReliable(JSON.stringify({ t: "world", w })) !== null;
+      assert.ok(ok([[G.COOP_WORLD_EVENTS, 7, 0xffffffff], [G.COOP_WORLD_MAP, G.WORLD_AREAS * G.MINIMAP_SIZE - 1, 1]]));
+      assert.ok(!ok([[G.COOP_WORLD_EVENTS, 8, 1]]), "no 9th event word");
+      assert.ok(!ok([[G.COOP_WORLD_MAP, G.WORLD_AREAS * G.MINIMAP_SIZE, 1]]), "no 8th area");
+      assert.ok(!ok([[G.COOP_WORLD_HATCHES, 0, -1]]) && !ok([[G.COOP_WORLD_HATCHES, 0, 2 ** 32]]), "bits are a u32");
+      assert.ok(!ok([[9, 0, 1]]) && !ok([[0, 0]]) && !ok("x"), "a kind we know, three numbers");
+      const all = KINDS.flatMap((k) => Array.from({ length: k.words }, (_, i) => [k.kind, i, 1]));
+      assert.ok(ok(all), `everything at once fits (${all.length} words)`);
+      assert.ok(JSON.stringify({ t: "world", w: all.map(([k, i]) => [k, i, 0xffffffff]) }).length < 16 * 1024);
+      for (const e of [G.EVENT_EASY, G.EVENT_HARD, G.EVENT_DEOREM_FIRST, G.EVENT_DEOREM_SECOND]) assert.ok(PRIVATE_EVENTS & (1 << e));
+      assert.equal(PRIVATE_EVENTS & (1 << G.EVENT_ZIPLINES_ACTIVATED % 32), 0);
     },
   },
 ];

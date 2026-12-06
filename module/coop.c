@@ -177,6 +177,9 @@ static void RunCommands(void) {
             case COOP_CMD_BLOCK:
                 CoopSetBlock(m->arg);
                 break;
+            case COOP_CMD_WORLD:
+                CoopWorldBits(m->arg);
+                break;
             case COOP_CMD_SAVE:
                 if (!CoopJointSave(m->arg)) {
                     return; /* our own save is under way: next frame */
@@ -226,6 +229,9 @@ void CoopFrame(void) {
         return; /* going to the partner: their room is loading */
     }
     RunCommands();
+    if (gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
+        CoopWorldFrame();
+    }
     if (CoopReviveFrame()) {
         WritePresence(l);
         return; /* revived: the room is loading */

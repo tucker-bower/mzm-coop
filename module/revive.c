@@ -41,9 +41,9 @@
 /* Frames of invincibility on getting up (a hit right away would be unfair). */
 #define REVIVE_INVINCIBLE 120
 
-/* The bosses whose kills both files share (bit n: sBossEvents[n]). */
+/* The bosses whose kills both files share (bit n: sBossEvents[n]). Not Deorem's "encountered
+ * or killed" pair: they say where it is, and are cleared as it moves (shared_world.c, D43). */
 static const u8 sBossEvents[] = {
-    EVENT_DEOREM_ENCOUNTERED_AT_FIRST_LOCATION_OR_KILLED, EVENT_DEOREM_ENCOUNTERED_AT_SECOND_LOCATION_OR_KILLED,
     EVENT_DEOREM_KILLED_AT_SECOND_LOCATION, EVENT_ACID_WORM_KILLED, EVENT_KRAID_KILLED,
     EVENT_IMAGO_COCOON_KILLED, EVENT_IMAGO_KILLED, EVENT_RIDLEY_KILLED, EVENT_MOTHER_BRAIN_KILLED,
     EVENT_ZEBETITE_ONE_DESTROYED, EVENT_ZEBETITE_TWO_DESTROYED, EVENT_ZEBETITE_THREE_DESTROYED,

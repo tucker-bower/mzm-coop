@@ -89,6 +89,11 @@ struct CoopState {
     u8 goPending;       /* L on the map: go to the partner once the map has closed */
     u16 goes;           /* times gone to the partner from the map (tests) */
     u16 blocks;         /* blocks set to the room authority's (COOP_CMD_BLOCK, tests) */
+    u16 worldWords;     /* the partner's world words applied (COOP_CMD_WORLD, tests) */
+    u16 minimapRedraws; /* times the HUD's minimap was redrawn for them (tests) */
+    u8 minimapStale;    /* the partner explored this area: redraw the HUD's minimap */
+    u8 hatchesStale;    /* the partner opened hatches in this area: open them here */
+    u8 hatchesOpened;   /* hatches here opened for the partner (tests) */
 };
 extern struct CoopState gCoopState;
 
@@ -134,6 +139,8 @@ boolu32 CoopGoTo(const struct CoopSamus* p);
 void CoopMapFrame(void);
 boolu32 CoopGoFrame(void);
 void CoopSetBlock(const u8* arg);
+void CoopWorldBits(const u8* arg);
+void CoopWorldFrame(void);
 u32 CoopRoomDoor(u32 area, u32 room);
 
 /* save.c */

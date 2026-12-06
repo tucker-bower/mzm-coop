@@ -13,6 +13,7 @@
 #include "constants/clipdata.h"
 #include "structs/clipdata.h"
 #include "module.h"
+#include "gba.h"
 #include "structs/connection.h"
 #include "data/block_data.h"
 #include "structs/projectile.h"
@@ -22,6 +23,7 @@
 #include "structs/room.h"
 #include "constants/menus/pause_screen.h"
 #include "sprites_ai/acid_worm.h"
+#include "structs/minimap.h"
 
 #define EXPORT(name, value) __asm__(".global " #name "\n.equ " #name ", %c0" :: "i"(value))
 #define OFFSET(name, type, member) EXPORT(name, __builtin_offsetof(type, member))
@@ -148,6 +150,30 @@ void Exports(void) {
     OFFSET(COOP_STATE_GOES, struct CoopState, goes);
     OFFSET(COOP_STATE_BLOCKS, struct CoopState, blocks);
     EXPORT(COOP_CMD_BLOCK, COOP_CMD_BLOCK);
+    EXPORT(COOP_CMD_WORLD, COOP_CMD_WORLD);
+    EXPORT(COOP_WORLD_EVENTS, COOP_WORLD_EVENTS);
+    EXPORT(COOP_WORLD_SCENES, COOP_WORLD_SCENES);
+    EXPORT(COOP_WORLD_MAP, COOP_WORLD_MAP);
+    EXPORT(COOP_WORLD_HATCHES, COOP_WORLD_HATCHES);
+    EXPORT(COOP_WORLD_MAP_STATIONS, COOP_WORLD_MAP_STATIONS);
+    EXPORT(WORLD_AREAS, AREA_NORMAL_COUNT);
+    EXPORT(MINIMAP_SIZE, MINIMAP_SIZE);
+    EXPORT(HATCH_WORDS, ARRAY_SIZE(gHatchesOpened[0]));
+    EXPORT(VISITED_MINIMAP_TILES, (u32) &gVisitedMinimapTiles);
+    EXPORT(HATCHES_OPENED, (u32) &gHatchesOpened);
+    EXPORT(MINIMAP_VISITED, (u32) &gDecompressedMinimapVisitedTiles);
+    OFFSET(EQ_MAP_STATUS, struct Equipment, downloadedMapStatus);
+    OFFSET(COOP_STATE_WORLD_WORDS, struct CoopState, worldWords);
+    OFFSET(COOP_STATE_MINIMAP_REDRAWS, struct CoopState, minimapRedraws);
+    OFFSET(COOP_STATE_HATCHES_OPENED, struct CoopState, hatchesOpened);
+    EXPORT(HATCH_SIZE, sizeof(struct HatchData));
+    EXPORT(HATCH_SLOTS, MAX_AMOUNT_OF_HATCHES);
+    OFFSET(HATCH_TYPE, struct HatchData, type);
+    OFFSET(HATCH_SOURCE_DOOR, struct HatchData, sourceDoor);
+    EXPORT(HATCH_NORMAL, HATCH_NORMAL);
+    EXPORT(HATCH_MISSILE, HATCH_MISSILE);
+    EXPORT(EVENT_EASY, EVENT_EASY);
+    EXPORT(EVENT_HARD, EVENT_HARD);
     OFFSET(COOP_STATE_GROUND_X, struct CoopState, groundX);
     OFFSET(COOP_STATE_GROUND_Y, struct CoopState, groundY);
     EXPORT(PSPRITE_SAVE_PLATFORM, PSPRITE_SAVE_PLATFORM);

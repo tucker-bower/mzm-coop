@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 14
+#define COOP_VERSION 15
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -71,6 +71,15 @@ enum CoopCommand {
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
     COOP_CMD_SAVE,      /* refill (1: fill energy and ammo first): the partner saved: save this file at their place (the partner slot) (save.c) */
     COOP_CMD_BLOCK,     /* x, y, bg1 lo, hi, clipdata lo, hi, room: a block as the room's authority has it (world.c) */
+    COOP_CMD_WORLD,     /* kind (COOP_WORLD_*), word, bits (4, little-endian): the partner's world, OR'd in (shared_world.c) */
+};
+/* The shared world's bit sets (COOP_CMD_WORLD, D43), and their words. */
+enum CoopWorldKind {
+    COOP_WORLD_EVENTS,       /* gEventsTriggered: 8 */
+    COOP_WORLD_SCENES,       /* gInGameCutscenesTriggered: 1 */
+    COOP_WORLD_MAP,          /* gVisitedMinimapTiles: 32 an area, 7 areas */
+    COOP_WORLD_HATCHES,      /* gHatchesOpened: 8 an area, 7 areas; these bits are hatches opened (cleared in the game's) */
+    COOP_WORLD_MAP_STATIONS, /* gEquipment.downloadedMapStatus: 1 */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
 #define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */

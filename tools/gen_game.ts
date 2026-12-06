@@ -13,7 +13,7 @@ const EXPORTS = join(ROOT, ".env/out/module/exports.o");
 
 /** Game symbols the host reads. Locals (ROM tables) are allowed: their addresses are fixed. */
 const ADDRESSES = [
-  "gMainGameMode", "gEffectYPosition", "gTrackData0", "gNonGameplayRam", "gSubGameModeStage", "gPauseScreenFlag", "gSubGameMode1", "gMusicInfo", "gCurrentRoomEntry", "gBg0XPosition", "gBg0YPosition", "gBg1XPosition", "gBg1YPosition", "gBg2XPosition", "gBg2YPosition", "gBg3XPosition", "gBg3YPosition", "gCurrentArea", "gCurrentRoom", "gEquipment", "gSamusData",
+  "gMainGameMode", "gEffectYPosition", "gInGameCutscenesTriggered", "gHatchData", "gMinimapX", "gMinimapY", "gTrackData0", "gNonGameplayRam", "gSubGameModeStage", "gPauseScreenFlag", "gSubGameMode1", "gMusicInfo", "gCurrentRoomEntry", "gBg0XPosition", "gBg0YPosition", "gBg1XPosition", "gBg1YPosition", "gBg2XPosition", "gBg2YPosition", "gBg3XPosition", "gBg3YPosition", "gCurrentArea", "gCurrentRoom", "gEquipment", "gSamusData",
   "gItemsCollected", "gNumberOfItemsCollected", "gSpriteData", "gSpritesetSpritesId",
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",
@@ -24,7 +24,7 @@ const ADDRESSES = [
 /** Object sizes from the game's ELF, for test `struct sizes`: agbcc's layout, not GCC's. */
 const SIZED = [
   "gEquipment", "gSamusData", "gSamusPhysics", "gSpriteData", "sTankIncreaseAmount", "sStartingHealthAmmo",
-  "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sBrinstarDoors", "gProjectileData",
+  "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sBrinstarDoors", "gProjectileData", "gHatchData",
 ];
 const sizes = new Map<string, number>();
 

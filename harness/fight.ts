@@ -63,9 +63,13 @@ export const state32 = (g: Game, off: number) => g.read32(G.COOP_STATE + off);
 export async function inFight(f: Fight, rules: Values = defaults()) {
   const p = await linkedPair(rules);
   p.run(5); // the link settles: enemy health is for two from here
+  // The story so far, in both files (the world is shared, D43).
   f.prep?.(p.a.game);
+  f.prep?.(p.b.game);
   warp(p.a.game, f.area, f.room, 0xff, () => p.step());
   p.run(90);
+  // B is brought in (D35), and a scene on the way in plays for both: past it.
+  for (let i = 0; i < 1800 && (p.a.together.held || p.b.together.held); i++) p.step();
   if (f.near !== undefined) {
     const it = sprites(p.a.game).find((s) => (f.around !== undefined ? s.id === f.around && !s.secondary : s.id === f.id && s.secondary === f.secondary))!;
     placeSamus(p.a.game, Math.floor(it.x) + f.near);

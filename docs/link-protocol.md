@@ -1,6 +1,6 @@
 # Link protocol
 
-What two games say to each other. Version `PROTOCOL = 9` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
+What two games say to each other. Version `PROTOCOL = 10` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
 
 ## Channels
 
@@ -27,6 +27,7 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 | `saved` | `a`: `[area, room]`, `bg`: the saver's 8 background-layer positions, `r`: 1 if the saver was filled | This player saved at a station: save yours there too (D39), filled first if `r` (D41) |
 | `blocks?` | `a`: `[area, room]` | This player came into the partner's boss room late: send its blocks (D42) |
 | `blocks` | `a`: `[area, room]`, `w`, `h`: the room in blocks, `at`: the first cell, `bg1`, `clip`: little-endian u16s from there, base64, up to 2048 cells a message | The answer: this game's background 1 and clipdata maps. The asker's game takes the blocks that differ |
+| `world` | `w`: `[kind, word, bits][]`, up to 512: `COOP_WORLD_*`, the word, its bits as a u32 (hatches: opened) | Bits of the shared world this game has that the partner may not: events, scenes seen, the explored map, hatches, map stations (D43). On a new link, all of them |
 | `abil` | `bits`: `[beams, beamsOn, suit, suitOn]`, owned and switched on | This game's abilities grew ("Share upgrades") |
 | `sync` | `items`: `[area, room, type, x, y][]`, `bits` | On link: everything this game has, so a late or returning partner catches up |
 

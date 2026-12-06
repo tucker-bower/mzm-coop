@@ -3,6 +3,10 @@
 
 export const gMainGameMode = 0x03000c70;
 export const gEffectYPosition = 0x0300006c;
+export const gInGameCutscenesTriggered = 0x03000050;
+export const gHatchData = 0x0300545c;
+export const gMinimapX = 0x03000059;
+export const gMinimapY = 0x0300005a;
 export const gTrackData0 = 0x03005a50;
 export const gNonGameplayRam = 0x030016c4;
 export const gSubGameModeStage = 0x03000005;
@@ -61,6 +65,7 @@ export const GAME_SIZES: Record<string, number> = {
   gTilemapAndClipPointers: 12,
   sBrinstarDoors: 1188,
   gProjectileData: 448,
+  gHatchData: 128,
 };
 
 export const ACID_WORM_POSE_SPAWN_EXTEND = 67;
@@ -82,6 +87,7 @@ export const COOP_CMD_ITEM = 3;
 export const COOP_CMD_SAVE = 6;
 export const COOP_CMD_SESSION = 1;
 export const COOP_CMD_WARP = 4;
+export const COOP_CMD_WORLD = 8;
 export const COOP_DEATH_GAME_OVER = 0;
 export const COOP_DEATH_HOLD = 1;
 export const COOP_DEATH_REVIVE = 2;
@@ -113,9 +119,17 @@ export const COOP_STATE_BLOCKS = 262;
 export const COOP_STATE_GOES = 260;
 export const COOP_STATE_GROUND_X = 252;
 export const COOP_STATE_GROUND_Y = 254;
+export const COOP_STATE_HATCHES_OPENED = 270;
 export const COOP_STATE_JOINT_SAVES = 250;
+export const COOP_STATE_MINIMAP_REDRAWS = 266;
 export const COOP_STATE_REVIVES = 240;
 export const COOP_STATE_SWITCHES = 230;
+export const COOP_STATE_WORLD_WORDS = 264;
+export const COOP_WORLD_EVENTS = 0;
+export const COOP_WORLD_HATCHES = 3;
+export const COOP_WORLD_MAP = 2;
+export const COOP_WORLD_MAP_STATIONS = 4;
+export const COOP_WORLD_SCENES = 1;
 export const CUTSCENE_ENTER_TOURIAN = 10;
 export const CUTSCENE_INTRO_TEXT = 1;
 export const CUTSCENE_KRAID_RISING = 5;
@@ -133,6 +147,7 @@ export const EQ_BEAMS = 12;
 export const EQ_BEAMS_ON = 13;
 export const EQ_CUR_ENERGY = 6;
 export const EQ_CUR_MISSILES = 8;
+export const EQ_MAP_STATUS = 16;
 export const EQ_MAX_ENERGY = 0;
 export const EQ_MAX_MISSILES = 2;
 export const EQ_MAX_PBS = 5;
@@ -143,7 +158,9 @@ export const EVENT_ACID_WORM_KILLED = 28;
 export const EVENT_DEOREM_FIRST = 25;
 export const EVENT_DEOREM_KILLED_SECOND = 27;
 export const EVENT_DEOREM_SECOND = 26;
+export const EVENT_EASY = 1;
 export const EVENT_GRAVITY_SUIT_OBTAINED = 23;
+export const EVENT_HARD = 2;
 export const EVENT_IMAGO_KILLED = 35;
 export const EVENT_KRAID_KILLED = 30;
 export const EVENT_MECHA_RIDLEY_KILLED = 74;
@@ -159,12 +176,22 @@ export const GM_GAMEOVER = 6;
 export const GM_INGAME = 4;
 export const GM_MAP_SCREEN = 5;
 export const GM_TITLE = 2;
+export const HATCHES_OPENED = 33782784;
+export const HATCH_MISSILE = 3;
+export const HATCH_NORMAL = 2;
+export const HATCH_SIZE = 8;
+export const HATCH_SLOTS = 16;
+export const HATCH_SOURCE_DOOR = 7;
+export const HATCH_TYPE = 3;
+export const HATCH_WORDS = 8;
 export const ITEMS_PER_AREA = 64;
 export const ITEM_TYPE_ABILITY = 128;
 export const ITEM_TYPE_ENERGY = 2;
 export const ITEM_TYPE_MISSILE = 1;
 export const ITEM_TYPE_POWER_BOMB = 4;
 export const ITEM_TYPE_SUPER_MISSILE = 3;
+export const MINIMAP_SIZE = 32;
+export const MINIMAP_VISITED = 33767424;
 export const MUSIC_TRACK = 28;
 export const PAUSE_RUNNING = 2;
 export const PAUSE_STATE = 4;
@@ -229,9 +256,11 @@ export const SUB_SPRITE_SIZE = 20;
 export const TANK_LIST_SIZE = 4;
 export const TC_CLIP_BEHAVIORS = 8;
 export const TILEMAP_CLIP_SIZE = 12;
+export const VISITED_MINIMAP_TILES = 33780736;
+export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x203fd40;
-export const COOP_STATE_SIZE = 264;
+export const COOP_STATE_SIZE = 272;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ff28;
+export const COOP_RAM_END = 0x203ff30;

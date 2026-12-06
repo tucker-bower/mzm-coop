@@ -9,7 +9,8 @@ const HELP: Record<string, string> = {
   "How to play":
     "Each of you explores Zebes on your own screen. When you're in the same room, you see each other.\n" +
     "The finder in the corner says where your partner is when they're out of sight.\n" +
-    "Upgrades and tanks either of you finds are both of yours, and a tank one of you takes is gone for the other (Adventure settings, Co-op page).",
+    "Upgrades and tanks either of you finds are both of yours, and a tank one of you takes is gone for the other (Adventure settings, Co-op page).\n" +
+    "The world is one: what either of you explores is on both maps, and hatches opened and bosses beaten are so for both.",
   "Together":
     "Walk into a boss's room and your partner is brought in: you fight one boss together.\n" +
     "On the map, press L to go to your partner.\n" +

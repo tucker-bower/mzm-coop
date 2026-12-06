@@ -8,8 +8,9 @@ import type { HitMsg } from "./enemies.ts";
 import type { TogetherMsg } from "./together.ts";
 import type { SavedMsg } from "./joint_save.ts";
 import type { BlocksMessage } from "./room_blocks.ts";
+import { validWord, type WorldMsg } from "./world.ts";
 
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;
@@ -39,7 +40,8 @@ export type Reliable =
   | HitMsg
   | TogetherMsg
   | SavedMsg
-  | BlocksMessage;
+  | BlocksMessage
+  | WorldMsg;
 
 /** A link to one partner, whatever carries it. */
 export interface Link {
@@ -54,7 +56,7 @@ export interface Link {
 
 const MAX_RELIABLE = 16 * 1024;
 
-const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit", "pull", "pulled", "saved", "blocks?", "blocks"]);
+const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit", "pull", "pulled", "saved", "blocks?", "blocks", "world"]);
 const ITEM_FIELDS = ["area", "room", "type", "x", "y"] as const;
 const isInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
@@ -71,6 +73,7 @@ export function parseReliable(text: string): Reliable | null {
     if (m.t === "pull" && !bytes(m.a, 3)) return null;
     if (m.t === "pulled" && typeof m.ok !== "boolean") return null;
     if (m.t === "saved" && (!bytes(m.a, 2) || !isInt(m.r, 0, 1) || !Array.isArray(m.bg) || m.bg.length !== 8 || !m.bg.every((v) => isInt(v, 0, 0xffff)))) return null;
+    if (m.t === "world" && (!Array.isArray(m.w) || m.w.length > 512 || !m.w.every(validWord))) return null;
     if (m.t === "blocks?" && !bytes(m.a, 2)) return null;
     if (m.t === "blocks" && (!bytes(m.a, 2) || !isInt(m.w, 1, 255) || !isInt(m.h, 1, 255) || !isInt(m.at, 0, 255 * 255) ||
       typeof m.bg1 !== "string" || typeof m.clip !== "string")) return null;
