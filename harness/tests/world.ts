@@ -57,13 +57,14 @@ export const tests: Test[] = [
     },
   },
   {
-    name: "events, map stations and hatches go both ways; a file's difficulty and Deorem's whereabouts don't",
+    name: "events (a statue's hint too), map stations and hatches go both ways; a file's difficulty and Deorem's whereabouts don't",
     async run() {
       needRom();
       const p = await linkedPair();
       p.run(5);
       const A = p.a.game, B = p.b.game;
       setEvent(A, G.EVENT_ZIPLINES_ACTIVATED);
+      setEvent(A, G.EVENT_STATUE_LONG_BEAM_GRABBED); // A read the Long Beam statue: its hint's target is on the map
       setEvent(A, G.EVENT_HARD);
       setEvent(A, G.EVENT_DEOREM_SECOND);
       setEvent(B, G.EVENT_RIDLEY_KILLED);
@@ -74,6 +75,7 @@ export const tests: Test[] = [
       p.run(60);
       assert.ok(event(B, G.EVENT_ZIPLINES_ACTIVATED), "A's event in B's file");
       assert.ok(event(A, G.EVENT_RIDLEY_KILLED), "B's in A's");
+      assert.ok(event(B, G.EVENT_STATUE_LONG_BEAM_GRABBED), "A's statue hint is B's (the pause map marks its target from this event)");
       assert.ok(!event(B, G.EVENT_HARD), "A's difficulty is A's");
       assert.ok(!event(B, G.EVENT_DEOREM_SECOND), "Deorem's whereabouts aren't shared");
       assert.ok(B.read8(G.gEquipment + G.EQ_MAP_STATUS) & (1 << 2), "A's map station's map in B's");
