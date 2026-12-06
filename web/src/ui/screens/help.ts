@@ -18,7 +18,8 @@ const HELP: Record<string, string> = {
     "Saving at a station saves you both, there. Saves are kept in this browser as you play; Your saves, on the main menu, downloads them as files or loads one in.",
   Controls:
     "Keyboard: arrows to move, X jump (A), Z shoot (B), A and S for L and R, Enter is Start, Backspace is Select.\n" +
-    "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.",
+    "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.\n" +
+    "Two on one keyboard (couch, no controller): player 1 on WASD with F and G, player 2 on the arrows with K and L. Your settings, Controls, rebinds any key.",
   Online:
     "The host gets a join link to send (or a room code to type in). Play goes directly between you, with no server of ours.\n" +
     "If you can't connect: both of you try another network (a phone's hotspot works), or turn off a VPN. Some workplace and school networks block direct connections.",

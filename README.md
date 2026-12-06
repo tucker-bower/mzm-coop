@@ -14,7 +14,7 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 2. Drop in your *Metroid: Zero Mission* (USA) ROM. It never leaves your computer.
 3. Choose how to play:
    - **Host:** send your partner the join link (or the six-letter room code to type under **Join**). The first time, they drop in their own ROM too.
-   - **Couch co-op:** two players on one computer, with two controllers (or a controller and the keyboard).
+   - **Couch co-op:** two players on one computer: two controllers, a controller and the keyboard, or both on the keyboard.
    - **Solo:** the game on its own, with co-op's saves.
 
 **The ROM:** you need your own copy of *Metroid: Zero Mission* (USA), SHA-1 `5de8536afe1f0078ee6fe1089f890e8c7aa0a6e8`. We don't provide it. A randomized ROM made from it works too, as long as you both use the same file.
@@ -46,7 +46,7 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 | Start / Select | Enter / Backspace | Start / Select |
 | Co-op menu | Esc or F2 | Home |
 
-Controls can't be rebound yet.
+Two on one keyboard: player 1 has WASD, F shoot, G jump, Q/E for L/R, 1/2 for Start/Select; player 2 has the arrows, K shoot, L jump, I/O for L/R, Enter/Backspace. Rebind any of these under Your settings, Controls.
 
 ## If you can't connect
 

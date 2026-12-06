@@ -128,6 +128,13 @@ await page.waitForTimeout(300);
 await shot(page, "05-your-settings");
 await keys(page, "KeyS");
 await shot(page, "05b-your-picture");
+// Controls, the last page: rebind A (jump) to C, then put the keyboard back.
+await keys(page, "KeyA", "KeyA");
+await shot(page, "05c-controls");
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await keys(page, "KeyC");
+await shot(page, "05d-controls-rebound");
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await keys(page, "Escape", "Escape");
 // Help, eighth.
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
@@ -136,6 +143,12 @@ await shot(page, "06-help");
 await keys(page, "ArrowRight");
 await shot(page, "06b-help-together");
 await keys(page, "Escape", "Escape");
+// Couch with no controller: the offer to share the keyboard (D56), then back.
+await keys(page, "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "06c-couch-share");
+await keys(page, "Escape");
+await page.waitForTimeout(300);
 // Play solo, fourth.
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(6000);

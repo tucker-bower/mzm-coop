@@ -66,7 +66,7 @@ export class Session implements Screen<SessionEnd> {
     const paused = this.menu !== null;
     for (const seat of this.seats) {
       // The co-op menu never pauses the game itself: online, the partner plays on.
-      const keys = paused ? 0 : app.input.gbaKeys(seat.device);
+      const keys = paused ? 0 : app.input.gbaKeys(seat.device, app.settings.controls);
       seat.host.step(keys);
     }
     for (const l of this.links) pump(l);

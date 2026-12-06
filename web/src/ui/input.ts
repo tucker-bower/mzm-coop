@@ -1,26 +1,13 @@
 // One place for input: keyboard, controllers and the mouse (SOTN Co-op's widgets.py idea).
 // Menus read actions; games read each player's GBA keys from their own device and buttons.
 import { Key, type KeyName } from "../core.ts";
+import { defaultControls, type Controls, type KeyLayout } from "../controls.ts";
 
 export type Action = "up" | "down" | "left" | "right" | "ok" | "back" | "pageL" | "pageR" | "menu";
 
-/** A player's device: the keyboard, or a controller by its index. */
-export type Device = { kind: "keyboard" } | { kind: "pad"; index: number };
-
-export type KeyBindings = Record<KeyName, string[]>;
-export type PadBindings = Record<KeyName, number[]>;
-
-/** mGBA's keyboard defaults, which many GBA players already know. */
-export const DEFAULT_KEYS: KeyBindings = {
-  A: ["KeyX"], B: ["KeyZ"], L: ["KeyA"], R: ["KeyS"], Start: ["Enter"], Select: ["Backspace", "ShiftRight"],
-  Up: ["ArrowUp"], Down: ["ArrowDown"], Left: ["ArrowLeft"], Right: ["ArrowRight"],
-};
-
-/** The standard controller layout, read by button position (SOTN Co-op D202). */
-export const DEFAULT_PAD: PadBindings = {
-  A: [0], B: [2, 1], L: [4, 6], R: [5, 7], Start: [9], Select: [8],
-  Up: [12], Down: [13], Left: [14], Right: [15],
-};
+/** A player's device: the keyboard (a layout of it: all of it, or one half when two share
+ * it), or a controller by its index. */
+export type Device = { kind: "keyboard"; layout?: KeyLayout } | { kind: "pad"; index: number };
 
 const MENU_KEYS: Record<string, Action> = {
   ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
@@ -40,6 +27,9 @@ export class Input {
   textMode = false;
   /** Presses of the co-op menu key (Escape, F2, or a controller's Home button) since last read. */
   private menuPresses = 0;
+  /** Keys and controller buttons pressed since last taken, for binding them (Controls page). */
+  private codes: string[] = [];
+  private buttons: number[] = [];
 
   constructor(target: Window) {
     target.addEventListener("keydown", (e) => {
@@ -48,6 +38,8 @@ export class Input {
         return;
       }
       this.down.add(e.code);
+      this.codes.push(e.code);
+      if (this.codes.length > 8) this.codes.shift();
       if (e.code === "Escape" || e.code === "F2") this.menuPresses++;
       if (this.textMode && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")) {
         this.typed.push(e.key === "Backspace" ? "\b" : e.key === "Enter" ? "\n" : e.key);
@@ -108,6 +100,8 @@ export class Input {
       const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0;
       now[12] ||= ay < -0.6; now[13] ||= ay > 0.6; now[14] ||= ax < -0.6; now[15] ||= ax > 0.6;
       const edge = (b: number) => now[b] && !prev[b];
+      p.buttons.forEach((b, n) => b.pressed && !prev[n] && this.buttons.push(n));
+      if (this.buttons.length > 8) this.buttons.splice(0, this.buttons.length - 8);
       if (edge(12)) out.push("up");
       if (edge(13)) out.push("down");
       if (edge(14)) out.push("left");
@@ -134,15 +128,25 @@ export class Input {
     return out;
   }
 
+  /** Keys pressed since the last call (key codes), and controller buttons: for binding. */
+  takePresses(): { codes: string[]; buttons: number[] } {
+    const out = { codes: this.codes, buttons: this.buttons };
+    this.codes = [];
+    this.buttons = [];
+    return out;
+  }
+
   /** A player's GBA keys this frame. */
-  gbaKeys(device: Device, keys: KeyBindings = DEFAULT_KEYS, pad: PadBindings = DEFAULT_PAD): number {
+  gbaKeys(device: Device, controls: Controls = defaultControls()): number {
     let bits = 0;
     if (device.kind === "keyboard") {
+      const keys = controls[device.layout ?? "keys"];
       for (const k in keys) if (keys[k as KeyName].some((c) => this.down.has(c))) bits |= Key[k as KeyName];
       return bits;
     }
     const p = this.pads()[device.index];
     if (!p) return 0;
+    const pad = controls.pad;
     for (const k in pad) if (pad[k as KeyName].some((b) => p.buttons[b]?.pressed)) bits |= Key[k as KeyName];
     const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0;
     if (ax < -0.5) bits |= Key.Left;

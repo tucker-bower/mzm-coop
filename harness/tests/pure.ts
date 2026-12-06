@@ -25,6 +25,18 @@ import { normalizeCode, newRoomCode, inviteLink, codeFromHash } from "../../web/
 import { moduleSourceHash } from "../../tools/module_source.ts";
 import type { CoopPatch } from "../../web/src/patch.ts";
 import { readFileSync } from "node:fs";
+import { defaultControls, loadControls, bind, resetLayout, describeBinding, keyName, GBA_KEYS, RESERVED_CODES, DEFAULT_KEYS, type KeyBindings } from "../../web/src/controls.ts";
+import { Input } from "../../web/src/ui/input.ts";
+import { Key } from "../../web/src/core.ts";
+
+/** An Input on a stand-in window, and a way to press keys on it. */
+function fakeInput() {
+  const on: Record<string, (e: unknown) => void> = {};
+  const input = new Input({ addEventListener: (t: string, f: (e: unknown) => void) => (on[t] = f) } as unknown as Window);
+  const key = (type: "keydown" | "keyup", code: string) => on[type]({ code, key: code, repeat: false, preventDefault() {} });
+  return { input, key };
+}
+const codesOf = (b: KeyBindings) => Object.values(b).flat();
 import { fileURLToPath } from "node:url";
 
 export const tests: Test[] = [
@@ -778,6 +790,74 @@ export const tests: Test[] = [
       const ok = (m: unknown) => parseReliable(JSON.stringify(m)) !== null;
       assert.ok(ok({ t: "escape", l: MAX_LEFT, s: 0x0f }));
       assert.ok(!ok({ t: "escape", l: MAX_LEFT + 1, s: 0 }) && !ok({ t: "escape", l: 1, s: 0x80 }) && !ok({ t: "escape", l: -1, s: 0 }) && !ok({ t: "escape", s: 1 }));
+    },
+  },
+  {
+    name: "controls: the shared keyboard's halves don't overlap, and nothing default is reserved",
+    async run() {
+      const c = defaultControls();
+      const one = codesOf(c.shared1), two = codesOf(c.shared2);
+      assert.deepEqual(one.filter((k) => two.includes(k)), [], "no key in both halves");
+      for (const l of [c.keys, c.shared1, c.shared2]) {
+        assert.equal(new Set(codesOf(l)).size, codesOf(l).length, "no key on two GBA keys");
+        assert.ok(codesOf(l).every((k) => !RESERVED_CODES.has(k)));
+        for (const { key } of GBA_KEYS) assert.ok(l[key].length > 0, `${key} is on something`);
+      }
+      assert.equal(describeBinding(c, "shared1", "Up"), "W");
+      assert.equal(describeBinding(c, "keys", "Select"), "Bksp or R.Shift");
+      assert.equal(describeBinding(c, "pad", "B"), "Left or Right");
+      assert.equal(keyName("Digit1"), "1");
+    },
+  },
+  {
+    name: "controls: binding moves a key off whatever had it, in its layout and the other half of a shared keyboard",
+    async run() {
+      const c = defaultControls();
+      assert.ok(bind(c, "keys", "A", "KeyZ"));
+      assert.deepEqual(c.keys.A, ["KeyZ"]);
+      assert.deepEqual(c.keys.B, [], "Z came off B");
+      assert.deepEqual(c.shared1, defaultControls().shared1, "the shared layouts are their own");
+      assert.ok(bind(c, "shared1", "A", "ArrowUp"));
+      assert.deepEqual(c.shared2.Up, [], "player 2's half gave it up");
+      assert.deepEqual(c.keys.Up, ["ArrowUp"], "the whole keyboard's own layout keeps it");
+      assert.ok(!bind(c, "keys", "Start", "Escape"), "the co-op menu's key");
+      assert.ok(!bind(c, "pad", "Start", 16), "the Home button");
+      assert.ok(bind(c, "pad", "A", 2));
+      assert.deepEqual(c.pad.B, [1]);
+      resetLayout(c, "keys");
+      assert.deepEqual(c.keys, DEFAULT_KEYS);
+      assert.deepEqual(c.pad.A, [2], "a reset is one layout's");
+    },
+  },
+  {
+    name: "controls: stored ones are made whole, and junk drops out",
+    async run() {
+      assert.deepEqual(loadControls(null), defaultControls());
+      assert.deepEqual(loadControls("x"), defaultControls());
+      const c = loadControls({ keys: { A: ["KeyQ", 7, "Escape"], B: "KeyZ" }, pad: { A: [3, -1, 16, 99] }, shared2: 5 });
+      assert.deepEqual(c.keys.A, ["KeyQ"]);
+      assert.deepEqual(c.keys.B, DEFAULT_KEYS.B, "not a list: the default");
+      assert.deepEqual(c.pad.A, [3]);
+      assert.deepEqual(c.shared2, defaultControls().shared2);
+    },
+  },
+  {
+    name: "controls: two on one keyboard each play their own half",
+    async run() {
+      const { input, key } = fakeInput();
+      const c = defaultControls();
+      const p1 = { kind: "keyboard", layout: "shared1" } as const, p2 = { kind: "keyboard", layout: "shared2" } as const;
+      key("keydown", "KeyW");
+      key("keydown", "KeyL");
+      assert.equal(input.gbaKeys(p1, c), Key.Up);
+      assert.equal(input.gbaKeys(p2, c), Key.A);
+      assert.equal(input.gbaKeys({ kind: "keyboard" }, c), 0, "neither is on the whole keyboard's layout");
+      key("keyup", "KeyW");
+      bind(c, "shared1", "B", "KeyL"); // rebound: player 1's now
+      assert.equal(input.gbaKeys(p1, c), Key.B);
+      assert.equal(input.gbaKeys(p2, c), 0);
+      assert.deepEqual(input.takePresses().codes, ["KeyW", "KeyL"], "presses kept for binding");
+      assert.deepEqual(input.takePresses().codes, []);
     },
   },
 ];

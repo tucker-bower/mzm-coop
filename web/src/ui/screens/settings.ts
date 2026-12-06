@@ -6,6 +6,16 @@ import { List, helpBar, hints, type Item } from "../widgets.ts";
 import { ADVENTURE, PLAYER, BUILT_IN_PRESETS, CUSTOM, applyLevel, describe, step, presetCode, presetFromCode, save, type SettingDef, type Values, type Preset } from "../../settings.ts";
 import { title } from "./common.ts";
 import { TextEntry } from "./text_entry.ts";
+import { GBA_KEYS, bind, describeBinding, resetLayout, type Layout } from "../../controls.ts";
+import type { KeyName } from "../../core.ts";
+
+/** The Controls page's layouts, in its order (controls.ts). */
+const LAYOUTS: { id: Layout; name: string; help: string }[] = [
+  { id: "keys", name: "Keyboard", help: "The keyboard, when it's yours alone: solo, online, or player 1 on the couch with a controller for player 2." },
+  { id: "shared1", name: "Shared: player 1", help: "Player 1's half when two share the keyboard on the couch (no controller plugged in)." },
+  { id: "shared2", name: "Shared: player 2", help: "Player 2's half when two share the keyboard on the couch." },
+  { id: "pad", name: "Controller", help: "Any standard controller, by button position. The Home button opens the co-op menu." },
+];
 
 /** Edits a list of settings, page by page. With presets, the adventure's. */
 export class SettingsScreen implements Screen<"done"> {
@@ -19,6 +29,9 @@ export class SettingsScreen implements Screen<"done"> {
   private app: App;
   /** A text entry open over this screen (the name). */
   private child: TextEntry | null = null;
+  /** Controls page: the layout shown, and the GBA key waiting for its new key or button. */
+  private layout = 0;
+  private binding: KeyName | null = null;
 
   constructor(app: App, which: "adventure" | "you") {
     this.app = app;
@@ -55,10 +68,15 @@ export class SettingsScreen implements Screen<"done"> {
         { label: "Back to defaults", id: "defaults", help: "The Co-op preset: everything as we tuned it." },
       ];
     } else if (page === "Controls") {
+      const layout = LAYOUTS[this.layout], c = this.app.settings.controls;
       items = [
-        { label: "Keyboard", value: "Arrows, X Z A S", help: "A is X, B is Z, L is A, R is S, Start is Enter, Select is Backspace.", id: "k" },
-        { label: "Controller", value: "By position", help: "A and B are the bottom and left buttons; shoulders are L and R. Any standard controller works.", id: "p" },
-        { label: "Co-op menu", value: "Esc, F2 or Home", help: "Opens the co-op menu while you play. The game itself keeps running.", id: "m" },
+        { label: "Layout", value: layout.name, id: "layout", help: `Left and right choose a layout. ${layout.help}` },
+        ...GBA_KEYS.map(({ key, label }) => ({
+          label, value: describeBinding(c, layout.id, key), id: `bind:${key}`,
+          help: `OK, then press the ${layout.id === "pad" ? "button" : "key"} for ${label}. Esc cancels.`,
+        })),
+        { label: "Back to defaults", id: "resetKeys", help: `Puts ${layout.name} back as it came.` },
+        { label: "Co-op menu", value: "Esc, F2 or Home", id: "m", help: "Opens the co-op menu while you play (not rebindable). The game itself keeps running." },
       ];
     } else {
       // A Difficulty other than Custom sets the challenge, and hides what it sets.
@@ -98,6 +116,18 @@ export class SettingsScreen implements Screen<"done"> {
       return undefined;
     }
     const page = this.pages[this.page];
+    if (this.binding) {
+      this.takeBinding(app);
+      return undefined; // menu keys are being bound, not steering
+    }
+    if (page === "Controls" && this.list.index === 0) {
+      for (const a of actions) {
+        if (a === "left" || a === "right") {
+          this.layout = (this.layout + (a === "left" ? -1 : 1) + LAYOUTS.length) % LAYOUTS.length;
+          this.build();
+        }
+      }
+    }
     // The preset row changes with left and right too.
     if (page === "Presets" && this.list.index === 0) {
       for (const a of actions) {
@@ -138,7 +168,19 @@ export class SettingsScreen implements Screen<"done"> {
       return undefined;
     }
     if (ev.kind === "ok") {
-      if (id === "save") {
+      if (id.startsWith("bind:")) {
+        if (LAYOUTS[this.layout].id === "pad" && app.input.padCount() === 0) {
+          app.toast("Plug in a controller and press a button on it first.");
+          return undefined;
+        }
+        this.binding = id.slice(5) as KeyName;
+        app.input.takePresses(); // the OK that got us here isn't the new key
+      } else if (id === "resetKeys") {
+        resetLayout(this.app.settings.controls, LAYOUTS[this.layout].id);
+        this.persist();
+        app.toast(`${LAYOUTS[this.layout].name}: back to defaults.`);
+        this.build();
+      } else if (id === "save") {
         let n = 1;
         while (this.allPresets().some((p) => p.name === `My preset ${n}`)) n++;
         const name = `My preset ${n}`;
@@ -179,6 +221,26 @@ export class SettingsScreen implements Screen<"done"> {
     return undefined;
   }
 
+  /** Waiting for a key: the first one pressed (or button, for the controller) is bound. */
+  private takeBinding(app: App): void {
+    const { codes, buttons } = app.input.takePresses();
+    const layout = LAYOUTS[this.layout];
+    const key = this.binding!;
+    if (codes.includes("Escape")) {
+      this.binding = null;
+      return;
+    }
+    const input = layout.id === "pad" ? buttons[0] : codes[0];
+    if (input === undefined) return;
+    if (!bind(this.app.settings.controls, layout.id, key, input)) {
+      app.toast("That one is kept for the co-op menu or the browser.");
+      return;
+    }
+    this.binding = null;
+    this.persist();
+    this.build();
+  }
+
   draw(app: App, s: Surface): void {
     if (this.child) {
       this.child.draw(app, s);
@@ -196,7 +258,8 @@ export class SettingsScreen implements Screen<"done"> {
     });
     s.text("R", x + 4, 36, "title");
     this.list.draw(app, s);
-    helpBar(s, this.list.focused?.help, 214);
+    const label = GBA_KEYS.find((k) => k.key === this.binding)?.label;
+    helpBar(s, this.binding ? `Press the ${LAYOUTS[this.layout].id === "pad" ? "button" : "key"} for ${label}. Esc cancels.` : this.list.focused?.help, 214);
     hints(s, [["L R", "Page"], ["◀▶", "Change"], ["Z", "Back"]]);
   }
 }

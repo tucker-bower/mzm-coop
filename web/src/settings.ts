@@ -5,6 +5,8 @@
 // Presets are named sets of adventure settings. Players make their own, and share them as
 // a short code.
 
+import { defaultControls, loadControls, type Controls } from "./controls.ts";
+
 export type SettingKind =
   | { type: "toggle" }
   | { type: "choice"; options: { value: number; label: string }[] }
@@ -212,6 +214,7 @@ const STORE = "mzmcoop.settings.v1";
 
 export interface Stored {
   name: string;
+  controls: Controls;
   player: Values;
   adventure: Values;
   presetName: string;
@@ -219,13 +222,14 @@ export interface Stored {
 }
 
 export function load(): Stored {
-  const base: Stored = { name: "Samus", player: defaults(PLAYER), adventure: defaults(), presetName: "Co-op", presets: [] };
+  const base: Stored = { name: "Samus", controls: defaultControls(), player: defaults(PLAYER), adventure: defaults(), presetName: "Co-op", presets: [] };
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORE) : null;
     if (!raw) return base;
     const s = JSON.parse(raw) as Partial<Stored>;
     return {
       name: typeof s.name === "string" ? s.name.slice(0, 12) : base.name,
+      controls: loadControls(s.controls),
       player: { ...base.player, ...s.player },
       adventure: applyLevel({ ...base.adventure, ...known(s.adventure) }),
       presetName: s.presetName ?? base.presetName,

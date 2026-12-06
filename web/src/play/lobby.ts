@@ -8,8 +8,15 @@ import { localPair, PROTOCOL, type Helo, type Link } from "../link/protocol.ts";
 import { hostRoom, joinRoom, newRoomCode, normalizeCode, inviteLink } from "../link/rtc.ts";
 import { Session, type Seat } from "./session.ts";
 import type { Device } from "../ui/input.ts";
+import { keyName, type KeyBindings } from "../controls.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
 import { SLOT } from "./saves.ts";
+
+/** "W A S D", as the couch message names a layout's directions. */
+function moveKeys(k: KeyBindings): string {
+  const names = [k.Up, k.Left, k.Down, k.Right].map((c) => (c[0] ? keyName(c[0]) : "?"));
+  return names.join(" ") === "Up Left Down Right" ? "the arrows" : names.join(" ");
+}
 
 /** Runs the game's own intro and title by itself, to the file select (adventure setting). */
 export function skipToFileSelect(host: CoopHost): void {
@@ -85,13 +92,16 @@ export class Lobby {
     const pads = app.input.padCount();
     let devices: [Device, Device];
     if (pads >= 2) devices = [{ kind: "pad", index: 0 }, { kind: "pad", index: 1 }];
+    else if (pads === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: 0 }];
     else {
-      if (pads === 0) {
-        const go = await app.run(new MessageScreen("COUCH CO-OP",
-          "Player 2 needs a controller. Plug one in and press a button on it, then choose Continue.", ["Continue", "Back"]));
-        if (go !== 0) return;
-      }
-      devices = [{ kind: "keyboard" }, { kind: "pad", index: 0 }];
+      // No controller: two on the keyboard, a half each (D56), or plug one in for player 2.
+      const c = app.settings.controls;
+      const go = await app.run(new MessageScreen("COUCH CO-OP",
+        `No controller found. Share the keyboard: player 1 moves with ${moveKeys(c.shared1)}, player 2 with ${moveKeys(c.shared2)} ` +
+        "(Your settings, Controls). Or plug a controller in for player 2 and press a button on it.", ["Share the keyboard", "I plugged one in", "Back"]));
+      if (go === 0) devices = [{ kind: "keyboard", layout: "shared1" }, { kind: "keyboard", layout: "shared2" }];
+      else if (go === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: 0 }];
+      else return;
     }
     const [la, lb] = localPair();
     const p = app.settings.player;

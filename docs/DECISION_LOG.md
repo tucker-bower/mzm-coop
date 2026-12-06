@@ -207,3 +207,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 **D55: The Acid Worm's acid, in the guest's game** (agent, 2026-12-06)
 - **What:** the boss block the authority sends each frame carries the room's liquid offset (`gEffectYPositionOffset`, which the Acid Worm raises and lowers), and the guest takes it with the boss's state. A partner who arrives mid-fight gets the acid where it is, and the two games' acid can't drift. COOP_VERSION 23.
 - **Also checked:** a shared suit recolours Samus at once (the game picks her palette every frame), so that known gap was stale and is gone.
+
+**D56: Rebindable controls, and two players on one keyboard** (agent-default, 2026-12-06)
+- **What:** four layouts, each rebindable on Your settings, Controls (pick a layout with left and right, OK on a key, press the new one; Back to defaults per layout): the keyboard when it's yours alone, its two halves when two share it, and the controller. Bindings are kept in the browser with your settings (`web/src/controls.ts`).
+- **Couch with no controller** offers to share the keyboard (before, player 2 had to plug one in).
+- **Defaults:** player 1 on WASD, F shoot, G jump, Q/E for L/R, 1/2 for Start/Select; player 2 on the arrows, K shoot, L jump, I/O for L/R, Enter/Backspace. The whole-keyboard layout stays mGBA's (arrows, X Z A S).
+- **Rules:** binding a key takes it off any other GBA key in that layout, and off the other half of a shared keyboard, so the halves never overlap. Esc, F2 and the controller's Home button stay the co-op menu's, and Tab and a few function keys stay the browser's.

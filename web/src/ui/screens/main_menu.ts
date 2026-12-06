@@ -16,11 +16,11 @@ export class MainMenu implements Screen<MainChoice> {
     const items: Item[] = [
       { label: "Host online", id: "host", help: "Get a room code to send your partner." },
       { label: "Join online", id: "join", help: "Type in your partner's room code." },
-      { label: "Couch co-op", id: "couch", help: "Two players on this computer: two controllers, or keys and one." },
+      { label: "Couch co-op", id: "couch", help: "Two players on this computer: controllers, or sharing the keyboard." },
       { label: "Play solo", id: "solo", help: "Just you. Your saves are kept in this browser." },
       { label: "Your saves", id: "saves", help: "Download your saves as files, or load one in." },
       { label: "Adventure settings", id: "adventure", help: "What is shared and how tough it is. Make and share presets." },
-      { label: "Your settings", id: "you", help: "Your name, suit colour, picture and sound." },
+      { label: "Your settings", id: "you", help: "Your name, suit colour, picture, sound and controls." },
       { label: "Help", id: "help", help: "How to play, the controls, and connection trouble." },
       { label: "Change ROM", id: "rom", help: "Use a different Zero Mission file, such as a randomized one." },
     ];
