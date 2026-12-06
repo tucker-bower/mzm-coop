@@ -2,7 +2,7 @@
 // header in the ROM, so it is written once, in C; test `mailbox layout` checks it.
 // The host writes only this struct; the module changes the game (D25).
 import type { Game } from "../core.ts";
-import { COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } from "../generated/game.ts";
+import { COOP_HERE_BOSS, COOP_HERE_SUB_SPRITES, COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } from "../generated/game.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
@@ -168,9 +168,11 @@ export class Mailbox {
   }
 
   /** Whether a boss fight is on in this room, and (an authority's) whose Samus it goes for. */
-  get boss(): { here: boolean; target: number } {
-    const at = this.base + this.layout.offBossHere;
-    return { here: this.game.read8(at) !== 0, target: this.game.read8(at + 1) };
+  /** A boss fight here, or shared sprites placed from gSubSpriteData (D58): either way the
+   *  snapshot carries the state outside the sprites. */
+  get boss(): { here: boolean; subSprites: boolean; target: number } {
+    const at = this.base + this.layout.offBossHere, v = this.game.read8(at);
+    return { here: (v & COOP_HERE_BOSS) !== 0, subSprites: (v & COOP_HERE_SUB_SPRITES) !== 0, target: this.game.read8(at + 1) };
   }
 
   /** Sprite slots holding shared enemies after the last frame (bit n: slot n). */

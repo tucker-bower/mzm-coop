@@ -121,7 +121,7 @@ export class EnemySync {
    *  In a boss fight, its state outside the sprites follows (module/coop.h CoopBossState). */
   private sendSnapshot(game: Game, seq: number, mailbox: Mailbox): void {
     const shared = mailbox.sharedMask, fight = mailbox.boss;
-    const size = G.SPRITE_SIZE, boss = fight.here ? G.COOP_BOSS_STATE_SIZE : 0;
+    const size = G.SPRITE_SIZE, boss = fight.here || fight.subSprites ? G.COOP_BOSS_STATE_SIZE : 0;
     const all = game.readBytes(G.gSpriteData, G.SPRITE_SLOTS * size);
     let mask = 0, n = 0;
     for (let i = 0; i < G.SPRITE_SLOTS; i++) {

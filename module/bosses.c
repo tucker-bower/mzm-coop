@@ -67,6 +67,28 @@ boolu32 CoopBossHere(void) {
     return FALSE;
 }
 
+/* Shared sprites placed from gSubSpriteData outside a boss fight (the Imago larvae, the tangle
+ * vines, D58): the snapshot carries it for them as for a boss. */
+boolu32 CoopSubSpritesHere(void) {
+    u32 i, id;
+
+    if (gSubGameMode1 != SUB_GAME_MODE_PLAYING) {
+        return FALSE;
+    }
+    for (i = 0; i < COOP_SPRITES; i++) {
+        if (!(gSpriteData[i].status & SPRITE_STATUS_EXISTS) || (gSpriteData[i].properties & SP_SECONDARY_SPRITE)) {
+            continue;
+        }
+        id = gSpriteData[i].spriteId;
+        if (id == PSPRITE_IMAGO_LARVA_RIGHT || id == PSPRITE_IMAGO_LARVA_LEFT ||
+            (id >= PSPRITE_TANGLE_VINE_TALL && id <= PSPRITE_TANGLE_VINE_SHORT) ||
+            (id >= PSPRITE_TANGLE_VINE_RED_GARUTA && id <= PSPRITE_TANGLE_VINE_LARVA_LEFT)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 /* ---- Aggro ---------------------------------------------------------------------------- */
 
 /* The sprite AIs we wrap: the bosses, and the secondary sprites they spawn. The patcher
@@ -304,7 +326,7 @@ void CoopBossesFrame(void) {
 
     CoopBossHealth(l->enemyHealth);
     here = gSubGameMode1 == SUB_GAME_MODE_PLAYING && CoopBossHere();
-    l->bossHere = here;
+    l->bossHere = (here ? COOP_HERE_BOSS : 0) | (CoopSubSpritesHere() ? COOP_HERE_SUB_SPRITES : 0);
     st->rngFrom = FALSE;
     st->aimAtPartner = FALSE;
     if (!here || l->role == COOP_ROLE_ALONE) {

@@ -28,7 +28,7 @@ struct CoopSlot {
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 40
-#define COOP_SHARED_IDS 85 /* enemies.c's gCoopSharedIds: regular enemies and drops */
+#define COOP_SHARED_IDS 95 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 /* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
  * elevators, gates, event triggers or scenery. */
 #define COOP_SHARED_LIST(X, a) \
@@ -52,13 +52,17 @@ struct CoopSlot {
     X(PSPRITE_GAMET_BLUE_FOLLOWER, a) X(PSPRITE_GEEGA_LEADER, a) X(PSPRITE_GEEGA_FOLLOWER, a) \
     X(PSPRITE_ZEBBO_GREEN_LEADER, a) X(PSPRITE_ZEBBO_GREEN_FOLLOWER, a) X(PSPRITE_BARISTUTE_KRAID_UPPER, a) \
     X(PSPRITE_BARISTUTE_KRAID_LOWER, a) X(PSPRITE_WORKER_ROBOT, a) \
-    /* D57: Tourian's, Chozodia's waiting pirates and the eye doors (harness/tests/more_enemies.ts). Not
-     * the Imago larvae or tangle vines: they move by gSubSpriteData, which only a boss fight shares. */ \
+    /* D57, D58: Tourian's, Chozodia's waiting pirates, the eye doors, the Imago larvae and the tangle
+     * vines (harness/tests/more_enemies.ts; the last two move by gSubSpriteData: bosses.c CoopSubSpritesHere) */ \
     X(PSPRITE_METROID, a) X(PSPRITE_SPACE_PIRATE_WAITING1, a) X(PSPRITE_SPACE_PIRATE_WAITING2, a) \
     X(PSPRITE_SPACE_PIRATE_WAITING3, a) X(PSPRITE_IMAGO_LARVA_RIGHT_SIDE, a) X(PSPRITE_GADORA_KRAID, a) \
     X(PSPRITE_GADORA_RIDLEY, a) X(PSPRITE_CANNON, a) X(PSPRITE_CANNON2, a) X(PSPRITE_CANNON3, a) \
     X(PSPRITE_RINKA_MOTHER_BRAIN, a) X(PSPRITE_RINKA_MOTHER_BRAIN2, a) X(PSPRITE_RINKA_MOTHER_BRAIN3, a) \
-    X(PSPRITE_RINKA_MOTHER_BRAIN4, a) X(PSPRITE_RINKA_MOTHER_BRAIN5, a) X(PSPRITE_RINKA_MOTHER_BRAIN6, a)
+    X(PSPRITE_RINKA_MOTHER_BRAIN4, a) X(PSPRITE_RINKA_MOTHER_BRAIN5, a) X(PSPRITE_RINKA_MOTHER_BRAIN6, a) \
+    X(PSPRITE_IMAGO_LARVA_RIGHT, a) X(PSPRITE_IMAGO_LARVA_LEFT, a) X(PSPRITE_TANGLE_VINE_TALL, a) \
+    X(PSPRITE_TANGLE_VINE_MEDIUM, a) X(PSPRITE_TANGLE_VINE_CURVED, a) X(PSPRITE_TANGLE_VINE_SHORT, a) \
+    X(PSPRITE_TANGLE_VINE_RED_GARUTA, a) X(PSPRITE_TANGLE_VINE_GERUTA, a) X(PSPRITE_TANGLE_VINE_LARVA_RIGHT, a) \
+    X(PSPRITE_TANGLE_VINE_LARVA_LEFT, a)
 /* Bosses (bosses.c), Mother Brain's barriers included. */
 #define COOP_BOSS_LIST(X, a) \
     X(PSPRITE_KRAID, a) X(PSPRITE_RIDLEY, a) X(PSPRITE_MOTHER_BRAIN, a) X(PSPRITE_MECHA_RIDLEY, a) \
@@ -194,6 +198,7 @@ void CoopApplyHit(const u8* arg);
 boolu32 CoopBossId(u32 id);
 boolu32 CoopBossSlot(const struct SpriteData* all, u32 n);
 boolu32 CoopBossHere(void);
+boolu32 CoopSubSpritesHere(void);
 void CoopBossesReset(void);
 void CoopBossesFrame(void);
 void CoopBossHealth(u32 percent);

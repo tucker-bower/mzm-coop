@@ -42,6 +42,8 @@ enum CoopRole {
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
 #define COOP_OPT_LINKED (1 << 1)       /* a partner heard lately: L on the map goes to them (world.c) */
 #define COOP_OPT_SAVE_REFILL (1 << 2)  /* "Saving refills partner", with a partner linked: a station save fills both (save.c) */
+#define COOP_HERE_BOSS (1 << 0)        /* CoopLink.bossHere: a boss fight is on in this room */
+#define COOP_HERE_SUB_SPRITES (1 << 1) /* shared sprites here are placed from gSubSpriteData (D58) */
 #define COOP_SELF_BOSS (1 << 0)   /* a living boss is in this player's room (bosses.c) */
 #define COOP_SELF_DYING (1 << 1)  /* Samus is dying, or dead: from her last hit to the Game Over (revive.c) */
 #define COOP_SELF_FALLEN (1 << 2) /* her death has played out, and the host holds it (revive.c) */
@@ -200,7 +202,7 @@ struct CoopLink {
     u16 damageTaken;     /* percent: what hits take off Samus's energy (D36), by the host */
     u32 sharedMask;      /* bit n: sprite slot n holds a shared enemy, by the module each frame */
     u8 aggro;            /* percent: a boss's chance to switch target every few seconds (D36), by the host */
-    u8 bossHere;         /* 1: a boss fight is on in this room, by the module each frame */
+    u8 bossHere;         /* COOP_HERE_*: a boss fight, or shared sprites placed from gSubSpriteData, by the module each frame */
     u8 bossTarget;       /* an authority's: whose Samus its boss goes for (as CoopBossState), by the module */
     u8 deathHold;        /* COOP_DEATH_*, by the host each frame */
     u16 saveBg[8];       /* the saver's gBg0-3 X and Y, by the host with COOP_CMD_SAVE (save.c) */

@@ -47,4 +47,4 @@ The goal: *Metroid: Zero Mission* played together in the browser, feeling as if 
 - **Not yet played by hand** since enemies became shared.
 - **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect.
 - **Two players only** (D27).
-- **A few enemies are still each player's own:** the Imago larvae and tangle vines (multi-part, D57), the black Space Pirates, and the Ruins Test.
+- **A few enemies are still each player's own:** the black Space Pirates and the Ruins Test.
