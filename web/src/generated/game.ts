@@ -152,6 +152,7 @@ export const COOP_SNAP_BOSS = 1;
 export const COOP_STATE_AIMED = 232;
 export const COOP_STATE_BLOCKS = 262;
 export const COOP_STATE_BLOCKS_BROKEN_HERE = 278;
+export const COOP_STATE_DOWN_SCREENS = 302;
 export const COOP_STATE_ENEMY_AIMS = 286;
 export const COOP_STATE_ESCAPE_FAILED = 281;
 export const COOP_STATE_ESCAPE_SYNCS = 282;
@@ -391,6 +392,6 @@ export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x203fdc0;
-export const COOP_STATE_SIZE = 300;
+export const COOP_STATE_SIZE = 308;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ffd4;
+export const COOP_RAM_END = 0x203ffdc;

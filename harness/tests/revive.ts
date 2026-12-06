@@ -1,5 +1,6 @@
 // Death with a partner (D38, docs/design/revive.md), in real games: up beside your partner,
-// except in a boss fight, where you stay down until they win it.
+// except in a boss fight, where you stay down until they win it, at the game's Game Over
+// screen (D63), which takes no choice until then.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { needRom, linkedPair, warp, playing, placeSamus, sprites, G, Key, type Game } from "../lib.ts";
@@ -12,6 +13,7 @@ const gameOver = (g: Game) => g.read16(G.gMainGameMode) === G.GM_GAMEOVER;
 const room = (g: Game) => `${g.read8(G.gCurrentArea)}:${g.read8(G.gCurrentRoom)}`;
 const samus = (g: Game) => ({ x: g.read16(G.gSamusData + G.SD_X), y: g.read16(G.gSamusData + G.SD_Y) });
 const event = (g: Game, e: number) => (g.read8(G.gEventsTriggered + (e >> 3)) >> (e & 7)) & 1;
+const downScreens = (g: Game) => g.read16(G.COOP_STATE + G.COOP_STATE_DOWN_SCREENS);
 const kraid = (g: Game) => sprites(g).find((s) => s.id === G.PSPRITE_KRAID && !s.secondary);
 
 type Pair = Awaited<ReturnType<typeof linkedPair>>;
@@ -86,16 +88,23 @@ export const tests: Test[] = [
       warp(p.a.game, 1, 30, 0xff, () => p.step()); // Kraid: B is brought in (D35)
       until(p, () => playing(p.b.game) && room(p.b.game) === "1:30" && !p.a.together.held, 600);
       p.run(30);
+      // What A has now, and no save has: it must still be hers when she gets up.
+      p.a.game.write16(G.gEquipment + G.EQ_MAX_MISSILES, 30);
+      p.a.game.write16(G.gEquipment + G.EQ_CUR_MISSILES, 17);
       p.a.game.write16(G.gEquipment + G.EQ_CUR_ENERGY, 1);
       assert.ok(until(p, () => dying(p.a.game), 1800) >= 0, "Kraid killed A");
-      // Down for 15 s: no Game Over, no revive, and B's Kraid fights on.
+      // Down for 15 s: the Game Over screen, no revive, and B's Kraid fights on.
       const kx = kraid(p.b.game)!.y;
       let moved = false;
       for (let i = 0; i < 900; i++) {
-        p.step();
-        assert.ok(dying(p.a.game) && !gameOver(p.a.game), `A stays down (${i})`);
+        p.step(i % 20 < 4 ? Key.A | Key.Start : 0); // A's player presses away at it
+        assert.ok(dying(p.a.game) || gameOver(p.a.game), `A stays down (${i})`);
         if (kraid(p.b.game) && kraid(p.b.game)!.y !== kx) moved = true;
       }
+      assert.ok(gameOver(p.a.game), "A sees the Game Over screen");
+      assert.equal(downScreens(p.a.game), 1);
+      assert.ok(p.b.partnerPresence?.dying && p.b.partnerPresence.fallen, "and B's game knows A is down");
+      assert.ok(!p.b.partnerPresence?.valid, "not in play");
       assert.ok(playing(p.b.game), "B fights on");
       assert.ok(kraid(p.b.game), "Kraid is alive in B's game");
       assert.ok(moved || p.b.game.read16(G.gSubGameMode1) === G.SUB_GAME_MODE_PLAYING, "and moving");
@@ -109,17 +118,26 @@ export const tests: Test[] = [
       p.b.game.write16(at + G.SP_HEALTH, 0);
       p.b.game.write8(at + G.SP_PROPS, p.b.game.read8(at + G.SP_PROPS) | G.SP_PROPS_DESTROYED);
       p.b.game.write8(at + G.SP_POSE, G.SPRITE_POSE_DESTROYED);
-      const up = until(p, () => playing(p.a.game) && !dying(p.a.game), 3600, () => {
-        assert.ok(!gameOver(p.a.game), "never the Game Over");
+      const up = until(p, () => playing(p.a.game) && !dying(p.a.game) && !gameOver(p.a.game) && p.a.game.read8(G.COOP_STATE + G.COOP_STATE_REVIVES) > 0, 3600, () => {
         p.b.game.write16(G.gEquipment + G.EQ_CUR_ENERGY, maxEnergy(p.b.game)); // B survives the death throes
       });
       assert.ok(up > 0, "A got up once Kraid was dead");
       assert.equal(event(p.b.game, G.EVENT_KRAID_KILLED), 1, "B killed Kraid");
       assert.equal(event(p.a.game, G.EVENT_KRAID_KILLED), 1, "and it counts for A");
-      assert.equal(room(p.a.game), "1:30", "A is in Kraid's room");
+      until(p, () => playing(p.a.game), 600);
       p.run(30);
+      assert.equal(room(p.a.game), "1:30", "A is in Kraid's room");
+      const a = samus(p.a.game), b = samus(p.b.game);
+      assert.ok(Math.abs(a.x - b.x) <= 64 && Math.abs(a.y - b.y) <= 64, `beside B (${a.x},${a.y} vs ${b.x},${b.y})`);
       assert.ok(!kraid(p.a.game), "with no Kraid in it");
+      assert.equal(energy(p.a.game), maxEnergy(p.a.game), "full energy");
+      assert.equal(p.a.game.read16(G.gEquipment + G.EQ_CUR_MISSILES), 17, "and what she had: no save was loaded");
+      assert.equal(p.a.game.read16(G.gEquipment + G.EQ_MAX_MISSILES), 30);
       assert.equal(p.a.revive.stats.revived, 1);
+      p.run(60, Key.Right); // (a wall on the right, beside Kraid's spot)
+      const r = samus(p.a.game).x;
+      p.run(60, Key.Left);
+      assert.ok(playing(p.a.game) && (r !== a.x || samus(p.a.game).x !== r), "and she plays on");
       p.done();
     },
   },
@@ -135,10 +153,14 @@ export const tests: Test[] = [
       p.a.game.write16(G.gEquipment + G.EQ_CUR_ENERGY, 1);
       assert.ok(until(p, () => dying(p.a.game), 1800) >= 0, "Kraid killed A");
       p.run(300);
-      assert.ok(dying(p.a.game), "A is down, held");
+      assert.ok(gameOver(p.a.game) && downScreens(p.a.game) === 1, "A is down, held, at the Game Over screen");
       p.b.game.write16(G.gEquipment + G.EQ_CUR_ENERGY, 1);
       assert.ok(until(p, () => gameOver(p.a.game) && gameOver(p.b.game), 2400) >= 0, "both Game Overs");
       assert.match(p.a.notes.join(" "), /both down/);
+      // Now A's screen is the game's own: Continue loads her last save.
+      p.run(240);
+      assert.ok(until(p, () => p.a.game.read16(G.gMainGameMode) === G.GM_INGAME, 900, () => p.a.game.runFrame(Key.A)) >= 0,
+        "A continues");
       p.done();
     },
   },
@@ -152,8 +174,9 @@ export const tests: Test[] = [
       skreeKillsA(p);
       for (let i = 0; i < 900; i++) {
         p.step();
-        assert.ok(dying(p.a.game) && !gameOver(p.a.game), `A stays down (${i})`);
+        assert.ok(dying(p.a.game) || gameOver(p.a.game), `A stays down (${i})`);
       }
+      assert.ok(gameOver(p.a.game), "at the Game Over screen");
       assert.equal(p.a.revive.stats.revived, 0);
       assert.equal(room(p.a.game), "0:4");
       p.done();

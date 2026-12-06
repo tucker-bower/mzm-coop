@@ -28,7 +28,7 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 - **Bosses together.** Walk into a boss's room and your partner is brought in. Story scenes play for both of you at once.
 - **Escapes together.** One timer for both. The ship waits until you're both aboard, and if time runs out for one, it runs out for both.
 - **Warp to your partner.** On the map screen, press **L**.
-- **Falling.** You get back up beside your partner. In a boss fight you stay down until they win it. If you both fall, you continue from your last save.
+- **Falling.** You get back up beside your partner. In a boss fight you wait at the Game Over screen until they win it, then get up beside them with everything you had. If you both fall, you continue from your last save.
 - **Saves.** Saving at a station saves you both, there. Saves are kept in your browser as you play; **Your saves** on the main menu downloads them as `.sav` files or loads one in.
 
 ## Settings
@@ -59,7 +59,6 @@ Play goes directly between your two browsers. Some workplace, school and mobile 
 ## Known limitations
 
 - Two players only, and desktop browsers only for now.
-- While you're down you see a blank screen, not the fight.
 - Clearing your browser's site data deletes saves you haven't downloaded.
 
 What's being worked on: [docs/ROADMAP.md](docs/ROADMAP.md).

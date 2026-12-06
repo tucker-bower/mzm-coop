@@ -199,7 +199,7 @@ static void WritePresence(struct CoopLink* l) {
     struct CoopSamus* s = &l->self;
     u16 size;
 
-    s->valid = gSubGameMode1 == SUB_GAME_MODE_PLAYING;
+    s->valid = gMainGameMode == GM_INGAME && gSubGameMode1 == SUB_GAME_MODE_PLAYING; /* (not a Game Over's stage) */
     s->area = gCurrentArea;
     s->room = gCurrentRoom;
     s->onTop = gSamusOnTopOfBackgrounds;
@@ -228,6 +228,9 @@ void CoopFrame(void) {
     InitLink();
     CoopExtFastCode();
     l->frame++;
+    if (CoopLeaveDownScreen()) {
+        return; /* back from the Game Over screen: the in-game loop starts over */
+    }
     if (CoopGoFrame()) {
         WritePresence(l);
         return; /* going to the partner: their room is loading */
@@ -247,6 +250,19 @@ void CoopFrame(void) {
     CoopSaveFrame();
     CoopTrackPartnerMap();
     CoopProgressReport();
+    WritePresence(l);
+}
+
+/* The Game Over screen (revive.c): while down and held, presence still says so. */
+void CoopGameOverScreenFrame(void) {
+    struct CoopLink* l = &gCoopLink;
+
+    InitLink();
+    if (l->magic != COOP_MAGIC || !gCoopState.downScreen) {
+        return;
+    }
+    l->frame++;
+    CoopGameOverFrame();
     WritePresence(l);
 }
 

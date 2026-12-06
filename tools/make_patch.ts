@@ -71,6 +71,7 @@ function jumpTable(name: string, entries: number): number {
 const caseAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_INGAME;
 const demoAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_DEMO;
 const mapAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_MAP_SCREEN;
+const gameOverAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_GAMEOVER;
 const vblankAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGame").addr | 1);
 const vblankLoadAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGameLoad").addr | 1);
 const hooks: Hook[] = [
@@ -114,8 +115,16 @@ const hooks: Hook[] = [
     chain: need("gCoopMapCaseOriginal"),
     retail: word(mapAt),
   },
+  {
+    // The same switch's entry for GM_GAMEOVER: a held death's Game Over screen (revive.c, D63).
+    name: "gameover_frame",
+    at: gameOverAt,
+    value: need("CoopHookGameOverCase") & ~1,
+    chain: need("gCoopGameOverCaseOriginal"),
+    retail: word(gameOverAt),
+  },
 ];
-const FRAME_HOOKS = 4;
+const FRAME_HOOKS = 6;
 
 // Bosses (module/bosses.c). Words of the module, read from its bytes by symbol.
 const modWord = (a: number) => (mod[a - base] | (mod[a - base + 1] << 8) | (mod[a - base + 2] << 16) | (mod[a - base + 3] << 24)) >>> 0;

@@ -243,3 +243,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Agent-defaults:** four symbols, as alone (not scaled by the players); its lightning and hidden-symbol shots hurt whoever is hit, in their own game; the other player is moved into the reflection at the end (a scene, as a boss's scene brings both).
 - **Tested:** `ruins_test` (the pull, the guest starting it, a stuck Samus let go, the guest's symbols, either one stepping in). Each module piece is mutation-checked.
 
+**D63: Down in a boss fight: the Game Over screen** (Tucker, 2026-12-06; issue #2)
+- **Tucker:** while you're held down, you see the Game Over screen (instead of the blank end of your death).
+- **What:** after a second held (a boss fight, or revives off), the game goes on to its own Game Over screen, with its music. It takes no choice while you're held: Continue would load your last save. When your partner wins, the game goes back to play from memory, not from a save (the in-game loop's start with the game's "loading a file" flag, so Samus keeps her equipment and place): the room you fell in loads, then you go to your partner, full and briefly invincible. If your partner falls too, the screen is the game's own, and Continue loads your last save as before. A quick revive (no boss) still comes straight from the death. Module: `revive.c` (`CoopGameOverFrame`, `CoopLeaveDownScreen`), and a sixth frame hook, on agbmain's GM_GAMEOVER case.
+- **Agent-defaults:** a second held before the screen (a revive decided sooner skips it); the room you fell in loads before you go to your partner (two fades: the second is the revive's); presence says down and not in play while there.
+- **Tested:** `revive` (the screen shows and ignores A's buttons; B's game sees A down; up beside B with her missiles, from memory; both down: the screen is the game's own and Continue works). Mutation-checked.
+

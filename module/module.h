@@ -167,8 +167,18 @@ struct CoopState {
     u8 kraidRow;          /* Kraid's body palette row as last set here (a guest's: KraidBody) */
     u8 ruinsPlaced;       /* our Samus is set in place for the Ruins Test's suit (bosses.c) */
     u16 kraidBodies;      /* times a guest recoloured Kraid's body for the authority's hits (tests) */
+    /* revive.c: down, held, at the Game Over screen (D63) */
+    u8 downScreen;        /* our Game Over is a held death's: the partner fights on */
+    u8 leaveDownScreen;   /* back to play: the in-game loop starts over next frame */
+    u8 reviveAfterLoad;   /* then up beside the partner, once the room has loaded */
+    u8 heldFrames;        /* frames fallen and held, before the Game Over screen */
+    u16 downScreens;      /* times (tests) */
+    u16 pad4;
 };
 extern struct CoopState gCoopState;
+
+void CoopGameOverFrame(void);
+boolu32 CoopLeaveDownScreen(void);
 
 void CoopPowerBombWrite(struct CoopSamus* s);
 void CoopPowerBombFrame(void);

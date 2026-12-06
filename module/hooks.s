@@ -91,3 +91,19 @@ gCoopParticleOriginal:
     .global gCoopHpOriginal
 gCoopHpOriginal:
     .space 4 * 64
+
+@ The same switch's entry for GM_GAMEOVER: a held death's Game Over screen (revive.c, D63).
+    .global CoopHookGameOverCase
+    .thumb_func
+    .align 2
+CoopHookGameOverCase:
+    push {r2, r3}
+    bl CoopGameOverScreenFrame
+    pop {r2, r3}
+    ldr r0, gCoopGameOverCaseOriginal
+    mov pc, r0
+
+    .align 2
+    .global gCoopGameOverCaseOriginal
+gCoopGameOverCaseOriginal:
+    .word 0

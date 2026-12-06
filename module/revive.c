@@ -22,6 +22,8 @@
 #include "constants/samus.h"
 #include "structs/audio.h"
 #include "structs/bg_clip.h"
+#include "structs/color_effects.h"
+#include "structs/cutscene.h"
 #include "structs/connection.h"
 #include "structs/game_state.h"
 #include "structs/room.h"
@@ -38,6 +40,10 @@
 
 /* SamusDying goes to the Game Over when its timer reaches this. */
 #define DEATH_END 120
+/* Fallen and held this long, the Game Over screen shows (D63): a revive comes sooner. */
+#define HOLD_TO_GAME_OVER 60
+/* A gSubGameMode1 that GameOverHandler's switch has no case for: it does nothing. */
+#define GAME_OVER_IDLE 10
 /* Frames of invincibility on getting up (a hit right away would be unfair). */
 #define REVIVE_INVINCIBLE 120
 
@@ -90,6 +96,9 @@ static boolu32 Fallen(void) {
 }
 
 u32 CoopDeathFlags(void) {
+    if (gCoopState.downScreen) {
+        return COOP_SELF_DYING | COOP_SELF_FALLEN; /* at the Game Over screen, held */
+    }
     if (!Dying()) {
         return 0;
     }
@@ -141,29 +150,102 @@ static void Place(void) {
 /* Each frame, before the game's. TRUE: revived, and the room is loading. */
 boolu32 CoopReviveFrame(void) {
     struct CoopLink* l = &gCoopLink;
+    struct CoopState* st = &gCoopState;
     const struct CoopSamus* p = &l->partner;
 
     ShareBossEvents(p->bossEvents);
     CoopTrackPartner();
-    if (gCoopState.place && gSubGameMode1 == SUB_GAME_MODE_DOOR_TRANSITION) {
+    if (st->place && gSubGameMode1 == SUB_GAME_MODE_DOOR_TRANSITION) {
         Place();
     }
-    if (gCoopState.restartMusic && gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
+    if (st->restartMusic && gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
         if (gMusicInfo.musicTrack != gCurrentRoomEntry.musicTrack) { /* (the death changed it) */
             PlayMusic(gCurrentRoomEntry.musicTrack, 0);
         }
-        gCoopState.restartMusic = 0;
+        st->restartMusic = 0;
+    }
+    if (st->reviveAfterLoad && gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
+        /* Back from the Game Over screen, in the room we fell in: now beside the partner. */
+        st->reviveAfterLoad = FALSE;
+        if (p->valid && (l->options & COOP_OPT_LINKED)) {
+            Revive(p);
+            return TRUE;
+        }
     }
     if (!Dying() || l->deathHold == COOP_DEATH_GAME_OVER) {
+        st->heldFrames = 0;
         return FALSE;
     }
     if (l->deathHold == COOP_DEATH_REVIVE && Fallen() && p->valid) {
+        st->heldFrames = 0;
         Revive(p);
         return TRUE;
     }
-    /* Down, held: the death stays at its end (SamusDying's timer never reaches it). */
+    /* Down, held: the death stays at its end (SamusDying's timer never reaches it), and after
+     * a second, the game's Game Over screen shows while the partner fights on (D63). */
+    if (Fallen() && st->heldFrames < HOLD_TO_GAME_OVER) {
+        st->heldFrames++;
+    }
     if (gSamusData.timer >= DEATH_END) {
-        gSamusData.timer = DEATH_END - 1;
+        if (st->heldFrames >= HOLD_TO_GAME_OVER) {
+            st->downScreen = TRUE; /* the game goes to its Game Over this frame */
+            st->downScreens++;
+            st->heldFrames = 0;
+        } else {
+            gSamusData.timer = DEATH_END - 1;
+        }
     }
     return FALSE;
+}
+
+/* The Game Over screen, each frame before the game's (agbmain's GM_GAMEOVER case). While our
+ * death is held, the screen shows but takes no choice (Continue would load the last save).
+ * When the host says to get up (the partner won), the game goes back to its in-game loop,
+ * from the start, with everything in memory as it was: the room we fell in loads, and then
+ * we go to the partner. If the partner falls too, the screen is the game's own again. */
+void CoopGameOverFrame(void) {
+    struct CoopLink* l = &gCoopLink;
+    struct CoopState* st = &gCoopState;
+
+    if (!st->downScreen || st->leaveDownScreen) {
+        return;
+    }
+    if (l->deathHold == COOP_DEATH_REVIVE && l->partner.valid) {
+        gMainGameMode = GM_INGAME;
+        gSubGameMode1 = GAME_OVER_IDLE; /* the Game Over's own code does nothing this frame */
+        st->leaveDownScreen = TRUE;
+        return;
+    }
+    if (l->deathHold == COOP_DEATH_HOLD) {
+        gChangedInput = 0;
+        gButtonInput = 0;
+    }
+}
+
+/* The in-game loop's first frame after the Game Over screen (CoopFrame): start it over, as
+ * the game does on a load, and get up with full energy. TRUE: this frame is that. */
+boolu32 CoopLeaveDownScreen(void) {
+    struct CoopState* st = &gCoopState;
+
+    if (st->downScreen && !st->leaveDownScreen && gMainGameMode == GM_INGAME) {
+        st->downScreen = FALSE; /* the player chose Continue (both down): the game's own load */
+    }
+    if (!st->leaveDownScreen) {
+        return FALSE;
+    }
+    st->leaveDownScreen = FALSE;
+    st->downScreen = FALSE;
+    gSubGameMode1 = 0; /* InGameHandler's start: everything loads, as for a file... */
+    gSubGameMode3 = 0;
+    gIsLoadingFile = TRUE; /* ...but from memory: a load keeps Samus's equipment and place (SamusInit, RoomLoad) */
+    gColorFading.type = COLOR_FADING_CANCEL;
+    gCurrentCutscene = 0;
+    SamusSetPose(SPOSE_STANDING);
+    gSamusData.timer = 0;
+    gSamusData.invincibilityTimer = REVIVE_INVINCIBLE;
+    gEquipment.currentEnergy = gEquipment.maxEnergy;
+    gMonochromeBgFading = MONOCHROME_FADING_NONE;
+    st->reviveAfterLoad = TRUE;
+    st->restartMusic = TRUE;
+    return TRUE;
 }
