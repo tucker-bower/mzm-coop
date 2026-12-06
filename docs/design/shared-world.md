@@ -15,6 +15,11 @@
 - **Always on**, as in sotn-coop (its D190): two games that disagree about the world can't be played together.
 - **Catching up.** A partner who links late, or a file loaded later, gets the lot.
 
+- **Blocks** (D45):
+  - A block that never reforms (shot, bombed or missiled away for good), broken by either of you, is broken in both games: gone when you get to its room, or at once if you're in it.
+  - In a room you're both in, what either of you breaks, the other sees break, frame by frame, and blocks that reform come back in both. Arriving in your partner's room, you get it as it is, blocks broken and not yet reformed included.
+  - Hatches stay each game's own as they open and close around each Samus (opened ones are shared, above), except in a boss room, whose locked doors are the fight's.
+
 ## Design
 
 - **What's shared.** Each of these is a bit set in the game's memory that only ever fills up: a union, as progress is (D26).
@@ -35,6 +40,15 @@
   - **The private events.** The module masks them off, as does the host.
 - **Boss kills** were already shared through presence (D38); that stays. Deorem's position pair is now out of that list too.
 - **Test set-up.** A boss test now sets its story events in both files (`harness/fight.ts`), as the world would. With Ridley's event shared, the partner pulled into his room sees his scene, as a player would.
+
+### Blocks (D45)
+
+- **Never-reform blocks.** The game keeps them per area (512 bytes, from `gNeverReformBlocks`) as `(x, y)` pairs grouped under a `(0, room)` marker; `gNumberOfNeverReformBlocks` counts the groups' pairs. Blocks broken in the current room wait after the groups, and a door merges them into the room's group as its fade starts (`BlockShiftNeverReformBlocks`). Room loads take each listed block out of the room.
+  - **The host** (`web/src/link/never_reform.ts`) reads its game's lists twice a second, in play, and sends the partner the blocks they lack (`broken`). The partner's host sends each new one to its game (`COOP_CMD_BROKEN`), and again whenever a file starts.
+  - **The module** (`module/broken_blocks.c`) puts each in as the game would: into its room's group, or a new group for a room with none, or, for the room Samus is in, after the groups, as the game stores one, and takes it out of the room now (the whole 2 × 2 for a square's corner). Repeats change nothing; a full list takes no more.
+  - **Our warps merge too.** Revives, pulls and going to your partner load a room without a door's fade, so the blocks broken before one were filed under the next room. `CoopWarp` now merges first, as the fade does.
+- **Live cells** (`web/src/link/room_blocks.ts`). While both players are in one room and in play, each host compares its room's background 1 and clipdata maps with the last frame's and sends the cells that changed (`cells`). The partner's host sends its game the ones that differ (`COOP_CMD_BLOCK`), and takes them as its own game's, so they aren't sent back, also while they wait to go in. A crumbling or reforming block's frames go across as they happen. Outside boss rooms, hatch cells are left out on both sides.
+- **Arriving.** A room's guest now asks for its blocks in every room, not only boss rooms (D42), and gets the room as its authority has it.
 
 ## Acceptance criteria
 
@@ -57,6 +71,15 @@ Tested in `harness/tests/world.ts` with real games:
   - the private events are the ones listed;
   - the hatch table's size is the game's.
 
+Blocks, in `harness/tests/blocks.ts`:
+- A breaks a never-reform block in a room B isn't in. B's list for that room is A's within a second, and the block is gone when B comes in. After A leaves and comes back, the two lists are the same, nothing twice.
+- In a shared room, B's block breaks within 3 frames of A's (not at the next list read), the rooms are the same after, and it's in B's list.
+- In a shared room, a reforming block A shoots breaks in B's, and reforms in both.
+- The module's list: a block into its room's group (not the last group), a new group, repeats ignored, the room Samus is in (gone at once, a 2 × 2 by its corner, merged once as she leaves), and all of them gone on coming in.
+- Unit tests: cells go once, not while not in play or alone, nothing from while the partner was away, the partner's not sent back on the way in or once in, hatch cells out but in boss rooms, the guest asks once; lists read with the waiting ones in the current area only; sent once, not what the partner told us, given again at a file start; both messages checked from the wire and fit one message.
+
+Mutation-checked (blocks): each of those, and the warp's merge.
+
 Mutation-checked:
 - the minimap redraw and its trigger
 - the private mask
@@ -67,6 +90,6 @@ Mutation-checked:
 
 ## Known gaps
 
-- **Not live in the room for events.** A switch your partner flips (the ziplines) takes effect when a room that checks it loads, not in the room you're both in. sotn-coop mirrors the room's tiles live (its D63); here a late arrival in a boss room gets its blocks (D42), and hatches open live.
-- **Blocks that never reform** (shot and bombed for good) aren't shared yet. The game keeps them in a per-area list with room markers that it compacts at area changes, not a bit set.
+- **Not live in the room for events.** A switch your partner flips (the ziplines) takes effect when a room that checks it loads, not in the room you're both in. The room's blocks are live (D45).
+- **Breaking is shown, not played:** a block your partner breaks in your room changes tile by tile as theirs does, but your game plays no sound or particles for it.
 - **Escapes** aren't shared yet (M6).

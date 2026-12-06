@@ -17,7 +17,7 @@ const ADDRESSES = [
   "gItemsCollected", "gNumberOfItemsCollected", "gSpriteData", "gSpritesetSpritesId",
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",
-  "gBgPointersAndDimensions", "gTilemapAndClipPointers", "sAreaDoorsPointers", "gSubGameMode3",
+  "gBgPointersAndDimensions", "gTilemapAndClipPointers", "gNumberOfNeverReformBlocks", "sAreaDoorsPointers", "gSubGameMode3",
   "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot", "gEventsTriggered", "gCurrentCutscene", "gFrameCounter16Bit", "gFrameCounter8Bit", "sPrimarySpriteStats",
 ];
 

@@ -105,6 +105,8 @@ struct CoopState {
     u8 partnerMapX;     /* their map tile */
     u8 partnerMapY;
     u16 mapIcons;       /* frames the partner's icon was drawn on the map (tests) */
+    u16 neverReform;    /* the partner's never-reform blocks put in this game's lists (tests) */
+    u16 blocksBrokenHere; /* of those, broken in the room Samus is in (tests) */
 };
 extern struct CoopState gCoopState;
 
@@ -152,6 +154,7 @@ boolu32 CoopGoFrame(void);
 void CoopSetBlock(const u8* arg);
 void CoopWorldBits(const u8* arg);
 void CoopWorldFrame(void);
+void CoopNeverReform(const u8* arg);
 void CoopTrackPartnerMap(void);
 void CoopMapPartnerDraw(void);
 u32 CoopRoomDoor(u32 area, u32 room);

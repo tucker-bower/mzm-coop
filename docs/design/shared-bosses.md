@@ -37,7 +37,7 @@
 ### A boss room's blocks (D42)
 
 A fight changes its room: Ridley's doors and floor, the Acid Worm's pit, Deorem's walls. A partner who comes in after the fight started (going to their partner from the map, D40, or back after stepping out) loads the room as it was.
-- **Who asks.** On their first frame in a boss room as its guest, a player's host asks the room's authority for its blocks (`blocks?`).
+- **Who asks.** On their first frame in the partner's room as its guest, a player's host asks the room's authority for its blocks (`blocks?`). Since D45 that's every room, and while both are there each room's changes go across live ([shared world](shared-world.md#blocks-d45)).
 - **The answer.** The authority's host reads its game's background 1 and clipdata maps and sends them (`blocks`, 2048 cells a message).
 - **Only what differs.** The guest's host compares them with its own game's maps, and sends its game each block that differs (`COOP_CMD_BLOCK`). The module sets it with the game's own setters, which redraw it if it's on screen (`module/world.c`).
 - **Players who came in together** (D35) have the same room, so nothing differs.

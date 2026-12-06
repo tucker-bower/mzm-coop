@@ -12,6 +12,7 @@ import { JointSave, type SavedMsg } from "./joint_save.ts";
 import { GoToPartner } from "./go.ts";
 import { RoomBlocks, type BlocksMessage } from "./room_blocks.ts";
 import { SharedWorld, type WorldMsg } from "./world.ts";
+import { NeverReform, type BrokenMsg } from "./never_reform.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -58,6 +59,8 @@ export class CoopHost {
   readonly blocks = new RoomBlocks();
   /** The story's events, the map, map stations, hatches (D43): one world for both. */
   readonly world = new SharedWorld();
+  /** Blocks that never reform (D45): broken in one, broken in both. */
+  readonly broken = new NeverReform();
   /** What came with the partner's latest presence: frames in their room, and the senior's verdict. */
   private partnerRoomAge = 0;
   private partnerVerdict = 0;
@@ -101,6 +104,9 @@ export class CoopHost {
     this.world.send = (m) => {
       if (this.link?.open) this.link.sendReliable(m);
     };
+    this.broken.send = (m) => {
+      if (this.link?.open) this.link.sendReliable(m);
+    };
   }
 
   attach(link: Link): void {
@@ -111,6 +117,7 @@ export class CoopHost {
     this.jointSave.newLink();
     this.blocks.newLink();
     this.world.newLink();
+    this.broken.newLink();
     link.onFast = (d) => this.receiveFast(d);
     link.onReliable = (m) => {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
@@ -120,7 +127,8 @@ export class CoopHost {
       if (m.t === "pull" || m.t === "pulled") this.together.receive(m as TogetherMsg);
       if (m.t === "saved") this.jointSave.receive(m as SavedMsg);
       if (m.t === "world") this.world.receive(m as WorldMsg, this.mailbox);
-      if (m.t === "blocks?" || m.t === "blocks") this.blocks.receive(m as BlocksMessage, this.game, this.mailbox, this.self());
+      if (m.t === "broken") this.broken.receive(m as BrokenMsg, this.mailbox);
+      if (m.t === "blocks?" || m.t === "blocks" || m.t === "cells") this.blocks.receive(m as BlocksMessage, this.game, this.mailbox, this.self());
       this.onReliable(m);
     };
     // Catch the partner up on everything this game has (idempotent on their side).
@@ -168,6 +176,7 @@ export class CoopHost {
       const events = this.mailbox.events();
       this.progress.step(this.mailbox, this.game.read16(gMainGameMode), this.rules, events);
       this.world.step(this.game, this.mailbox, this.game.read16(gMainGameMode), !!this.link?.open);
+      this.broken.step(this.game, this.mailbox, this.game.read16(gMainGameMode), this.playing(), !!this.link?.open);
       for (const ev of events) {
         this.enemies.event(ev);
         this.jointSave.event(ev);
@@ -209,7 +218,8 @@ export class CoopHost {
       this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
         enemyHealth(this.rules, this.players()));
       this.mailbox.setChallenge(this.rules.damageTaken ?? 100, this.rules.aggro ?? 50);
-      this.blocks.step(me, partner, this.enemies.role);
+      this.blocks.step(this.game, me, partner, this.enemies.role,
+        this.playing());
     }
   }
 
@@ -243,6 +253,11 @@ export class CoopHost {
   }
 
   /** This player's own presence, decoded (for the finder and tests). */
+  /** Whether this game is in play (not paused, not between rooms). */
+  private playing(): boolean {
+    return this.game.read16(gMainGameMode) === G.GM_INGAME && this.game.read8(G.gSubGameMode1) === G.SUB_GAME_MODE_PLAYING;
+  }
+
   self(): Presence {
     return this.mailbox.presence(this.mailbox.readSelf());
   }

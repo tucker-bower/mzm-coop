@@ -180,6 +180,9 @@ static void RunCommands(void) {
             case COOP_CMD_WORLD:
                 CoopWorldBits(m->arg);
                 break;
+            case COOP_CMD_BROKEN:
+                CoopNeverReform(m->arg);
+                break;
             case COOP_CMD_SAVE:
                 if (!CoopJointSave(m->arg)) {
                     return; /* our own save is under way: next frame */

@@ -13,7 +13,8 @@ import type { Presence } from "../../web/src/link/mailbox.ts";
 import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
 import { Together, WAIT, type TogetherMsg, type Now } from "../../web/src/link/together.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
-import { RoomBlocks, BLOCKS_PER_MSG, type BlocksMsg } from "../../web/src/link/room_blocks.ts";
+import { RoomBlocks, BLOCKS_PER_MSG, CELLS_PER_MSG, type BlocksMsg, type BlocksMessage, type CellsMsg } from "../../web/src/link/room_blocks.ts";
+import { readBroken, NeverReform, BROKEN_PER_MSG, type BrokenMsg } from "../../web/src/link/never_reform.ts";
 import { KINDS, PRIVATE_EVENTS } from "../../web/src/link/world.ts";
 import type { Game } from "../../web/src/core.ts";
 import type { Mailbox } from "../../web/src/link/mailbox.ts";
@@ -578,6 +579,128 @@ export const tests: Test[] = [
       assert.ok(JSON.stringify({ t: "world", w: all.map(([k, i]) => [k, i, 0xffffffff]) }).length < 16 * 1024);
       for (const e of [G.EVENT_EASY, G.EVENT_HARD, G.EVENT_DEOREM_FIRST, G.EVENT_DEOREM_SECOND]) assert.ok(PRIVATE_EVENTS & (1 << e));
       assert.equal(PRIVATE_EVENTS & (1 << G.EVENT_ZIPLINES_ACTIVATED % 32), 0);
+    },
+  },
+  {
+    name: "live room blocks (D45): changes go out once, the partner's aren't sent back, and hatches are each game's own",
+    async run() {
+      // A fake game whose room (4 × 2 blocks) can change between frames.
+      const mem = new Map<number, number>();
+      const w16 = (a: number, v: number) => { mem.set(a, v & 0xff); mem.set(a + 1, (v >> 8) & 0xff); };
+      const w32 = (a: number, v: number) => { w16(a, v & 0xffff); w16(a + 2, v >>> 16); };
+      const fake = () => {
+        const m = new Map(mem);
+        const r8 = (a: number) => m.get(a) ?? 0;
+        const g = {
+          read8: r8,
+          read16: (a: number) => r8(a) | (r8(a + 1) << 8),
+          read32: (a: number) => (r8(a) | (r8(a + 1) << 8) | (r8(a + 2) << 16) | (r8(a + 3) << 24)) >>> 0,
+          readBytes: (a: number, n: number) => Uint8Array.from({ length: n }, (_, i) => r8(a + i)),
+        };
+        return g as unknown as Game;
+      };
+      const P = G.gBgPointersAndDimensions;
+      w32(P + 8, 0x02010000); w16(P + 12, 4); w16(P + 14, 2);
+      w32(P + 24, 0x02020000); w16(P + 28, 4); w16(P + 30, 2);
+      const cell = (i: number, bg1: number, clip: number) => { w16(0x02010000 + 2 * i, bg1); w16(0x02020000 + 2 * i, clip); };
+      for (let i = 0; i < 8; i++) cell(i, 5, 0x10);
+      // A hatch at (3, 0): cells 3 and 7 (its 4 tall run off the room).
+      mem.set(G.gHatchData, 1); mem.set(G.gHatchData + G.HATCH_X, 3); mem.set(G.gHatchData + G.HATCH_Y, 0);
+      const me = { valid: true, area: 0, room: 4, boss: false } as Presence;
+      const sent: BlocksMessage[] = [];
+      const cmds: number[][] = [];
+      const mailbox = { command: (...a: number[]) => cmds.push(a) } as unknown as Mailbox;
+      const b = new RoomBlocks();
+      b.send = (m) => sent.push(JSON.parse(JSON.stringify(m)));
+      b.step(fake(), me, null, G.COOP_ROLE_AUTHORITY, true);
+      cell(1, 0, 0);
+      b.step(fake(), me, null, G.COOP_ROLE_AUTHORITY, true);
+      assert.equal(sent.length, 0, "alone: nothing");
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.equal(sent.length, 0, "the partner arrives: the room as it is now, nothing sent");
+      cell(2, 0, 0);
+      cell(3, 9, 9); // the hatch
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, false);
+      assert.equal(sent.length, 0, "not in play: not yet");
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.deepEqual(sent, [{ t: "cells", a: [0, 4], c: [2, 0, 0] }], "block 2, not the hatch");
+      assert.ok(parseReliable(JSON.stringify(sent[0])), "valid from the wire");
+      sent.length = 0;
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.equal(sent.length, 0, "once");
+      // The partner's: to the game; not sent back while on its way, nor once it's in.
+      b.receive({ t: "cells", a: [0, 4], c: [5, 7, 0x20, 7, 1, 1, 6, 5, 0x10] }, fake(), mailbox, me);
+      assert.deepEqual(cmds, [[G.COOP_CMD_BLOCK, 1, 1, 7, 0, 0x20, 0, 4]], "block 5 only: 7 is the hatch's, 6 is already so");
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.equal(sent.length, 0, "on its way: not ours");
+      cell(5, 7, 0x20);
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.equal(sent.length, 0, "in: ours, not a change");
+      cell(5, 0, 0);
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.deepEqual(sent, [{ t: "cells", a: [0, 4], c: [5, 0, 0] }], "a change of ours after it is sent");
+      // The partner leaves, a block changes, they're back: the room as it is then (their host asks).
+      sent.length = 0;
+      b.step(fake(), me, { ...me, room: 5 }, G.COOP_ROLE_AUTHORITY, true);
+      cell(0, 0, 0);
+      b.step(fake(), me, { ...me, room: 5 }, G.COOP_ROLE_AUTHORITY, true);
+      b.step(fake(), me, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.equal(sent.length, 0, "nothing from while they were away");
+      // In a boss room the doors are the fight's: the hatch's cells go too.
+      sent.length = 0;
+      cell(3, 1, 1);
+      b.step(fake(), { ...me, boss: true }, me, G.COOP_ROLE_AUTHORITY, true);
+      assert.deepEqual(sent, [{ t: "cells", a: [0, 4], c: [3, 1, 1] }]);
+      // A guest asks once a room, outside boss rooms too.
+      const g = new RoomBlocks();
+      g.send = (m) => sent.push(m);
+      sent.length = 0;
+      g.step(fake(), me, me, G.COOP_ROLE_GUEST, true);
+      g.step(fake(), me, me, G.COOP_ROLE_GUEST, true);
+      assert.deepEqual(sent, [{ t: "blocks?", a: [0, 4] }]);
+      // From the wire.
+      const ok = (m: unknown) => parseReliable(JSON.stringify(m)) !== null;
+      const cells: CellsMsg = { t: "cells", a: [0, 4], c: Array.from({ length: 3 * CELLS_PER_MSG }, () => 0xffff) };
+      assert.ok(ok(cells) && JSON.stringify(cells).length < 16 * 1024, "a full message fits");
+      assert.ok(!ok({ ...cells, c: [...cells.c, 1, 2, 3] }) && !ok({ ...cells, c: [1, 2] }) && !ok({ ...cells, c: [1, 2, 0x10000] }));
+    },
+  },
+  {
+    name: "never-reform blocks (D45): read from the game's lists, sent once, and checked from the wire",
+    async run() {
+      // Area 0: room 3's group (7, 56), (8, 56); room 5's (2, 2); then, broken in room 9 (Samus's), (4, 4).
+      const mem = new Map<number, number>();
+      [0, 3, 7, 56, 8, 56, 0, 5, 2, 2, 4, 4].forEach((v, i) => mem.set(G.NEVER_REFORM_LISTS + i, v));
+      for (let i = 12; i < G.NEVER_REFORM_SIZE * G.WORLD_AREAS; i++) mem.set(G.NEVER_REFORM_LISTS + i, 0xff);
+      mem.set(G.gNumberOfNeverReformBlocks, 5);
+      mem.set(G.gCurrentArea, 0);
+      mem.set(G.gCurrentRoom, 9);
+      const r8 = (a: number) => mem.get(a) ?? 0;
+      const game = { read8: r8, readBytes: (a: number, n: number) => Uint8Array.from({ length: n }, (_, i) => r8(a + i)) } as unknown as Game;
+      assert.deepEqual(readBroken(game), [[0, 3, 7, 56], [0, 3, 8, 56], [0, 5, 2, 2], [0, 9, 4, 4]]);
+      mem.set(G.gCurrentArea, 1);
+      assert.deepEqual(readBroken(game).length, 3, "the waiting ones are the current area's only");
+      mem.set(G.gCurrentArea, 0);
+      const sent: BrokenMsg[] = [];
+      const cmds: number[][] = [];
+      const mailbox = { command: (...a: number[]) => cmds.push(a) } as unknown as Mailbox;
+      const n = new NeverReform();
+      n.send = (m) => sent.push(m);
+      n.newLink();
+      n.receive({ t: "broken", b: [[0, 5, 2, 2], [1, 2, 3, 4]] }, mailbox);
+      assert.deepEqual(cmds, [[G.COOP_CMD_BROKEN, 0, 5, 2, 2], [G.COOP_CMD_BROKEN, 1, 2, 3, 4]]);
+      n.step(game, mailbox, G.GM_INGAME, true, true);
+      assert.deepEqual(sent.map((m) => m.b), [[[0, 3, 7, 56], [0, 3, 8, 56], [0, 9, 4, 4]]], "not what they told us");
+      for (let i = 0; i < 30; i++) n.step(game, mailbox, G.GM_INGAME, true, true);
+      assert.equal(sent.length, 1, "once");
+      cmds.length = 0;
+      n.step(game, mailbox, G.GM_FILE_SELECT, false, true);
+      n.step(game, mailbox, G.GM_INGAME, false, true);
+      assert.equal(cmds.length, 2, "a file starts: the partner's again");
+      const ok = (b: unknown) => parseReliable(JSON.stringify({ t: "broken", b })) !== null;
+      assert.ok(ok([[6, 255, 1, 1]]));
+      assert.ok(!ok([[7, 0, 1, 1]]) && !ok([[0, 0, 0, 1]]) && !ok([[0, 0, 1, 256]]) && !ok([[0, 0, 1]]));
+      assert.ok(JSON.stringify({ t: "broken", b: Array.from({ length: BROKEN_PER_MSG }, () => [6, 255, 255, 255]) }).length < 16 * 1024);
     },
   },
 ];

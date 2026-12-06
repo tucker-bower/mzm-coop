@@ -144,3 +144,10 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **What.** On the map of their area, Samus's head marks your partner's tile, tinted blue, shown while yours blinks off, as sotn-coop draws the partner's cursor half a blink out of phase. Not on the world map (its icons are areas) or the status screen.
 - **How.** The module works out their tile as the game does Samus's own, from presence. Options for drawing: hook the pause screen's sprite pass (a patch in a long function), or write a hardware sprite from the map-screen hook, which runs after vblank's copy. Chosen: the second; the last sprite slot, which the pause screen never reaches, and the one palette row the map doesn't use (a test checks it).
 - COOP_VERSION 16.
+
+**D45: Blocks are shared: the ones that never reform, and a shared room's live** (the README's world and live-refresh goals, sotn-coop's D21 and D63; agent, 2026-12-05; [design](design/shared-world.md#blocks-d45))
+- **Never-reform blocks.** The game's list per area isn't a bit set: pairs under room markers, with the current room's waiting at the end. Options: hook the game's store and send each (a call-site patch), or read the lists from the host (D25: reads and the mailbox). Chosen: the host reads; the module inserts the game's way, and breaks the block now if Samus is in its room.
+- **Live blocks.** Options: send each break as an event (needs hooks in every breaking path: shots, bombs, speed, crumbling, reforming), or compare the room's maps each frame (sotn-coop's D63 mirrors its room tilemap). Chosen: compare, on the host, while both are in the room. It catches everything, frames of the crumble included. Hatch cells stay each game's (each runs its own hatches), except in boss rooms.
+- **Arriving** in the partner's room now gets its blocks in every room, not only boss rooms (D42).
+- **Found on the way:** our warps (revives, pulls, going to the partner) skipped the door fade's merge of the room's broken blocks, so they were filed under the next room; `CoopWarp` merges first now.
+- PROTOCOL 11, COOP_VERSION 17.

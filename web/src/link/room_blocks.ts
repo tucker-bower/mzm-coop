@@ -1,9 +1,13 @@
-// A boss room's blocks (D42): a fight changes its room (the Acid Worm's pit floor, Deorem's
-// walls). A partner who arrives mid-fight (going to their partner from the map, D40) loaded
-// the room as it was. So the late one, the room's guest, asks its authority for the room's
-// blocks; the authority sends its background and clipdata maps; the guest's host sends the
-// blocks that differ to its game (COOP_CMD_BLOCK, module/world.c). Players who come in
-// together (D35) have the same room, and nothing differs.
+// A shared room's blocks (D42, D45). Players in one room see the same blocks:
+// - Arriving: a room changes as it's played (a fight's walls and floor, blocks shot and not
+//   yet reformed). The late one, the room's guest, asks its authority for the room's blocks;
+//   the authority sends its background and clipdata maps; the guest's host sends its game the
+//   blocks that differ (COOP_CMD_BLOCK, module/world.c).
+// - Live, while both are there: each host compares its room's maps with the last frame's and
+//   sends the cells that changed (a block shot, crumbling, reforming); the partner's host sends
+//   them to its game. A cell set from the partner is taken as this game's, so it isn't sent back.
+// Hatches are each game's own (they open and close as each Samus passes), except in a boss
+// room, whose locked doors are the fight's.
 import type { Game } from "../core.ts";
 import type { Mailbox, Presence } from "./mailbox.ts";
 import * as G from "../generated/game.ts";
@@ -24,7 +28,17 @@ export interface BlocksMsg {
   bg1: string;
   clip: string;
 }
-export type BlocksMessage = BlocksAsk | BlocksMsg;
+/** Cells that changed in the sender's room this frame: [cell, bg1, clipdata] for each. */
+export interface CellsMsg {
+  t: "cells";
+  a: number[];
+  c: number[];
+}
+export type BlocksMessage = BlocksAsk | BlocksMsg | CellsMsg;
+/** Cells in one live message: a block shot is 1 to 4, a power bomb's blast some dozens. */
+export const CELLS_PER_MSG = 512;
+/** How long a cell from the partner may take to reach this game (the commands wait for play). */
+const PENDING_FRAMES = 120;
 
 /** Cells in one message: 2 maps × 2 bytes each, in base64, keep it under 16 KB. */
 export const BLOCKS_PER_MSG = 2048;
@@ -67,37 +81,113 @@ export const fromB64 = (s: string): Uint16Array | null => {
   }
 };
 
+/** The cells of this room's hatches (each 1 × 4): each game's own. */
+export function hatchCells(game: Game, w: number): Set<number> {
+  const out = new Set<number>();
+  for (let i = 0; i < G.HATCH_SLOTS; i++) {
+    const at = G.gHatchData + i * G.HATCH_SIZE;
+    if (!(game.read8(at) & 1)) continue;
+    const x = game.read8(at + G.HATCH_X), y = game.read8(at + G.HATCH_Y);
+    for (let j = 0; j < 4; j++) out.add((y + j) * w + x);
+  }
+  return out;
+}
+
 export class RoomBlocks {
   send: (m: BlocksMessage) => void = () => {};
-  stats = { asked: 0, answered: 0, set: 0 };
+  stats = { asked: 0, answered: 0, set: 0, sentCells: 0 };
   /** The room this game is in (area << 8 | room), and whether it has asked there. */
   private roomKey = -1;
   private asked = false;
+  /** This room's maps as last sent or set, while the partner is here too. */
+  private last: RoomMaps | null = null;
+  /** Cells sent to this game from the partner's and not yet in it: not ours to send. */
+  private pending = new Map<number, number>();
 
   newLink(): void {
     this.asked = false;
+    this.last = null;
   }
 
-  /** Each frame: the late one in a boss room asks for its blocks. */
-  step(me: Presence, partner: Presence | null, role: number): void {
+  /** Each frame: the late one asks for the room's blocks; both send what changed. */
+  step(game: Game, me: Presence, partner: Presence | null, role: number, playing: boolean): void {
     if (!me.valid) return;
     const key = (me.area << 8) | me.room;
     if (key !== this.roomKey) {
       this.roomKey = key;
       this.asked = false;
+      this.last = null;
+      this.pending.clear();
     }
-    if (this.asked || role !== G.COOP_ROLE_GUEST || !partner?.valid || !partner.boss) return;
-    if (partner.area !== me.area || partner.room !== me.room) return;
-    this.asked = true;
-    this.stats.asked++;
-    this.send({ t: "blocks?", a: [me.area, me.room] });
+    if (!partner?.valid || partner.area !== me.area || partner.room !== me.room) {
+      this.last = null;
+      return;
+    }
+    if (!this.asked && role === G.COOP_ROLE_GUEST) {
+      this.asked = true;
+      this.stats.asked++;
+      this.send({ t: "blocks?", a: [me.area, me.room] });
+    }
+    if (!playing) return;
+    const maps = readMaps(game);
+    if (!maps) return;
+    const last = this.last;
+    this.last = maps;
+    if (!last || last.w !== maps.w || last.h !== maps.h) return;
+    const hatches = me.boss ? null : hatchCells(game, maps.w);
+    let c: number[] = [];
+    for (const [i, left] of this.pending) {
+      // The partner's, on its way in: in, it's this game's; not yet, it's not a change of ours.
+      if (maps.bg1[i] === last.bg1[i] && maps.clip[i] === last.clip[i]) this.pending.delete(i);
+      else if (left > 1) {
+        this.pending.set(i, left - 1);
+        maps.bg1[i] = last.bg1[i];
+        maps.clip[i] = last.clip[i];
+      } else this.pending.delete(i);
+    }
+    for (let i = 0; i < maps.bg1.length; i++) {
+      if (maps.bg1[i] === last.bg1[i] && maps.clip[i] === last.clip[i]) continue;
+      if (hatches?.has(i)) continue;
+      c.push(i, maps.bg1[i], maps.clip[i]);
+      if (c.length === CELLS_PER_MSG * 3) {
+        this.sendCells(me, c);
+        c = [];
+      }
+    }
+    if (c.length) this.sendCells(me, c);
   }
 
-  /** The partner's question (answered with this game's maps, if it's in that room) or answer. */
+  private sendCells(me: Presence, c: number[]): void {
+    this.stats.sentCells += c.length / 3;
+    this.send({ t: "cells", a: [me.area, me.room], c });
+  }
+
+  /** A cell from the partner: to this game, if it differs, and taken as ours. */
+  private set(mailbox: Mailbox, maps: RoomMaps, room: number, c: number, bg1: number, clip: number): void {
+    if (this.last && this.last.w === maps.w && this.last.h === maps.h) {
+      this.last.bg1[c] = bg1;
+      this.last.clip[c] = clip;
+    }
+    if (bg1 === maps.bg1[c] && clip === maps.clip[c]) return;
+    this.pending.set(c, PENDING_FRAMES);
+    const x = c % maps.w, y = Math.floor(c / maps.w);
+    if (x > 255 || y > 255) return;
+    mailbox.command(G.COOP_CMD_BLOCK, x, y, bg1 & 0xff, bg1 >> 8, clip & 0xff, clip >> 8, room);
+    this.stats.set++;
+  }
+
+  /** The partner's question (answered with this game's maps, if it's in that room), answer or cells. */
   receive(m: BlocksMessage, game: Game, mailbox: Mailbox, me: Presence | null): void {
     if (!me?.valid || m.a[0] !== me.area || m.a[1] !== me.room) return;
     const maps = readMaps(game);
     if (!maps) return;
+    if (m.t === "cells") {
+      const hatches = me.boss ? null : hatchCells(game, maps.w);
+      for (let i = 0; i + 2 < m.c.length; i += 3) {
+        if (m.c[i] < maps.bg1.length && !hatches?.has(m.c[i])) this.set(mailbox, maps, me.room, m.c[i], m.c[i + 1], m.c[i + 2]);
+      }
+      return;
+    }
     if (m.t === "blocks?") {
       this.stats.answered++;
       for (let at = 0; at < maps.w * maps.h; at += BLOCKS_PER_MSG) {
@@ -110,13 +200,9 @@ export class RoomBlocks {
     if (m.w !== maps.w || m.h !== maps.h) return;
     const bg1 = fromB64(m.bg1), clip = fromB64(m.clip);
     if (!bg1 || !clip || bg1.length !== clip.length || m.at + bg1.length > maps.w * maps.h) return;
+    const hatches = me.boss ? null : hatchCells(game, maps.w);
     for (let i = 0; i < bg1.length; i++) {
-      const c = m.at + i;
-      if (bg1[i] === maps.bg1[c] && clip[i] === maps.clip[c]) continue;
-      const x = c % maps.w, y = Math.floor(c / maps.w);
-      if (x > 255 || y > 255) continue;
-      mailbox.command(G.COOP_CMD_BLOCK, x, y, bg1[i] & 0xff, bg1[i] >> 8, clip[i] & 0xff, clip[i] >> 8, me.room);
-      this.stats.set++;
+      if (!hatches?.has(m.at + i)) this.set(mailbox, maps, me.room, m.at + i, bg1[i], clip[i]);
     }
   }
 }

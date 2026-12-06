@@ -14,6 +14,7 @@
  * A partner who arrives mid-fight loaded the room as it was, so their host asks the room's
  * authority for its blocks and sends those that differ here (COOP_CMD_BLOCK). */
 #include "module.h"
+#include "block.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
@@ -85,6 +86,11 @@ void CoopWarp(const u8* arg) {
             return;
         }
         room = ((const struct Door*) ((const u8*) sAreaDoorsPointers[area] + door * COOP_DOOR_STRIDE))->sourceRoom;
+    }
+    /* As a door does as it starts its fade: the blocks broken here for good join this room's
+     * group, before the room changes (D45). In play the area before is the area. */
+    if (gAreaBeforeTransition == gCurrentArea && gCurrentArea < MAX_AMOUNT_OF_AREAS) {
+        BlockShiftNeverReformBlocks();
     }
     gCurrentArea = area;
     gCurrentRoom = room;
