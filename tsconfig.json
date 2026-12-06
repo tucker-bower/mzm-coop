@@ -10,7 +10,8 @@
     "verbatimModuleSyntax": true,
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": ["node"],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "resolveJsonModule": true
   },
   "include": ["web/src", "harness", "tools"]
 }

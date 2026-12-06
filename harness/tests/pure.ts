@@ -1,10 +1,10 @@
 // Tests that need no ROM and no emulator: settings, presets, the protocol's input checks,
 // suit colours, the progress union and the handshake.
 import assert from "node:assert/strict";
-import { checkSave, SAVE_SIZE, SAVE_SLOTS } from "../../web/src/play/saves.ts";
+import { checkSave, SAVE_SIZE, SAVE_SLOTS, slotsFor } from "../../web/src/play/saves.ts";
 import type { Test } from "../test.ts";
 import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp, applyLevel, enemyHealth, LEVELS, CUSTOM } from "../../web/src/settings.ts";
-import { parseReliable, localPair, pump, Fast, PROTOCOL } from "../../web/src/link/protocol.ts";
+import { parseReliable, localPair, pump, Fast, PROTOCOL, type Helo } from "../../web/src/link/protocol.ts";
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
@@ -278,6 +278,60 @@ export const tests: Test[] = [
       assert.equal(sent.length, 0);
       assert.deepEqual(cmds.map((c) => c.type), [G.COOP_CMD_SESSION]);
       assert.deepEqual(p.syncMessage(rules), { t: "sync", items: [], bits: [0, 0, 0, 0] });
+    },
+  },
+  {
+    name: "handshake: a joiner on another randomizer seed may switch to the host's, and the host waits for it (D66)",
+    async run() {
+      const helo = (rom: string, host: boolean, rando?: string) => ({ t: "helo", v: PROTOCOL, rom, name: host ? "H" : "J", suit: 0, host, ...(rando ? { rando } : {}) }) as const;
+      // The host plays seed "Zebes"; the joiner the plain game, and agrees to switch.
+      // Each side settles (or fails) within half a second, so a broken handshake fails here rather than hanging.
+      const settled = <T,>(p: Promise<T>): Promise<T> => Promise.race([p,
+        new Promise<never>((_, no) => setTimeout(() => no(new Error("never settled")), 500))]);
+      const [a, b] = localPair();
+      let asked: string | undefined = "never";
+      const hostSide = settled(handshake(a, helo("seedrom", true, "Zebes"), 1000)).then((h) => h, (err: Error) => err);
+      const joinSide = settled(handshake(b, helo("plainrom", false), 1000, async (theirs) => {
+        asked = theirs.rando;
+        return helo("seedrom", false, "Zebes");
+      })).then((h) => h, (err: Error) => err);
+      for (let i = 0; i < 5; i++) {
+        pump(a);
+        pump(b);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      assert.equal(asked, "Zebes", "the joiner was offered the host's seed");
+      assert.equal((await joinSide as Helo).rando, "Zebes");
+      assert.equal((await hostSide as Helo).rom, "seedrom", "the host took the joiner's second HELO");
+      // Declined: the joiner is told which seed, and the host keeps waiting (no error yet).
+      const [c, d] = localPair();
+      void handshake(c, helo("seedrom", true, "Zebes"), 1000).catch(() => {});
+      const declined = settled(handshake(d, helo("plainrom", false), 1000, async () => null)).then(() => null, (err: Error) => err);
+      for (let i = 0; i < 3; i++) {
+        pump(c);
+        pump(d);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      assert.match(String((await declined)?.message), /randomizer seed Zebes/);
+      // Same seed, different files (a ROM randomized elsewhere): refused as before.
+      const [e, f] = localPair();
+      const odd = handshake(e, helo("x", false, "S"), 1000, async () => assert.fail("not a seed difference"));
+      f.sendReliable(helo("y", true, "S"));
+      pump(e);
+      await assert.rejects(odd, /different files/);
+      assert.equal(parseReliable(JSON.stringify(helo("r", true, "x".repeat(65)))), null, "a seed name is short");
+    },
+  },
+  {
+    name: "saves: each randomizer seed's are its own, and the plain game's stay where they were",
+    run() {
+      assert.equal(slotsFor(null), SAVE_SLOTS);
+      const a = slotsFor("Zebes-Chozo"), b = slotsFor("Other seed");
+      assert.equal(a.length, SAVE_SLOTS.length);
+      const keys = new Set([...SAVE_SLOTS, ...a, ...b].map((s) => s.key));
+      assert.equal(keys.size, SAVE_SLOTS.length * 3, "no two share a key");
+      assert.ok(a.every((s) => !s.oldKeys), "a seed never reads the plain game's old keys");
+      assert.equal(b[1].file, "mzm-coop-Other_seed-solo.sav");
     },
   },
   {

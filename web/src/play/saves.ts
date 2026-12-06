@@ -80,3 +80,15 @@ export const SLOT = {
   couch1: SAVE_SLOTS[2],
   couch2: SAVE_SLOTS[3],
 };
+
+/** The slots for a randomizer seed (D66): each seed's saves are its own, so a seed never
+ *  loads the plain game's adventure, or another seed's. null: the plain game's. */
+export function slotsFor(seed: string | null): SaveSlot[] {
+  if (!seed) return SAVE_SLOTS;
+  const tag = seed.replace(/[^\w-]/g, "_");
+  return SAVE_SLOTS.map((s) => ({
+    key: `${s.key}:rando:${seed}`,
+    label: s.label,
+    file: s.file.replace("mzm-coop-", `mzm-coop-${tag}-`),
+  }));
+}

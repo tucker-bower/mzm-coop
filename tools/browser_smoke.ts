@@ -113,8 +113,27 @@ await shot(page, "01-main-menu");
   await keys(page, "Escape");
   await page.waitForTimeout(300);
 }
-// Adventure settings: five down, ok.
+// The randomizer, sixth (D66): a new random seed on the player's ROM, its spoiler log, then off again.
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "01f-randomizer");
+await keys(page, "Enter"); // New random seed
+await page.waitForTimeout(1500);
+await shot(page, "01g-randomizer-on");
+{
+  const dl = page.waitForEvent("download");
+  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Spoiler log
+  const log = readFileSync(await (await dl).path(), "utf8");
+  if (!/^Zero Mission Co-op randomizer \d+, seed \S+/.test(log) || !log.includes("Morph Ball")) throw new Error(`the spoiler log isn't one: ${log.slice(0, 80)}`);
+  await page.waitForTimeout(300);
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Turn off
+  await page.waitForTimeout(1500);
+  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Back
+  await page.waitForTimeout(300);
+  console.log("randomizer: a seed made from the ROM, its spoiler log downloaded, and turned off");
+}
+// Adventure settings: six down, ok.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(300);
 await shot(page, "02-adventure-presets");
 await keys(page, "KeyS");
@@ -123,8 +142,8 @@ await keys(page, "KeyS");
 await shot(page, "04-adventure-challenge");
 await keys(page, "Escape", "Escape");
 await page.waitForTimeout(300);
-// The main menu opens at the top each time. Your settings is seventh.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+// The main menu opens at the top each time. Your settings is eighth.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(300);
 await shot(page, "05-your-settings");
 await keys(page, "KeyS");
@@ -137,8 +156,8 @@ await keys(page, "KeyC");
 await shot(page, "05d-controls-rebound");
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await keys(page, "Escape", "Escape");
-// Help, eighth.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+// Help, ninth.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(300);
 await shot(page, "06-help");
 await keys(page, "ArrowRight");

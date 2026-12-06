@@ -148,12 +148,12 @@ export function warp(g: Game, area: number, room: number, door = 0xff, step: () 
 
 /** Two linked hosts from one checkpoint, as on the couch. `a` is the senior. */
 /** Two games linked, from `state`; `delay` frames more each way stands in for a slow connection. */
-export async function linkedPair(rules = defaults(), state?: Uint8Array, delay = 0) {
+export async function linkedPair(rules = defaults(), state?: Uint8Array, delay = 0, rom: Uint8Array = coopRom()) {
   const c = await core();
   const st = state ?? (await ready());
   const [la, lb] = localPair(delay);
-  const a = new CoopHost(c.newGame(coopRom()), { ...rules }, true);
-  const b = new CoopHost(c.newGame(coopRom()), { ...rules }, false);
+  const a = new CoopHost(c.newGame(rom), { ...rules }, true);
+  const b = new CoopHost(c.newGame(rom), { ...rules }, false);
   loadCheckpoint(a.game, st);
   loadCheckpoint(b.game, st);
   a.partner = { name: "B", suit: 1 };

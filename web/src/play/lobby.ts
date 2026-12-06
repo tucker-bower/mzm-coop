@@ -10,7 +10,7 @@ import { Session, type Seat } from "./session.ts";
 import type { Device } from "../ui/input.ts";
 import { keyName, type KeyBindings } from "../controls.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
-import { SLOT } from "./saves.ts";
+import { saveSeedChoice, type GameRom, type RomMaker } from "./game_rom.ts";
 
 /** "W A S D", as the couch message names a layout's directions. */
 function moveKeys(k: KeyBindings): string {
@@ -24,16 +24,37 @@ export function skipToFileSelect(host: CoopHost): void {
   for (let i = 0; i < 1200 && g.read16(gMainGameMode) !== GM_FILE_SELECT; i++) g.runFrame(i % 20 < 2 ? Key.Start : 0);
 }
 
-/** Trades HELO on a new link and checks the partner is on the same game. */
-export function handshake(link: Link, mine: Helo, timeoutMs = 10000): Promise<Helo> {
+/** A partner playing another randomizer seed, or none (D66): what to do about it. */
+export type SeedSwitch = (theirs: Helo) => Promise<Helo | null>;
+
+/** How long a host waits for a joiner deciding whether to switch seeds. */
+const SWITCH_WAIT_MS = 5 * 60_000;
+
+/**
+ * Trades HELO on a new link and checks the partner is on the same game. On another seed
+ * (or the plain game against a seed), a joiner may switch (`switchSeed`: their new HELO,
+ * or null for no), and a host waits for the joiner's next HELO.
+ */
+export function handshake(link: Link, mine: Helo, timeoutMs = 10000, switchSeed?: SeedSwitch): Promise<Helo> {
   return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("Your partner didn't answer.")), timeoutMs);
+    let t = setTimeout(() => reject(new Error("Your partner didn't answer.")), timeoutMs);
     link.onReliable = (m) => {
       if (m.t !== "helo") return;
       clearTimeout(t);
+      const otherSeed = (m.rando ?? "") !== (mine.rando ?? "");
       if (m.v !== PROTOCOL) reject(new Error("You and your partner are on different versions. Both of you reload the page."));
-      else if (m.rom !== mine.rom) reject(new Error("Your games are different files. For a randomizer, you both need the same seed's ROM."));
-      else resolve(m);
+      else if (m.rom === mine.rom) resolve(m);
+      else if (otherSeed && switchSeed) {
+        switchSeed(m).then((next) => {
+          if (!next) return reject(new Error(m.rando ? `${m.name} is playing randomizer seed ${m.rando}.` : `${m.name} is playing the game without the randomizer.`));
+          mine = next;
+          link.sendReliable(next);
+          resolve(m);
+        }, reject);
+      } else if (otherSeed && mine.host) {
+        // The joiner may switch to ours: wait for their next HELO.
+        t = setTimeout(() => reject(new Error(`${m.name} is on another randomizer seed.`)), SWITCH_WAIT_MS);
+      } else reject(new Error("Your games are different files. For a randomized ROM made elsewhere, you both need the same file."));
     };
     link.onClose = (r) => {
       clearTimeout(t);
@@ -46,18 +67,25 @@ export function handshake(link: Link, mine: Helo, timeoutMs = 10000): Promise<He
 export class Lobby {
   private app: App;
   private core: Core;
-  private coopRom: Uint8Array;
-  private romHash: string;
+  /** The game being played: the player's ROM, randomized or not (game_rom.ts). */
+  rom: GameRom;
+  private makeRom: RomMaker;
 
-  constructor(app: App, core: Core, coopRom: Uint8Array, romHash: string) {
+  constructor(app: App, core: Core, rom: GameRom, makeRom: RomMaker) {
     this.app = app;
     this.core = core;
-    this.coopRom = coopRom;
-    this.romHash = romHash;
+    this.rom = rom;
+    this.makeRom = makeRom;
+  }
+
+  /** Plays seed `seed` (null: the game as it is) from now on, and remembers it. */
+  async useSeed(seed: string | null): Promise<void> {
+    this.rom = await this.makeRom(seed);
+    await saveSeedChoice(seed);
   }
 
   private newHost(senior: boolean, suit = this.app.settings.player.suit): CoopHost {
-    const h = new CoopHost(this.core.newGame(this.coopRom), { ...this.app.settings.adventure }, senior);
+    const h = new CoopHost(this.core.newGame(this.rom.coop), { ...this.app.settings.adventure }, senior);
     h.suit = suit;
     return h;
   }
@@ -84,7 +112,7 @@ export class Lobby {
   }
 
   solo(): Promise<void> {
-    return this.play([{ host: this.newHost(true), device: { kind: "keyboard" }, saveKey: SLOT.solo.key, label: "You" }], [], null);
+    return this.play([{ host: this.newHost(true), device: { kind: "keyboard" }, saveKey: this.rom.slots[1].key, label: "You" }], [], null);
   }
 
   async couch(): Promise<void> {
@@ -111,8 +139,8 @@ export class Lobby {
     a.attach(la);
     b.attach(lb);
     await this.play([
-      { host: a, device: devices[0], saveKey: SLOT.couch1.key, label: "Player 1" },
-      { host: b, device: devices[1], saveKey: SLOT.couch2.key, label: "Player 2" },
+      { host: a, device: devices[0], saveKey: this.rom.slots[2].key, label: "Player 1" },
+      { host: b, device: devices[1], saveKey: this.rom.slots[3].key, label: "Player 2" },
     ], [la, lb], null);
   }
 
@@ -144,12 +172,31 @@ export class Lobby {
     let link: Link | null = null;
     let partner: Helo | null = null;
     let failure: string | null = null;
-    const host = this.newHost(hosting);
+    let host = this.newHost(hosting);
+    const helo = () => host.helo(this.rom.hash, app.settings.name, app.settings.player.suit, hosting, this.rom.seed?.seed);
+    // Joining a partner on another seed (or none): offer to play theirs (D66).
+    const switchSeed: SeedSwitch = (theirs) => new Promise((resolve) => {
+      wait.status = theirs.rando ? `${theirs.name} is playing randomizer seed ${theirs.rando}` : `${theirs.name} is playing without the randomizer`;
+      wait.setItems([{ label: theirs.rando ? "Play that seed" : "Play without it", id: "switch" }], "Leave");
+      wait.onPick = (id) => {
+        if (id !== "switch") return;
+        wait.setItems([], "Leave");
+        wait.status = "Making the same game";
+        this.useSeed(theirs.rando ?? null).then(() => {
+          host.game.destroy();
+          host = this.newHost(hosting);
+          resolve(helo());
+        }, (e) => {
+          failure = e instanceof Error ? e.message : String(e);
+          resolve(null);
+        });
+      };
+    });
     (async () => {
       try {
         link = await (hosting ? hostRoom(code, abort.signal) : joinRoom(code, abort.signal));
         wait.status = "Linked. Checking your games match";
-        partner = await handshake(link, host.helo(this.romHash, app.settings.name, app.settings.player.suit, hosting));
+        partner = await handshake(link, helo(), 10000, hosting ? undefined : switchSeed);
         if (!hosting && partner.rules) host.rules = { ...host.rules, ...partner.rules };
         host.partner = { name: partner.name, suit: partner.suit };
         host.attach(link);
@@ -190,7 +237,9 @@ export class Lobby {
     }
     document.title = `With ${partner!.name} · Zero Mission Co-op`;
     // One save online, hosting or joining: your adventure is yours, whoever hosts (D39).
-    await this.play([{ host, device: { kind: "keyboard" }, saveKey: SLOT.online.key, oldKeys: hosting ? ["sram:host", "sram:guest"] : ["sram:guest", "sram:host"], label: "You" }],
+    const online = this.rom.slots[0];
+    const oldKeys = online.oldKeys ? (hosting ? ["sram:host", "sram:guest"] : ["sram:guest", "sram:host"]) : undefined;
+    await this.play([{ host, device: { kind: "keyboard" }, saveKey: online.key, oldKeys, label: "You" }],
       [link!], hosting ? code : null);
     document.title = "Zero Mission Co-op";
   }

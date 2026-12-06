@@ -154,8 +154,8 @@ export class CoopHost {
     link.sendReliable(this.progress.syncMessage(this.rules));
   }
 
-  helo(rom: string, name: string, suit: number, host: boolean): Helo {
-    return { t: "helo", v: PROTOCOL, rom, name, suit, host, rules: host ? this.rules : undefined };
+  helo(rom: string, name: string, suit: number, host: boolean, rando?: string): Helo {
+    return { t: "helo", v: PROTOCOL, rom, name, suit, host, rules: host ? this.rules : undefined, ...(rando ? { rando } : {}) };
   }
 
   private receiveFast(d: Uint8Array): void {

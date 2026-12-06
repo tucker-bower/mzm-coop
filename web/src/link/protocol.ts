@@ -30,6 +30,8 @@ export interface Helo {
   /** The host's adventure settings; a joiner's are ignored. */
   rules?: Record<string, number>;
   host: boolean;
+  /** The randomizer seed this game is (D66), if it is one: a joiner can switch to it. */
+  rando?: string;
 }
 
 export type Reliable =
@@ -88,6 +90,7 @@ export function parseReliable(text: string): Reliable | null {
     if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;
     if (m.t === "helo") {
       if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;
+      if (m.rando !== undefined && (typeof m.rando !== "string" || m.rando.length > 64)) return null;
       m.name = m.name.slice(0, 12);
     }
     return m;

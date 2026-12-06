@@ -117,6 +117,10 @@ const u16 gCoopAIHooked[COOP_AI_HOOKS] = {
     S(SSPRITE_RUINS_TEST_SYMBOL), S(SSPRITE_RUINS_TEST_SHOOTABLE_SYMBOL), S(SSPRITE_RUINS_TEST_GHOST),
     S(SSPRITE_RUINS_TEST_GHOST_OUTLINE), S(SSPRITE_RUINS_TEST_LIGHTNING), S(SSPRITE_RUINS_TEST_REFLECTION_COVER),
     S(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_START), S(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END),
+    /* D66: what hands out abilities, and its banner, for the randomizer (rando.c) */
+    S(SSPRITE_CHOZO_BALL), PSPRITE_CHOZO_STATUE_SPACE_JUMP, PSPRITE_CHOZO_STATUE_GRAVITY,
+    PSPRITE_CHOZO_STATUE_PLASMA_BEAM, PSPRITE_MORPH_BALL, PSPRITE_CHARGE_BEAM, PSPRITE_POWER_GRIP,
+    PSPRITE_MESSAGE_BANNER,
 #undef S
 };
 extern void (*const gCoopAIOriginal[COOP_AI_HOOKS])(void);
@@ -231,6 +235,9 @@ void CoopBossAI(void) {
     }
     if (ai == 0) {
         return; /* can't happen: only these entries point here */
+    }
+    if (CoopRandoAI(key, ai)) {
+        return;
     }
     if (gCoopLink.magic != COOP_MAGIC) {
         ai();

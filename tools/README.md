@@ -11,3 +11,5 @@ Build-time scripts, run by `module/build.sh` or npm.
 | `module_source.ts` | The hash of the module's sources that the patch records, so a stale committed patch fails `test:pure` |
 | `open_report.ts` | Unpacks an F9 bug report (`.json.gz`) into `out/reports/<name>/`: about.json, the log, screenshots, saves and savestates for the harness (D61) |
 | `report-relay/` | The Cloudflare Worker that emails bug reports to the project's inbox, and how to deploy it (D61) |
+| `rando/export_logic.py` | Writes `web/src/rando/logic.json` from a checkout of the Archipelago Zero Mission world, reading its Python without running it (`python3 -I tools/rando/export_logic.py <ap-world-dir>`), with the options D66 fixes |
+| `rando/export_locations.py` | Writes `web/src/rando/locations.json` from MZMR's `Location.cs`: the 100 places and their ROM offsets |

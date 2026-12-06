@@ -28,6 +28,7 @@
 #include "structs/escape.h"
 #include "constants/particle.h"
 #include "constants/escape.h"
+#include "constants/text.h"
 #include "constants/power_bomb_explosion.h"
 
 #define EXPORT(name, value) __asm__(".global " #name "\n.equ " #name ", %c0" :: "i"(value))
@@ -77,6 +78,22 @@ void Exports(void) {
     OFFSET(SD_STANDING, struct SamusData, standingStatus);
     EXPORT(STANDING_GROUND, STANDING_GROUND);
     EXPORT(STANDING_MIDAIR, STANDING_MIDAIR);
+    EXPORT(COOP_RANDO_TABLE, COOP_RANDO_TABLE);
+    EXPORT(COOP_RANDO_MAGIC0, COOP_RANDO_MAGIC0);
+    EXPORT(COOP_RANDO_MAGIC1, COOP_RANDO_MAGIC1);
+    EXPORT(COOP_RANDO_VERSION, COOP_RANDO_VERSION);
+    EXPORT(COOP_RANDO_MAX, COOP_RANDO_MAX);
+    OFFSET(COOP_STATE_RANDO_SWAPS, struct CoopState, randoSwaps);
+    OFFSET(COOP_STATE_BANNER_TIMER, struct CoopState, bannerTimer);
+    EXPORT(PSPRITE_MESSAGE_BANNER, PSPRITE_MESSAGE_BANNER);
+    EXPORT(PSPRITE_MORPH_BALL, PSPRITE_MORPH_BALL);
+    EXPORT(MESSAGE_LONG_BEAM, MESSAGE_LONG_BEAM);
+    OFFSET(SP_ROOM_SLOT, struct SpriteData, roomSlot);
+    EXPORT(SSPRITE_CHOZO_BALL, SSPRITE_CHOZO_BALL);
+    EXPORT(SMF_SCREW_ATTACK, SMF_SCREW_ATTACK);
+    EXPORT(SMF_SPACE_JUMP, SMF_SPACE_JUMP);
+    EXPORT(SMF_HIGH_JUMP, SMF_HIGH_JUMP);
+    EXPORT(BBF_LONG_BEAM, BBF_LONG_BEAM);
     OFFSET(SPH_Y_ACCELERATION, struct SamusPhysics, yAcceleration);
     OFFSET(SPH_X_ACCELERATION, struct SamusPhysics, xAcceleration);
     OFFSET(SPH_X_CAP, struct SamusPhysics, xVelocityCap);

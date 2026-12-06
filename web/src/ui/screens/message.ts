@@ -29,7 +29,9 @@ export class MessageScreen implements Screen<number> {
     const lines = this.lines.flatMap((l) => wrap(s, l, 380));
     s.panel(40, 50, 400, Math.max(40, lines.length * 16 + 16));
     lines.forEach((l, i) => s.textCentered(l, s.w / 2, 58 + i * 16));
-    this.list.y = Math.max(170, 74 + lines.length * 16);
+    // Below the message; a long list moves up, clear of the toasts at the bottom.
+    const below = 50 + Math.max(40, lines.length * 16 + 16) + 12;
+    this.list.y = Math.max(below, Math.min(170, s.h - 34 - this.list.items.length * this.list.row));
     this.list.draw(app, s);
   }
 }

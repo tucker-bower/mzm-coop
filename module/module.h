@@ -27,7 +27,7 @@ struct CoopSlot {
 #define COOP_SLOT_AIM_PARTNER (1 << 3) /* the enemy here goes for the partner's Samus (aim.c) */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
-#define COOP_AI_HOOKS 49
+#define COOP_AI_HOOKS 57
 #define COOP_SHARED_IDS 96 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 /* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
  * elevators, gates, event triggers or scenery. */
@@ -175,9 +175,40 @@ struct CoopState {
     u8 reviveAfterLoad;   /* then up beside the partner, once the room has loaded */
     u8 heldFrames;        /* frames fallen and held, before the Game Over screen */
     u16 downScreens;      /* times (tests) */
-    u16 pad4;
+    /* rando.c: an item the randomizer swapped, whose banner is still to come (D66) */
+    u8 bannerFrom;        /* the message the game's banner will have */
+    u8 bannerTo;          /* the one it gets */
+    u16 bannerTimer;      /* frames left to wait for it */
+    u16 randoSwaps;       /* items swapped (tests) */
 };
 extern struct CoopState gCoopState;
+
+/* rando.c (D66): the randomizer's table, in the randomized ROM's free tail, and its items
+ * (as MZMR numbers them: tanks 2-5, abilities 6-19). */
+#define COOP_RANDO_TABLE 0x087FF000
+#define COOP_RANDO_MAGIC0 0x434D5A4D /* "MZMC" */
+#define COOP_RANDO_MAGIC1 0x52504F4F /* "OOPR" */
+#define COOP_RANDO_VERSION 1
+#define COOP_RANDO_MAX 32
+struct CoopRandoEntry {
+    u8 area;
+    u8 room;
+    u8 from; /* the item the game has here */
+    u8 to;   /* the item it gives instead */
+};
+struct CoopRandoTable {
+    u32 magic[2];
+    u16 version;
+    u16 count;
+    struct CoopRandoEntry entries[COOP_RANDO_MAX];
+};
+enum CoopRandoItem {
+    RANDO_NONE = 1, RANDO_ENERGY, RANDO_MISSILE, RANDO_SUPER, RANDO_POWER,
+    RANDO_LONG, RANDO_CHARGE, RANDO_ICE, RANDO_WAVE, RANDO_PLASMA, RANDO_BOMB,
+    RANDO_VARIA, RANDO_GRAVITY, RANDO_MORPH, RANDO_SPEED, RANDO_HI, RANDO_SCREW, RANDO_SPACE, RANDO_GRIP,
+    RANDO_ITEMS
+};
+boolu32 CoopRandoAI(u32 key, void (*ai)(void));
 
 void CoopGameOverFrame(void);
 boolu32 CoopLeaveDownScreen(void);

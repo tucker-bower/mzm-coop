@@ -2,12 +2,14 @@
 // Everything runs in this tab. Getting players into a game is play/lobby.ts.
 import { loadCore, type Core } from "./core.ts";
 import { applyPatch, PatchError, type CoopPatch } from "./patch.ts";
-import { kvDelete, sha1 } from "./rom.ts";
+import { kvDelete, identify } from "./rom.ts";
 import { makeArt, TitleBackdrop } from "./art.ts";
 import { App } from "./ui/app.ts";
 import { getRom } from "./ui/rom_drop.ts";
 import { MainMenu, SettingsScreen, HelpScreen, MessageScreen, SavesScreen } from "./ui/screens/index.ts";
-import { SAVE_SLOTS, checkSave, readSlot, writeSlot, download, pickFile } from "./play/saves.ts";
+import { checkSave, readSlot, writeSlot, download, pickFile } from "./play/saves.ts";
+import { romMaker, loadSeedChoice, type GameRom } from "./play/game_rom.ts";
+import { randomizer } from "./play/rando_menu.ts";
 import { load as loadSettings } from "./settings.ts";
 import { Lobby } from "./play/lobby.ts";
 import { codeFromHash } from "./link/rtc.ts";
@@ -29,9 +31,12 @@ async function main(): Promise<void> {
   let invited = codeFromHash(location.hash);
   if (invited) history.replaceState(null, "", location.pathname + location.search);
   const { rom, note } = await getRom(invited !== null);
-  let coopRom: Uint8Array;
+  const makeRom = romMaker(rom, (await identify(rom)).kind === "retail", patch, note);
+  let game: GameRom;
   try {
-    coopRom = applyPatch(rom, patch);
+    applyPatch(rom, patch); // the patch must take, randomized or not
+    const seed = await loadSeedChoice();
+    game = await makeRom(seed).catch(() => makeRom(null));
   } catch (e) {
     $("drop").hidden = false;
     $("drop-msg").textContent = e instanceof PatchError ? e.message : String(e);
@@ -46,17 +51,18 @@ async function main(): Promise<void> {
   app.backdrop = new TitleBackdrop(core, rom);
   window.addEventListener("pointerdown", () => app.audio.resume());
   window.addEventListener("keydown", () => app.audio.resume());
-  const lobby = new Lobby(app, core, coopRom, await sha1(coopRom));
+  const lobby = new Lobby(app, core, game, makeRom);
 
   if (invited) await lobby.online(false, invited);
   invited = null;
   for (;;) {
-    const choice = await app.run(new MainMenu(note));
+    const choice = await app.run(new MainMenu(lobby.rom.note));
     if (choice === "solo") await lobby.solo();
     else if (choice === "couch") await lobby.couch();
     else if (choice === "host") await lobby.online(true);
     else if (choice === "join") await lobby.online(false);
-    else if (choice === "saves") await saves(app);
+    else if (choice === "saves") await saves(app, lobby.rom);
+    else if (choice === "rando") await randomizer(app, lobby, (await identify(rom)).kind === "retail");
     else if (choice === "adventure") await app.run(new SettingsScreen(app, "adventure"));
     else if (choice === "you") {
       await app.run(new SettingsScreen(app, "you"));
@@ -73,13 +79,15 @@ async function main(): Promise<void> {
   }
 }
 
-/** Your saves (D41): each one downloaded as a .sav, or replaced by one. */
-async function saves(app: App): Promise<void> {
+/** Your saves (D41): each one downloaded as a .sav, or replaced by one. A randomizer seed's
+ *  are its own (D66): these are the game's being played. */
+async function saves(app: App, game: GameRom): Promise<void> {
+  const slots = game.slots;
   for (;;) {
-    const kept = await Promise.all(SAVE_SLOTS.map(async (s) => !!(await readSlot(s))));
-    const i = await app.run(new SavesScreen(SAVE_SLOTS.map((s) => s.label), kept));
+    const kept = await Promise.all(slots.map(async (s) => !!(await readSlot(s))));
+    const i = await app.run(new SavesScreen(slots.map((s) => s.label), kept));
     if (i < 0) return;
-    const slot = SAVE_SLOTS[i];
+    const slot = slots[i];
     const heading = `${slot.label.toUpperCase()} SAVE`;
     const choices = kept[i] ? ["Download", "Load from a file", "Back"] : ["Load from a file", "Back"];
     const pick = choices[await app.run(new MessageScreen(heading, kept[i] ? "Download this save as a file, or replace it with one?" : "Nothing is saved here yet.", choices))];

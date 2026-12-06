@@ -36,6 +36,8 @@ export class List {
   /** Rows that change with left and right (settings) rather than opening something. */
   adjustable = false;
   static readonly ROW = 18;
+  /** This list's row height (the main menu's are tighter). */
+  row = List.ROW;
 
   constructor(items: Item[], x: number, y: number, w: number, rows: number) {
     this.items = items;
@@ -66,7 +68,7 @@ export class List {
 
   update(app: App, actions: Action[]): ListEvent | undefined {
     const m = app.input.mouse;
-    const rowAt = (y: number) => this.top + Math.floor((y - this.y - 4) / List.ROW);
+    const rowAt = (y: number) => this.top + Math.floor((y - this.y - 4) / this.row);
     if (m.moved && m.x >= this.x && m.x < this.x + this.w) {
       const r = rowAt(m.y);
       if (r >= this.top && r < Math.min(this.items.length, this.top + this.rows) && !this.items[r].disabled) this.index = r;
@@ -96,15 +98,15 @@ export class List {
   }
 
   draw(app: App, s: Surface, focused = true): void {
-    const h = Math.min(this.rows, this.items.length) * List.ROW + 8;
+    const h = Math.min(this.rows, this.items.length) * this.row + 8;
     s.panel(this.x, this.y, this.w, h, focused);
     for (let r = 0; r < this.rows && this.top + r < this.items.length; r++) {
       const i = this.top + r, it = this.items[i];
-      const y = this.y + 4 + r * List.ROW;
+      const y = this.y + 4 + r * this.row;
       const sel = i === this.index && focused;
       if (sel) {
-        s.fill(this.x + 3, y, this.w - 6, List.ROW - 1, [28, 52, 110], 0.9);
-        s.cursor(this.x + 4, y + 1, List.ROW - 3, app.t);
+        s.fill(this.x + 3, y, this.w - 6, this.row - 1, [28, 52, 110], 0.9);
+        s.cursor(this.x + 4, y + 1, this.row - 3, app.t);
       }
       const ink: InkName = it.disabled ? "dim" : sel ? "hot" : it.ink ?? "normal";
       s.text(it.label, this.x + 12, y + 1, ink);

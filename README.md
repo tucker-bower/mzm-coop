@@ -31,6 +31,12 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 - **Falling.** You get back up beside your partner. In a boss fight you wait at the Game Over screen until they win it, then get up beside them with everything you had. If you both fall, you continue from your last save.
 - **Saves.** Saving at a station saves you both, there. Saves are kept in your browser as you play; **Your saves** on the main menu downloads them as `.sav` files or loads one in.
 
+## Randomizer
+
+**Randomizer** on the main menu puts every item somewhere new, made right there from your own ROM. Choose **New random seed**, or **Type a seed** your partner or a race is playing; the seed's name makes the same game in any browser. Abilities move among the abilities' places and tanks among the tanks', always so the game can be finished, and the Chozo statues' hints point to where things are now. Online, a partner on another seed is offered yours when they join. Each seed keeps its own saves. **Spoiler log** downloads where everything is; **Turn off** goes back to the game as it is.
+
+It needs the original Zero Mission (USA) ROM. A statue's ball still looks like the item it used to hold until you take it.
+
 ## Settings
 
 **Adventure settings** (chosen by the host) set the rules: what's shared, Difficulty (Easy to Nightmare, or Custom enemy health, damage taken and boss aggro), revives, save refills and friendly fire. Presets: Co-op (the default), Casual, Hunter and Just visiting. Each player picks their own suit colour and picture options.
@@ -65,7 +71,7 @@ What's being worked on: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## About
 
-Built on the [metroidret/mzm](https://github.com/metroidret/mzm) decompilation and [mGBA](https://github.com/mgba-emu/mgba) by endrift, by the maker of [SOTN Co-op](https://github.com/tucker-bower/sotn-coop). The code is written by AI and designed and playtested by a human. All source is public. Developers: see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) and [docs/TECHNICAL_SUMMARY.md](docs/TECHNICAL_SUMMARY.md).
+Built on the [metroidret/mzm](https://github.com/metroidret/mzm) decompilation and [mGBA](https://github.com/mgba-emu/mgba) by endrift; the randomizer's logic is from the [Archipelago Zero Mission world](https://github.com/lilDavid/Archipelago-Metroid-Zero-Mission) by lilDavid and NoiseCrush, and its item places from [MZMR](https://github.com/biosp4rk/mzmr) by biosp4rk (both MIT: [notices](web/src/rando/NOTICE.md)), by the maker of [SOTN Co-op](https://github.com/tucker-bower/sotn-coop). The code is written by AI and designed and playtested by a human. All source is public. Developers: see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) and [docs/TECHNICAL_SUMMARY.md](docs/TECHNICAL_SUMMARY.md).
 
 *Metroid* and *Metroid: Zero Mission* are trademarks of Nintendo. This project isn't affiliated with Nintendo, and contains no game data. Buy the game.
 
