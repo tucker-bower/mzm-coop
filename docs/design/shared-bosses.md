@@ -85,7 +85,7 @@ Tested in `harness/tests/bosses.ts` and `late_bosses.ts`, with real games:
 
 ## Known gaps
 
-- **A partner arriving mid-fight** gets the fight's sprites, its state and the room's blocks (D42), and the room's liquid level (the Acid Worm's acid, D55: `gEffectYPositionOffset` rides in the boss block every frame), but not palettes changed before. The Acid Worm restores its pit blocks often, so its room is the hardest to catch differing, and the test uses Ridley's.
+- **A partner arriving mid-fight** gets the fight's sprites, its state and the room's blocks (D42), and the room's liquid level (the Acid Worm's acid, D55: `gEffectYPositionOffset` rides in the boss block every frame), and Kraid's body colour (D60). No other fight recolours its room. The Acid Worm restores its pit blocks often, so its room is the hardest to catch differing, and the test uses Ridley's.
 - **A block mid-break** (one shot away, waiting to reform) comes over as it is, without its timer.
 - **Kraid's palette** stage changes a frame late on the guest when the guest's hit causes it.
 - **Dying in a boss fight:** you stay down until your partner wins it, then get up beside them ([revive.md](revive.md), D38).

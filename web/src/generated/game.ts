@@ -2,6 +2,7 @@
 // Addresses and layouts the host may read. Writes go through the module's commands.
 
 export const gMainGameMode = 0x03000c70;
+export const sKraidPal = 0x082c8dd4;
 export const gEffectYPositionOffset = 0x0300006e;
 export const gCurrentPowerBomb = 0x03000130;
 export const gCurrentEscapeStatus = 0x0300095c;
@@ -159,6 +160,7 @@ export const COOP_STATE_GROUND_X = 252;
 export const COOP_STATE_GROUND_Y = 254;
 export const COOP_STATE_HATCHES_OPENED = 270;
 export const COOP_STATE_JOINT_SAVES = 250;
+export const COOP_STATE_KRAID_BODIES = 296;
 export const COOP_STATE_MAP_ICONS = 274;
 export const COOP_STATE_MINIMAP_REDRAWS = 266;
 export const COOP_STATE_NEVER_REFORM = 276;
@@ -347,6 +349,7 @@ export const SP_FREEZE = 48;
 export const SP_GFX_SLOT = 31;
 export const SP_HEALTH = 20;
 export const SP_ID = 29;
+export const SP_PALETTE_ROW = 52;
 export const SP_POSE = 36;
 export const SP_PROPERTIES = 50;
 export const SP_PROPS = 50;
@@ -381,6 +384,6 @@ export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x203fdc0;
-export const COOP_STATE_SIZE = 296;
+export const COOP_STATE_SIZE = 300;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ffd0;
+export const COOP_RAM_END = 0x203ffd4;

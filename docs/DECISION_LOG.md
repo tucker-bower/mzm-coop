@@ -225,3 +225,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 **D59: Bug reports, by F9** (agent-default, 2026-12-06)
 - **What:** F9 while playing, or *Save a bug report* in the co-op menu, downloads one JSON file (`web/src/play/report.ts`): the version, the settings, each game's mode, place, Samus and equipment, the module's link state and the host's sync stats, the partner's last presence, the last 300 notes, warnings and errors, a PNG of each game, and each game's save. Help (About) and the README say to attach it to a GitHub issue.
 - **Defaults:** a file the player attaches, not an upload (no servers of ours, Principle 7); no savestates, since they hold the game's graphics (Principle 6), so a report can't be replayed exactly; the save is in, as it's the player's own.
+
+**D60: Kraid's body darkens in both games** (agent, 2026-12-06; issue #6)
+- **Problem:** Kraid's body is background, and the game darkens its palette as his health drops, in the code that takes a hit. The partner's hits are taken in their game, so in yours he kept his colour (in a shared fight, not only for a late arrival).
+- **What:** a guest follows Kraid's sprite palette row, which comes with the snapshot, and copies the game's own palette row for it when it changes. Of the bosses, only Kraid recolours his room (the decomp's boss AIs write no other background palettes; Mecha Ridley's glow is its own sprite palette, which each game runs).

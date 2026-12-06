@@ -29,6 +29,7 @@
 #include "structs/sprite.h"
 #include "structs/clipdata.h"
 #include "data/sprite_data.h"
+#include "data/sprites/kraid.h"
 #include "projectile_util.h"
 
 /* The bosses (and minibosses). Their secondary sprites (parts, projectiles) come with them. */
@@ -307,6 +308,29 @@ void CoopBossesReset(void) {
     gCoopState.bossPercent = 0;
 }
 
+/* Kraid's body is background, and the game darkens it as his health drops, where a hit is
+ * taken (KraidCheckProjectilesCollision). The partner's hits are taken in their game, so a
+ * guest follows his sprite's palette row from the snapshot instead (issue #6). */
+static void KraidBody(void) {
+    u32 i, row = 0;
+
+    for (i = 0; i < COOP_SPRITES; i++) {
+        if ((gSpriteData[i].status & SPRITE_STATUS_EXISTS) && gSpriteData[i].spriteId == PSPRITE_KRAID &&
+            !(gSpriteData[i].properties & SP_SECONDARY_SPRITE)) {
+            row = gSpriteData[i].absolutePaletteRow;
+            break;
+        }
+    }
+    if (row == gCoopState.kraidRow) {
+        return;
+    }
+    gCoopState.kraidRow = row; /* 0: as the room loads it, so nothing to do */
+    if (row >= 1 && row <= 3) {
+        DMA3_COPY_16(&sKraidPal[PAL_ROW * 4 + PAL_ROW * row], PALRAM_BASE + PAL_ROW_SIZE * 10, PAL_ROW);
+        gCoopState.kraidBodies++;
+    }
+}
+
 /* The guest: the authority's fight, taken in with its sprites (enemies.c ApplySnapshot). */
 void CoopApplyBossState(const struct CoopBossState* b) {
     gBossWork = b->work;
@@ -316,6 +340,7 @@ void CoopApplyBossState(const struct CoopBossState* b) {
     gCoopState.rngFrame8 = b->frame8;
     gCoopState.rngFrame16 = b->frame16;
     gEffectYPositionOffset = b->effectYOffset;
+    KraidBody();
 }
 
 /* Each frame, after the snapshot: who the boss goes for, and the frame its numbers use. */

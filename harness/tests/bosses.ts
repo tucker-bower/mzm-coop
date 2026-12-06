@@ -32,6 +32,27 @@ const FIGHTS: Fight[] = [
 export const tests: Test[] = [
   ...FIGHTS.map(fightTest),
   {
+    name: "Kraid's body darkens in the guest's game too as the authority's hits bring him down (issue #6)",
+    async run() {
+      needRom();
+      const { auth, guest, step, done, slot } = await inFight(FIGHTS[0]);
+      const ROW10 = 0x05000000 + 10 * 32;
+      const before = Buffer.from(guest.game.readBytes(ROW10, 32));
+      // A hit in the authority's game takes Kraid under a quarter: the game sets his palette row
+      // and darkens his body (KraidCheckProjectilesCollision), there only.
+      const at = G.gSpriteData + slot * G.SPRITE_SIZE;
+      auth.game.write16(at + G.SP_HEALTH, 1);
+      auth.game.write8(at + G.SP_PALETTE_ROW, 3);
+      const dark = auth.game.readBytes(G.sKraidPal + (16 * 4 + 16 * 3) * 2, 32);
+      auth.game.writeBytes(ROW10, dark);
+      for (let i = 0; i < 10; i++) step();
+      assert.notDeepEqual(Buffer.from(dark), before, "his body darkens");
+      assert.deepEqual(Buffer.from(guest.game.readBytes(ROW10, 32)), Buffer.from(dark), "in the guest's game too");
+      assert.equal(guest.game.read16(G.COOP_STATE + G.COOP_STATE_KRAID_BODIES), 1, "once");
+      done();
+    },
+  },
+  {
     name: "the authority's kill kills the guest's boss too, which plays its own death (Kraid, a Zebetite)",
     async run() {
       needRom();

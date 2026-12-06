@@ -187,6 +187,8 @@ void Exports(void) {
     EXPORT(PSPRITE_RIPPER_BROWN, PSPRITE_RIPPER_BROWN);
     OFFSET(COOP_STATE_ENEMY_AIMS, struct CoopState, enemyAims);
     OFFSET(COOP_STATE_PARTNER_BLASTS, struct CoopState, partnerBlasts);
+    OFFSET(COOP_STATE_KRAID_BODIES, struct CoopState, kraidBodies);
+    OFFSET(SP_PALETTE_ROW, struct SpriteData, absolutePaletteRow);
     OFFSET(COOP_STATE_PARTNER_POWER_BOMBS, struct CoopState, partnerPowerBombs);
     OFFSET(COOP_SAMUS_POWER_BOMBS, struct CoopSamus, powerBombs);
     EXPORT(PB_STATE_EXPLODING, PB_STATE_EXPLODING);

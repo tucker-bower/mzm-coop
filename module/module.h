@@ -163,6 +163,10 @@ struct CoopState {
     u8 partnerPowerBombs; /* the partner's count, as last seen */
     u8 pad2;
     u16 partnerBlasts;    /* the partner's blasts played here (tests) */
+    /* bosses.c */
+    u8 kraidRow;          /* Kraid's body palette row as last set here (a guest's: KraidBody) */
+    u8 pad3;
+    u16 kraidBodies;      /* times a guest recoloured Kraid's body for the authority's hits (tests) */
 };
 extern struct CoopState gCoopState;
 
