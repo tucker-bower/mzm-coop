@@ -1,6 +1,31 @@
 # Roadmap
 
-The milestones are in the [README](../README.md#roadmap). This is where each stands.
+The goal: *Metroid: Zero Mission* played together in the browser, feeling as if the game were made for two (SOTN Co-op's design, moved to the GBA). Each milestone gets a one-page design with testable acceptance criteria before the code.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Core, page and toolchain | The game plays in a browser; the module runs in it; a determinism test passes |
+| M1 | Link and presence: couch and online, the partner on screen and on the map | Two games show each other in the same room, online and couch |
+| M2 | Shared progression, live | "A finds it, and B has it within N frames" for each kind, on vanilla and a randomizer seed |
+| M3 | Warp, revives, joint saves | Warp to the partner; die and get up beside them; save, reload, swap who hosts |
+| M4 | Shared rooms: the same enemies | One enemy, killed once, gone in both games |
+| M5 | The partner as a real second Samus, with rollback online | The partner's missile kills the enemy in both games |
+| M6 | Bosses, escapes and the story together, the Zero Suit section included | Every boss beatable together; both escape together; no soft locks |
+| M7 | Release 1.0 | A full playthrough by two people, online |
+| Later | Phones, more than two players, PvP, then *Metroid Fusion* | — |
+
+## Principles
+
+1. **Jump in fast:** from "I have the ROM" to playing with a friend in under a minute.
+2. **Each player runs their own game, kept in sync.** The engine stays one Samus, one camera; the work is in the syncing.
+3. **Made for two:** the partner on screen, shared enemies, bosses together, revives; not just shared inventory.
+4. **Independent, but never far apart:** go your own way; the warp brings you back.
+5. **Vanilla by default, every change a setting.**
+6. **No game data, ever:** a patch of our own code, applied in the browser to the player's ROM.
+7. **No servers of ours:** a static site; codes meet on a public relay; play is direct.
+8. **Randomizer first:** co-op features hold on randomized seeds too.
+
+## Where each stands
 
 | # | Milestone | State |
 |---|---|---|
