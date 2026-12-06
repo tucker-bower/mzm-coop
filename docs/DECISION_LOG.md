@@ -249,3 +249,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Agent-defaults:** a second held before the screen (a revive decided sooner skips it); the room you fell in loads before you go to your partner (two fades: the second is the revive's); presence says down and not in play while there.
 - **Tested:** `revive` (the screen shows and ignores A's buttons; B's game sees A down; up beside B with her missiles, from memory; both down: the screen is the game's own and Continue works). Mutation-checked.
 
+**D64: The black Space Pirates shared too** (agent, 2026-12-06; issue #5)
+- **Found:** they aren't in any room until the story brings them. The room data (`rooms_data.c`) gives Chozodia's rooms 13 and 22 a sprite set with them once `EVENT_FULLY_POWERED_SUIT_OBTAINED` is set (the Ruins Test), and room 60 has them from the start. The room the walk found (92) is past where our warp can land.
+- **What:** in the shared list like any regular enemy, with "Enemies go for the nearer Samus" (D47) and health scaling. Tested in room 13 with the event set (`more_enemies`). Every regular enemy is now shared.
+

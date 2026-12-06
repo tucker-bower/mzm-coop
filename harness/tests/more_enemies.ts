@@ -1,5 +1,5 @@
 // The enemies shared since D57: Tourian's Metroids, cannons and Rinkas, Chozodia's waiting
-// pirates, the Imago larvae and tangle vines
+// pirates (and the black ones, D64), the Imago larvae and tangle vines
 // (whose parts follow gSubSpriteData, D58), and the eye doors (Gadoras). For each kind, in a room
 // it lives in: the guest's game shows the authority's, where the authority's is, and one
 // the authority kills is gone from the guest's too.
@@ -24,6 +24,8 @@ const KINDS: Kind[] = [
   { name: "Ridley's eye door", id: G.PSPRITE_GADORA_RIDLEY, area: 3, room: 11 },
   { name: "a Tourian cannon", id: G.PSPRITE_CANNON, area: 3, room: 37, respawns: true },
   { name: "a Rinka spawner", id: G.PSPRITE_RINKA_MOTHER_BRAIN, area: 3, room: 37, respawns: true },
+  // D64: they come to Chozodia's rooms 13 and 22 once Samus has the Fully Powered Suit.
+  { name: "a black Space Pirate, after the Ruins Test", id: G.PSPRITE_BLACK_SPACE_PIRATE, area: 6, room: 13, events: [G.EVENT_FULLY_POWERED_SUIT_OBTAINED] },
 ];
 
 const of = (g: Game, k: Kind) => sprites(g).filter((s) => s.id === k.id && !s.secondary);

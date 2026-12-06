@@ -28,7 +28,7 @@ struct CoopSlot {
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 49
-#define COOP_SHARED_IDS 95 /* enemies.c's gCoopSharedIds: regular enemies and drops */
+#define COOP_SHARED_IDS 96 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 /* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
  * elevators, gates, event triggers or scenery. */
 #define COOP_SHARED_LIST(X, a) \
@@ -62,7 +62,9 @@ struct CoopSlot {
     X(PSPRITE_IMAGO_LARVA_RIGHT, a) X(PSPRITE_IMAGO_LARVA_LEFT, a) X(PSPRITE_TANGLE_VINE_TALL, a) \
     X(PSPRITE_TANGLE_VINE_MEDIUM, a) X(PSPRITE_TANGLE_VINE_CURVED, a) X(PSPRITE_TANGLE_VINE_SHORT, a) \
     X(PSPRITE_TANGLE_VINE_RED_GARUTA, a) X(PSPRITE_TANGLE_VINE_GERUTA, a) X(PSPRITE_TANGLE_VINE_LARVA_RIGHT, a) \
-    X(PSPRITE_TANGLE_VINE_LARVA_LEFT, a)
+    X(PSPRITE_TANGLE_VINE_LARVA_LEFT, a) \
+    /* D64: the black Space Pirates (Chozodia, after the Ruins Test) */ \
+    X(PSPRITE_BLACK_SPACE_PIRATE, a)
 /* Bosses (bosses.c), Mother Brain's barriers included. */
 #define COOP_BOSS_LIST(X, a) \
     X(PSPRITE_KRAID, a) X(PSPRITE_RIDLEY, a) X(PSPRITE_MOTHER_BRAIN, a) X(PSPRITE_MECHA_RIDLEY, a) \
