@@ -7,7 +7,7 @@ import type { ProgressMsg } from "./progress.ts";
 import type { HitMsg } from "./enemies.ts";
 import type { TogetherMsg } from "./together.ts";
 
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;

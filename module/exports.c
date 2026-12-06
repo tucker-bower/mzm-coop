@@ -18,6 +18,8 @@
 #include "structs/projectile.h"
 #include "constants/event.h"
 #include "constants/cutscene.h"
+#include "structs/audio.h"
+#include "structs/room.h"
 
 #define EXPORT(name, value) __asm__(".global " #name "\n.equ " #name ", %c0" :: "i"(value))
 #define OFFSET(name, type, member) EXPORT(name, __builtin_offsetof(type, member))
@@ -125,6 +127,17 @@ void Exports(void) {
     EXPORT(CUTSCENE_ENTER_TOURIAN, CUTSCENE_ENTER_TOURIAN);
     EXPORT(CUTSCENE_MECHA_RIDLEY_SEES_SAMUS, CUTSCENE_MECHA_RIDLEY_SEES_SAMUS);
     EXPORT(COOP_SELF_BOSS, COOP_SELF_BOSS);
+    EXPORT(COOP_SELF_DYING, COOP_SELF_DYING);
+    EXPORT(COOP_SELF_FALLEN, COOP_SELF_FALLEN);
+    EXPORT(COOP_DEATH_GAME_OVER, COOP_DEATH_GAME_OVER);
+    EXPORT(COOP_DEATH_HOLD, COOP_DEATH_HOLD);
+    EXPORT(COOP_DEATH_REVIVE, COOP_DEATH_REVIVE);
+    EXPORT(SUB_GAME_MODE_DYING, SUB_GAME_MODE_DYING);
+    EXPORT(GM_GAMEOVER, GM_GAMEOVER);
+    OFFSET(COOP_STATE_REVIVES, struct CoopState, revives);
+    OFFSET(SD_INVINCIBLE, struct SamusData, invincibilityTimer);
+    OFFSET(MUSIC_TRACK, struct MusicInfo, musicTrack);
+    OFFSET(ROOM_ENTRY_MUSIC, struct RoomEntry, musicTrack);
     EXPORT(EVENT_ZEBETITE_ONE_DESTROYED, EVENT_ZEBETITE_ONE_DESTROYED);
     EXPORT(EVENT_IMAGO_KILLED, EVENT_IMAGO_KILLED);
     EXPORT(EVENT_MOTHER_BRAIN_KILLED, EVENT_MOTHER_BRAIN_KILLED);

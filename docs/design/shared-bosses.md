@@ -76,4 +76,4 @@ Tested in `harness/tests/bosses.ts`, with real games:
 - **Ridley, Acid Worm and Deorem aren't tested.** They only appear after story events the tests can't set up yet. They use the same path.
 - **A partner arriving mid-fight** gets the fight's sprites and state, but not background changes made before they arrived. Usually they're pulled in at the door (D35), so this is rare.
 - **Kraid's palette** stage changes a frame late on the guest when the guest's hit causes it.
-- **Dying in a boss fight** ends that player's game as usual. sotn-coop's revive at the partner (its D24) is M3's work.
+- **Dying in a boss fight:** you stay down until your partner wins it, then get up beside them ([revive.md](revive.md), D38).

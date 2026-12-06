@@ -19,38 +19,41 @@ extern const struct Door* sAreaDoorsPointers[]; /* declared in connection.c only
 
 #define AREAS MAX_AMOUNT_OF_AREAS
 
+/* The room's first door that isn't to another area (else its first; 0xFF: none). */
+u32 CoopRoomDoor(u32 area, u32 room) {
+    u32 i, any = UCHAR_MAX;
+    const struct Door* d;
+    const u8* p = (const u8*) sAreaDoorsPointers[area];
+
+    for (i = 0; i < UCHAR_MAX; i++, p += COOP_DOOR_STRIDE) {
+        d = (const struct Door*) p;
+        if (d->sourceRoom == UCHAR_MAX) {
+            break;
+        }
+        if (d->sourceRoom != room) {
+            continue;
+        }
+        if ((d->type & DOOR_TYPE_NO_FLAGS) != DOOR_TYPE_AREA_CONNECTION) {
+            return i;
+        }
+        if (any == UCHAR_MAX) {
+            any = i;
+        }
+    }
+    return any;
+}
+
 /* area, room, door (0xFF: the room's first door that isn't to another area), cutscene.
  * room 0xFF: the door's own room. A cutscene plays on the way, as a door or an elevator
  * plays one: the screen fades, the cutscene runs, then the room loads (D35). */
 void CoopWarp(const u8* arg) {
-    u32 area = arg[0], room = arg[1], door = arg[2], cutscene = arg[3], i, any = UCHAR_MAX;
-    const struct Door* d;
-    const u8* p;
+    u32 area = arg[0], room = arg[1], door = arg[2], cutscene = arg[3];
 
     if (area >= AREAS - 1) {
         return;
     }
     if (door == UCHAR_MAX) {
-        p = (const u8*) sAreaDoorsPointers[area];
-        for (i = 0; i < UCHAR_MAX; i++, p += COOP_DOOR_STRIDE) {
-            d = (const struct Door*) p;
-            if (d->sourceRoom == UCHAR_MAX) {
-                break;
-            }
-            if (d->sourceRoom != room) {
-                continue;
-            }
-            if (any == UCHAR_MAX) {
-                any = i;
-            }
-            if ((d->type & DOOR_TYPE_NO_FLAGS) != DOOR_TYPE_AREA_CONNECTION) {
-                door = i;
-                break;
-            }
-        }
-        if (door == UCHAR_MAX) {
-            door = any;
-        }
+        door = CoopRoomDoor(area, room);
         if (door == UCHAR_MAX) {
             return;
         }

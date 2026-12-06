@@ -60,9 +60,11 @@ const struct CoopHeader gCoopHeader = {
     .offPartnerShotOam = OFF(partnerShotOam),
     .offShotCount = SOFF(shotCount),
     .offSelfFlags = SOFF(flags),
+    .offBossEvents = SOFF(bossEvents),
     .offDamageTaken = OFF(damageTaken),
     .offAggro = OFF(aggro),
     .offBossHere = OFF(bossHere),
+    .offDeathHold = OFF(deathHold),
     .offSnapBoss = OFF(snapshot) + __builtin_offsetof(struct CoopSnapshot, boss),
     .bossSize = sizeof(struct CoopBossState),
 };
@@ -200,7 +202,8 @@ static void WritePresence(struct CoopLink* l) {
     s->paletteSize = size;
     CopyHalves(s->palette, gSamusPalette, size);
     CoopWriteShots(s);
-    s->flags = CoopBossHere() ? COOP_SELF_BOSS : 0;
+    s->flags = (CoopBossHere() ? COOP_SELF_BOSS : 0) | CoopDeathFlags();
+    s->bossEvents = CoopBossEvents();
 }
 
 /* Main loop, before InGameMainLoop. */
@@ -210,6 +213,10 @@ void CoopFrame(void) {
     InitLink();
     l->frame++;
     RunCommands();
+    if (CoopReviveFrame()) {
+        WritePresence(l);
+        return; /* revived: the room is loading */
+    }
     CoopDamageFrame();
     CoopEnemiesFrame();
     CoopBossesFrame();

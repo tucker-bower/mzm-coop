@@ -62,6 +62,13 @@ struct CoopState {
     u16 lastEnergy;
     u8 energyKnown;
     u8 damageRest;      /* hundredths of a point of damage carried over */
+    /* revive.c */
+    u8 revives;         /* times revived (tests) */
+    u8 reviveMusic;     /* start the room's music once in play */
+    u8 place;           /* put Samus at placeX, placeY once the room has loaded */
+    u8 pad4;
+    u16 placeX;
+    u16 placeY;
 };
 extern struct CoopState gCoopState;
 
@@ -102,5 +109,11 @@ void CoopDamageFrame(void);
 
 /* world.c */
 void CoopWarp(const u8* arg);
+u32 CoopRoomDoor(u32 area, u32 room);
+
+/* revive.c */
+boolu32 CoopReviveFrame(void);
+u32 CoopDeathFlags(void);
+u32 CoopBossEvents(void);
 
 #endif

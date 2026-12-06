@@ -1,6 +1,6 @@
 # Link protocol
 
-What two games say to each other. Version `PROTOCOL = 5` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
+What two games say to each other. Version `PROTOCOL = 6` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
 
 ## Channels
 
@@ -33,7 +33,7 @@ Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 
 | Type | Byte 0 | Then |
 |---|---|---|
-| PRES | 1 | u32 sequence (the host's own, D34), u16 frames in this room, u8 enemies verdict (from the senior: 0 apart, 1 senior runs the room, 2 junior does), u8 the scene playing (`gCurrentCutscene`, D35), then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header) |
+| PRES | 1 | u32 sequence (the host's own, D34), u16 frames in this room, u8 enemies verdict (from the senior: 0 apart, 1 senior runs the room, 2 junior does), u8 the scene playing (`gCurrentCutscene`, D35), then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header). Its `flags` say whether a boss fight is on (`COOP_SELF_BOSS`) and whether the player is dying or has fallen (`COOP_SELF_DYING`, `COOP_SELF_FALLEN`, D38); its `bossEvents` are the bosses that file has killed, which the receiver sets in its own (a union, D26) |
 | PING | 2 | f64 sender's `performance.now()` |
 | PONG | 3 | the PING's f64, echoed |
 | SNAP | 4 | The room authority's shared sprites, every frame: u32 seq (its module frame), u8 area, room, spriteset, pad, u32 slot mask, then 56 bytes per slot in the mask. Byte 8's bit 0 (`COOP_SNAP_BOSS`) adds a 96-byte boss block (`CoopBossState`: present, target Samus, the frame counters, `gBossWork`, `gSubSpriteData1` and 2) at the end (D36). The newest is kept |

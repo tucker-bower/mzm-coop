@@ -7,6 +7,7 @@ import { Progress, type ProgressMsg } from "./progress.ts";
 import { PartnerGfx } from "./partner_gfx.ts";
 import { EnemySync, type HitMsg } from "./enemies.ts";
 import { Together, type TogetherMsg } from "./together.ts";
+import { Revive } from "./revive.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -39,6 +40,8 @@ export class CoopHost {
   readonly enemies = new EnemySync();
   /** Bosses and scenes together (D35): while it holds, this game isn't run. */
   readonly together = new Together();
+  /** Death with a partner (D38): up beside them, except while they fight a boss. */
+  readonly revive = new Revive();
   /** What came with the partner's latest presence: frames in their room, and the senior's verdict. */
   private partnerRoomAge = 0;
   private partnerVerdict = 0;
@@ -155,6 +158,9 @@ export class CoopHost {
     this.together.step({ scene, me, partner, partnerScene: partner ? this.partnerScene : 0,
       area: this.game.read8(gCurrentArea), door: this.game.read8(gLastDoorUsed) }, this.mailbox, !held);
     for (const n of this.together.notes.splice(0)) this.notes.push(n);
+    this.revive.name = this.partner?.name || "your partner";
+    this.mailbox.deathHold = this.revive.step({ me, partner, partnerAge: this.partnerAge, revive: !!(this.rules.revive ?? 1) });
+    for (const n of this.revive.notes.splice(0)) this.notes.push(n);
     if (!held) {
       this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
         enemyHealth(this.rules, this.players()));

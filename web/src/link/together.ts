@@ -147,7 +147,7 @@ export class Together {
     const key = (me.area << 8) | me.room;
     if (!me.valid || key === this.roomKey) return;
     this.roomKey = key;
-    if (!me.boss || !partner || this.hold) return;
+    if (!me.boss || !partner || partner.dying || this.hold) return;
     if (partner.area === me.area && partner.room === me.room) return;
     this.pull([now.area, now.door, 0]);
   }
@@ -173,7 +173,7 @@ export class Together {
   private answer(now: Now, mailbox: Mailbox): void {
     const p = this.pending;
     if (!p) return;
-    const busy = this.hold !== null || (now.me.valid && now.me.boss) || (now.scene !== 0 && now.scene !== p.a[2]);
+    const busy = this.hold !== null || now.me.dying || (now.me.valid && now.me.boss) || (now.scene !== 0 && now.scene !== p.a[2]);
     if (busy || this.t - p.since > WAIT.answer) {
       this.pending = null;
       this.stats.refused++;

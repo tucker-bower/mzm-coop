@@ -7,6 +7,8 @@ import { parseReliable, localPair, pump, Fast, PROTOCOL } from "../../web/src/li
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
+import { Revive, SILENCE } from "../../web/src/link/revive.ts";
+import type { Presence } from "../../web/src/link/mailbox.ts";
 import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
 import { Together, WAIT, type TogetherMsg, type Now } from "../../web/src/link/together.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
@@ -272,7 +274,7 @@ export const tests: Test[] = [
       const mb = { setEnemies: (role: number) => roles.push(role), frame: 0, boss: { here: false, target: 0 } } as never;
       const game = { readBytes: () => new Uint8Array(G.SPRITE_SLOTS * G.SPRITE_SIZE), read8: () => 0 } as never;
       const rules = 200;
-      const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0, boss: false });
+      const at = (room: number) => ({ valid: true, area: 0, room, x: 0, y: 0, camX: 0, camY: 0, boss: false, dying: false, fallen: false, bossEvents: 0 });
       const senior = new EnemySync(), junior = new EnemySync();
       // The junior has been in room 4 for 100 frames when the senior arrives.
       for (let i = 0; i < 100; i++) junior.step(game, mb, at(4), at(3), 0, Verdict.APART, false, rules);
@@ -334,7 +336,7 @@ export const tests: Test[] = [
       const t = new Together();
       t.send = (m) => sent.push(m);
       const mb = {} as never;
-      const at = (room: number, boss = false, valid = true) => ({ valid, area: 1, room, x: 0, y: 0, camX: 0, camY: 0, boss });
+      const at = (room: number, boss = false, valid = true) => ({ valid, area: 1, room, x: 0, y: 0, camX: 0, camY: 0, boss, dying: false, fallen: false, bossEvents: 0 });
       const now = (me: ReturnType<typeof at>, partner: ReturnType<typeof at> | null, scene = 0, partnerScene = 0): Now =>
         ({ scene, me, partner, partnerScene, area: 1, door: 72 });
       t.step(now(at(29), at(29)), mb, true);
@@ -377,7 +379,7 @@ export const tests: Test[] = [
       const t = new Together();
       t.send = (m) => sent.push(m);
       const mb = { command: (...a: number[]) => cmds.push(a) } as never;
-      const me = (valid: boolean, boss = false) => ({ valid, area: 0, room: 4, x: 0, y: 0, camX: 0, camY: 0, boss });
+      const me = (valid: boolean, boss = false) => ({ valid, area: 0, room: 4, x: 0, y: 0, camX: 0, camY: 0, boss, dying: false, fallen: false, bossEvents: 0 });
       const partner = { ...me(true), area: 1, room: 30 };
       const now = (m: ReturnType<typeof me>, scene = 0): Now => ({ scene, me: m, partner, partnerScene: 0, area: 0, door: 3 });
       t.step(now(me(true)), mb, true);
@@ -407,7 +409,7 @@ export const tests: Test[] = [
     run() {
       const t = new Together();
       t.send = () => {};
-      const p = { valid: false, area: 1, room: 30, x: 0, y: 0, camX: 0, camY: 0, boss: false };
+      const p = { valid: false, area: 1, room: 30, x: 0, y: 0, camX: 0, camY: 0, boss: false, dying: false, fallen: false, bossEvents: 0 };
       const now = (scene: number, partnerScene: number): Now => ({ scene, me: p, partner: p, partnerScene, area: 1, door: 72 });
       const K = G.CUTSCENE_KRAID_RISING;
       t.step(now(K, K), {} as never, true);
@@ -451,6 +453,29 @@ export const tests: Test[] = [
       assert.equal(enemyHealth(hard, 2), 300);
       assert.equal(enemyHealth(applyLevel({ ...defaults(), level: 0 }), 2), 100, "Easy with a partner: the game's own");
       assert.equal(enemyHealth(medium, 0), 100, "never fewer than one");
+    },
+  },
+  {
+    name: "revive: up beside the partner, down while they fight a boss, over when both fall (D38)",
+    run() {
+      const P = (o: Partial<Presence> = {}): Presence => ({ valid: true, area: 0, room: 4, x: 0, y: 0, camX: 0, camY: 0, boss: false, dying: false, fallen: false, bossEvents: 0, ...o });
+      const fallen = P({ valid: false, dying: true, fallen: true });
+      const r = new Revive();
+      const d = (me: Presence, partner: Presence | null, revive = true, partnerAge = 0) => r.step({ me, partner, partnerAge, revive });
+      assert.equal(d(P(), P()), G.COOP_DEATH_GAME_OVER, "up: nothing to hold");
+      assert.equal(d(P({ valid: false, dying: true }), P()), G.COOP_DEATH_HOLD, "dying: hold, until the death has played");
+      assert.equal(d(fallen, P({ boss: true })), G.COOP_DEATH_HOLD, "partner in a boss fight: stay down");
+      assert.equal(d(fallen, P({ valid: false })), G.COOP_DEATH_HOLD, "partner mid-door: wait");
+      assert.equal(d(fallen, P()), G.COOP_DEATH_REVIVE, "fight over: up");
+      assert.equal(d(fallen, P(), false), G.COOP_DEATH_HOLD, "revives off: stay down");
+      assert.equal(d(fallen, P({ valid: false, dying: true })), G.COOP_DEATH_GAME_OVER, "both down: over");
+      d(fallen, P({ boss: true })); // heard last standing, in a fight
+      assert.equal(d(fallen, null, true, 60), G.COOP_DEATH_HOLD, "a partner a second quiet: still waited for");
+      d(fallen, P());
+      assert.equal(d(fallen, null, true, 60), G.COOP_DEATH_REVIVE, "a partner a second quiet: still there");
+      assert.equal(d(fallen, null, true, SILENCE), G.COOP_DEATH_GAME_OVER, "a partner ten seconds gone: over");
+      const solo = new Revive();
+      assert.equal(solo.step({ me: fallen, partner: null, partnerAge: Infinity, revive: true }), G.COOP_DEATH_GAME_OVER, "alone: over");
     },
   },
 ];

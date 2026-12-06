@@ -13,7 +13,7 @@ const EXPORTS = join(ROOT, ".env/out/module/exports.o");
 
 /** Game symbols the host reads. Locals (ROM tables) are allowed: their addresses are fixed. */
 const ADDRESSES = [
-  "gMainGameMode", "gSubGameMode1", "gCurrentArea", "gCurrentRoom", "gEquipment", "gSamusData",
+  "gMainGameMode", "gSubGameMode1", "gMusicInfo", "gCurrentRoomEntry", "gCurrentArea", "gCurrentRoom", "gEquipment", "gSamusData",
   "gItemsCollected", "gNumberOfItemsCollected", "gSpriteData", "gSpritesetSpritesId",
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",

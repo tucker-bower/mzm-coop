@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 8
+#define COOP_VERSION 9
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -48,7 +48,16 @@ enum CoopRole {
 
 /* Option bits the host sets each frame. */
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
-#define COOP_SELF_BOSS (1 << 0) /* a living boss is in this player's room (bosses.c) */
+#define COOP_SELF_BOSS (1 << 0)   /* a living boss is in this player's room (bosses.c) */
+#define COOP_SELF_DYING (1 << 1)  /* Samus is dying, or dead: from her last hit to the Game Over (revive.c) */
+#define COOP_SELF_FALLEN (1 << 2) /* her death has played out, and the host holds it (revive.c) */
+
+/* What the host wants done with a death, at its end (CoopLink.deathHold, revive.c). */
+enum CoopDeathHold {
+    COOP_DEATH_GAME_OVER, /* the game's own Game Over */
+    COOP_DEATH_HOLD,      /* stay down: the partner fights on */
+    COOP_DEATH_REVIVE,    /* get up beside the partner */
+};
 
 /* Commands, host to game. arg[] by command: */
 enum CoopCommand {
@@ -114,7 +123,7 @@ struct CoopSamus {
     u16 palette[32];
     u8 shotCount;     /* shot[0..shotCount) are this player's projectiles */
     u8 flags;         /* COOP_SELF_* */
-    u8 pad[2];
+    u16 bossEvents;   /* the bosses this file has killed (revive.c sBossEvents, bit n) */
     struct CoopShot shot[COOP_SHOTS];
 };
 
@@ -169,7 +178,7 @@ struct CoopLink {
     u8 aggro;            /* percent: a boss's chance to switch target every few seconds (D36), by the host */
     u8 bossHere;         /* 1: a boss fight is on in this room, by the module each frame */
     u8 bossTarget;       /* an authority's: whose Samus its boss goes for (as CoopBossState), by the module */
-    u8 pad3;
+    u8 deathHold;        /* COOP_DEATH_*, by the host each frame */
     struct CoopRing toGame;
     struct CoopRing toHost;
     struct CoopSamus self;    /* written by the module, read by the host */
@@ -218,6 +227,8 @@ struct CoopHeader {
     u16 offBossHere;
     u16 offSnapBoss;
     u16 bossSize;
+    u16 offDeathHold;
+    u16 offBossEvents;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

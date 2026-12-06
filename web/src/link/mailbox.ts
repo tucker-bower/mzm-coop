@@ -2,11 +2,11 @@
 // header in the ROM, so it is written once, in C; test `mailbox layout` checks it.
 // The host writes only this struct; the module changes the game (D25).
 import type { Game } from "../core.ts";
-import { COOP_SELF_BOSS, COOP_SNAP_BOSS } from "../generated/game.ts";
+import { COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } from "../generated/game.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 8;
+export const COOP_VERSION = 9;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -48,6 +48,8 @@ export interface Layout {
   offBossHere: number;
   offSnapBoss: number;
   bossSize: number;
+  offDeathHold: number;
+  offBossEvents: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -56,7 +58,7 @@ export const FIELDS = [
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
   "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
   "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
-  "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize",
+  "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize", "offDeathHold", "offBossEvents",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -87,6 +89,12 @@ export interface Presence {
   camY: number;
   /** A living boss is in the room (COOP_SELF_BOSS). */
   boss: boolean;
+  /** Dying, or dead: from the last hit to the Game Over (COOP_SELF_DYING). */
+  dying: boolean;
+  /** The death has played out, and this host holds it (COOP_SELF_FALLEN). */
+  fallen: boolean;
+  /** The bosses this file has killed (module/revive.c). */
+  bossEvents: number;
 }
 
 /** A message in a ring: a type and up to seven byte arguments. */
@@ -156,6 +164,11 @@ export class Mailbox {
   setChallenge(damageTaken: number, aggro: number): void {
     this.game.write16(this.base + this.layout.offDamageTaken, damageTaken);
     this.game.write8(this.base + this.layout.offAggro, aggro);
+  }
+
+  /** What to do at the end of a death (COOP_DEATH_*, revive.ts). */
+  set deathHold(v: number) {
+    this.game.write8(this.base + this.layout.offDeathHold, v);
   }
 
   /** Whether a boss fight is on in this room, and (an authority's) whose Samus it goes for. */
@@ -268,6 +281,9 @@ export class Mailbox {
       camX: u16(l.offCamX),
       camY: u16(l.offCamY),
       boss: (bytes[l.offSelfFlags] & COOP_SELF_BOSS) !== 0,
+      dying: (bytes[l.offSelfFlags] & COOP_SELF_DYING) !== 0,
+      fallen: (bytes[l.offSelfFlags] & COOP_SELF_FALLEN) !== 0,
+      bossEvents: u16(l.offBossEvents),
     };
   }
 }

@@ -12,6 +12,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's, as the game draws its own |
 | `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37) |
 | `damage.c` | Damage taken: rescales each drop in Samus's energy (D37) |
+| `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
 | `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35) |
 | `hooks.s` | The two hook stubs and their chain slots |
