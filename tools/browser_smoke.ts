@@ -153,13 +153,24 @@ await page.waitForTimeout(300);
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(6000);
 await shot(page, "07-solo");
+// F9: a bug report (D59), downloaded, with this game in it.
+{
+  const dl = page.waitForEvent("download");
+  await keys(page, "F9");
+  const report = JSON.parse(readFileSync(await (await dl).path(), "utf8"));
+  if (report.kind !== "mzm-coop bug report" || report.seats?.length !== 1 || !String(report.seats[0].screenshot).startsWith("data:image/png"))
+    errors.push("F9 didn't save a whole bug report");
+  else console.log(`report: F9 saved one (${report.seats[0].game.area}:${report.seats[0].game.room}, mode ${report.mode})`);
+  await page.waitForTimeout(200);
+  await shot(page, "07b-report-saved");
+}
 await keys(page, "Escape");
 await page.waitForTimeout(300);
 await shot(page, "08-solo-menu");
 
 if (process.argv.includes("--online")) {
   // Host in this tab, join from a second one, through the real signalling server.
-  await keys(page, "ArrowDown");
+  await keys(page, "ArrowDown", "ArrowDown");
   await shot(page, "08b-quit-focused");
   await keys(page, "Enter"); // Quit to menu
   await page.waitForTimeout(500);

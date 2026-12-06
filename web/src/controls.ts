@@ -50,7 +50,7 @@ export const DEFAULT_PAD: PadBindings = {
 };
 
 /** Keys that can't be bound: the co-op menu's, and ones the browser keeps. */
-export const RESERVED_CODES = new Set(["Escape", "F2", "F1", "F5", "F11", "F12", "Tab", "MetaLeft", "MetaRight"]);
+export const RESERVED_CODES = new Set(["Escape", "F2", "F1", "F9", "F5", "F11", "F12", "Tab", "MetaLeft", "MetaRight"]);
 /** The controller's Home button opens the co-op menu. */
 export const RESERVED_BUTTONS = new Set([16]);
 

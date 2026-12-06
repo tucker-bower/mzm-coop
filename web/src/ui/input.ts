@@ -29,6 +29,9 @@ export class Input {
   private menuPresses = 0;
   /** Keys and controller buttons pressed since last taken, for binding them (Controls page). */
   private codes: string[] = [];
+  /** Keys pressed since the last poll, and in the frame poll() last made: one-shot keys (F9). */
+  private fresh = new Set<string>();
+  private edges = new Set<string>();
   private buttons: number[] = [];
 
   constructor(target: Window) {
@@ -39,6 +42,7 @@ export class Input {
       }
       this.down.add(e.code);
       this.codes.push(e.code);
+      this.fresh.add(e.code);
       if (this.codes.length > 8) this.codes.shift();
       if (e.code === "Escape" || e.code === "F2") this.menuPresses++;
       if (this.textMode && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")) {
@@ -79,6 +83,11 @@ export class Input {
   /** Set by poll() for the frame the menu key was pressed in, so old presses don't linger. */
   private menuThisFrame = false;
 
+  /** True in the frame a key went down (once per press). */
+  pressed(code: string): boolean {
+    return this.edges.has(code);
+  }
+
   isDown(code: string): boolean {
     return this.down.has(code);
   }
@@ -92,6 +101,8 @@ export class Input {
     const out = this.pressedQueue;
     this.pressedQueue = [];
     this.menuThisFrame = false;
+    this.edges = this.fresh;
+    this.fresh = new Set();
     const pads = this.pads();
     pads.forEach((p, i) => {
       if (!p) return;

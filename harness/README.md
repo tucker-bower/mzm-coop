@@ -15,6 +15,7 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/ext.ts` | The extension bank (D49) through the core: layout, states, tiles and palettes, order, GAME, affine, no line limit, lifetime, commands |
 | `tests/aim.ts` | Enemies go for the nearer Samus (D47): in both games, the two-block margin, not a partner down, gone or unlinked |
 | `tests/more_enemies.ts` | Each kind shared since D57, in a room it lives in: the authority's in the guest's game, and killed in both |
+| `tests/report.ts` | A bug report (F9, D59) from two linked games: places, link state, saves, the log, and no ROM or savestate |
 | `tests/power_bomb.ts` | The partner's power bomb blast plays in your game in the same room (D54), hits nothing there, and isn't played from another room or late |
 | `ext.ts` | Not a test: reading the extension bank |
 | `spriteset.ts` | Not a test: which sprite graphics slots a room's spriteset loads (finding crowded rooms) |

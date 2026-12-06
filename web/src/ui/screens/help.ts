@@ -25,6 +25,7 @@ const HELP: Record<string, string> = {
     "If you can't connect: both of you try another network (a phone's hotspot works), or turn off a VPN. Some workplace and school networks block direct connections.",
   About:
     "Zero Mission Co-op " + VERSION + ". Built on the metroidret decompilation of Metroid Zero Mission, and mGBA by endrift. " +
+    "Something wrong? Press F9 while playing to save a bug report, and attach it to an issue at github.com/tucker-bower/mzm-coop/issues. " +
     "Your ROM never leaves your browser. Metroid is a trademark of Nintendo; this project is not affiliated with Nintendo. Buy the game.",
 };
 

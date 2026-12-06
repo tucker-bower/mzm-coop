@@ -211,6 +211,7 @@ export const EVENT_DEOREM_SECOND = 26;
 export const EVENT_EASY = 1;
 export const EVENT_ESCAPED_CHOZODIA = 75;
 export const EVENT_ESCAPED_ZEBES = 65;
+export const EVENT_FULLY_POWERED_SUIT_OBTAINED = 67;
 export const EVENT_GRAVITY_SUIT_OBTAINED = 23;
 export const EVENT_HARD = 2;
 export const EVENT_IMAGO_KILLED = 35;

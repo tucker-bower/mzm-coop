@@ -221,3 +221,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 
 **D58: The Imago larvae and tangle vines shared too** (agent, 2026-12-06)
 - **What:** their parts are placed from `gSubSpriteData`, like a boss's. The module now says when shared sprites like these are in the room (`CoopLink.bossHere` bit 1, `COOP_HERE_SUB_SPRITES`), and the authority's host sends the boss block (boss work, sub-sprites, the liquid's offset) with the snapshot then too; the guest takes it as in a boss fight. A larva shared without it drifted six blocks; with it, the two games agree. Nothing else about a boss fight comes with it (no pulling the partner in, no staying down).
+
+**D59: Bug reports, by F9** (agent-default, 2026-12-06)
+- **What:** F9 while playing, or *Save a bug report* in the co-op menu, downloads one JSON file (`web/src/play/report.ts`): the version, the settings, each game's mode, place, Samus and equipment, the module's link state and the host's sync stats, the partner's last presence, the last 300 notes, warnings and errors, a PNG of each game, and each game's save. Help (About) and the README say to attach it to a GitHub issue.
+- **Defaults:** a file the player attaches, not an upload (no servers of ours, Principle 7); no savestates, since they hold the game's graphics (Principle 6), so a report can't be replayed exactly; the save is in, as it's the player's own.

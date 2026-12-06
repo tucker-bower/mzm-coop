@@ -133,6 +133,10 @@ export class Mailbox {
     return this.game.read32(this.base + this.layout.offFrame);
   }
 
+  get options(): number {
+    return this.game.read16(this.base + this.layout.offOptions);
+  }
+
   set options(v: number) {
     this.game.write16(this.base + this.layout.offOptions, v);
   }

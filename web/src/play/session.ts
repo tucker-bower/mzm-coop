@@ -6,6 +6,9 @@ import type { Action, Device } from "../ui/input.ts";
 import { List, hints } from "../ui/widgets.ts";
 import { CoopHost, AREA_NAMES } from "../link/host.ts";
 import { pump, type Link } from "../link/protocol.ts";
+import { buildReport, pngOf, reportName, logLine } from "./report.ts";
+import { download } from "./saves.ts";
+import { VERSION } from "../ui/screens/common.ts";
 import { kvGet, kvSet } from "../rom.ts";
 
 export interface Seat {
@@ -111,12 +114,27 @@ export class Session implements Screen<SessionEnd> {
 
   leftReason: string | null = null;
 
+  /** Saves a bug report (F9, or the co-op menu): report.ts. */
+  saveReport(app: App): void {
+    const mode = this.seats.length > 1 ? "couch" : this.links.length || this.roomCode ? "online" : "solo";
+    const json = buildReport(this.seats, app.settings, VERSION, mode, pngOf);
+    const name = reportName();
+    download(name, new TextEncoder().encode(json));
+    logLine(`report saved: ${name}`);
+    app.toast("Bug report saved: see Help.", 300);
+  }
+
   update(app: App, actions: Action[]): SessionEnd | undefined {
     for (const seat of this.seats) {
       const note = seat.host.notes.shift();
-      if (note) app.toast(this.seats.length > 1 ? `${seat.label}: ${note}` : note, 240);
+      if (note) {
+        logLine(`${seat.label}: ${note}`);
+        app.toast(this.seats.length > 1 ? `${seat.label}: ${note}` : note, 240);
+      }
     }
+    if (app.input.pressed("F9")) this.saveReport(app);
     if (this.leftReason) {
+      logLine(`link: ${this.leftReason}`);
       app.toast(`${this.leftReason} You're playing on solo.`, 300);
       this.leftReason = null;
     }
@@ -138,6 +156,9 @@ export class Session implements Screen<SessionEnd> {
         } else if (id === "sound") {
           this.sound = (this.sound + 1) % 3;
           this.openMenu();
+        } else if (id === "report") {
+          this.menu = null;
+          this.saveReport(app);
         } else if (id === "layout") {
           this.stacked = !this.stacked;
           this.menu = null;
@@ -159,6 +180,7 @@ export class Session implements Screen<SessionEnd> {
       items.push({ label: `Sound: ${["Player 1", "Player 2", "Both"][this.sound]}`, id: "sound" });
       items.push({ label: this.stacked ? "Side by side" : "Stacked", id: "layout" });
     }
+    items.push({ label: "Save a bug report (F9)", id: "report" });
     items.push({ label: "Quit to menu", id: "quit" });
     const [w, h] = this.size();
     this.menu = new List(items, Math.round(w / 2 - 80), Math.round(h / 2 - (items.length * List.ROW) / 2 - 4), 160, items.length);

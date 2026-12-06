@@ -48,6 +48,10 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 
 Two on one keyboard: player 1 has WASD, F shoot, G jump, Q/E for L/R, 1/2 for Start/Select; player 2 has the arrows, K shoot, L jump, I/O for L/R, Enter/Backspace. Rebind any of these under Your settings, Controls.
 
+## Something went wrong?
+
+Press **F9** while playing (or choose *Save a bug report* in the co-op menu). It saves a small file with what we need to look into it: the version, your settings, where each game was, a screenshot and your save. Attach it to an [issue](https://github.com/tucker-bower/mzm-coop/issues).
+
 ## If you can't connect
 
 Play goes directly between your two browsers. Some workplace, school and mobile networks block that: try another network (a phone's hotspot often works) or turn off a VPN.

@@ -11,8 +11,11 @@ import { SAVE_SLOTS, checkSave, readSlot, writeSlot, download, pickFile } from "
 import { load as loadSettings } from "./settings.ts";
 import { Lobby } from "./play/lobby.ts";
 import { codeFromHash } from "./link/rtc.ts";
+import { captureConsole } from "./play/report.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
+
+captureConsole();
 
 async function main(): Promise<void> {
   const [mod, patch] = await Promise.all([
