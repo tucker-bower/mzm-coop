@@ -43,6 +43,22 @@ CoopHookDemoCase:
 gCoopDemoCaseOriginal:
     .word 0
 
+@ The same switch's entry for GM_MAP_SCREEN: the pause screen (L on the map, world.c).
+    .global CoopHookMapCase
+    .thumb_func
+    .align 2
+CoopHookMapCase:
+    push {r2, r3}
+    bl CoopMapScreenFrame
+    pop {r2, r3}
+    ldr r0, gCoopMapCaseOriginal
+    mov pc, r0
+
+    .align 2
+    .global gCoopMapCaseOriginal
+gCoopMapCaseOriginal:
+    .word 0
+
 @ The sprite AIs bosses.c wraps: each entry in the game's AI tables that the patcher points
 @ at CoopBossAI has what was there here, in gCoopAIHooked's order (COOP_AI_HOOKS of them).
     .align 2

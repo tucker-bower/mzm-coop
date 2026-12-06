@@ -1,8 +1,14 @@
-/* Moving through the world: warps (tests now; warp to partner, M3).
+/* Moving through the world: warps, and going to the partner (M3, D40).
  *
  * A warp loads a room the way a save file does: the area, the room and the door Samus
  * enters by, then the in-game loop's first state, which loads everything (tiles,
- * sprites, music) for that room. */
+ * sprites, music) for that room.
+ *
+ * Going to the partner (as sotn-coop's D30, D45): L on the map, while a partner is linked,
+ * in place of Easy Sleep. The map closes the game's own way; on the first in-game frame
+ * after it, the partner's room loads by a door instead of ours coming back, and Samus is
+ * put on the partner's last spot standing on the ground (revive.c's Place). A partner who
+ * can't be reached (loading, paused, down) gets the menu's refusal sound, and the map stays. */
 #include "module.h"
 #include "macros.h"
 #include "gba.h"
@@ -15,9 +21,19 @@
 #include "constants/color_fading.h"
 #include "constants/cutscene.h"
 #include "structs/cutscene.h"
+#include "constants/samus.h"
+#include "constants/audio.h"
+#include "constants/menus/pause_screen.h"
+#include "structs/samus.h"
+#include "data/shortcut_pointers.h"
+#include "audio_wrappers.h"
+#include "menus/pause_screen_map.h"
+#include "dma.h"
 extern const struct Door* sAreaDoorsPointers[]; /* declared in connection.c only */
 
 #define AREAS MAX_AMOUNT_OF_AREAS
+/* A byte of the pause screen's data, at the game's offset (module.h COOP_PAUSE_OFF_*). */
+#define PAUSE_BYTE(off) (((const volatile u8*) sNonGameplayRamPointer)[off])
 
 /* The room's first door that isn't to another area (else its first; 0xFF: none). */
 u32 CoopRoomDoor(u32 area, u32 room) {
@@ -74,4 +90,124 @@ void CoopWarp(const u8* arg) {
         return;
     }
     gSubGameMode1 = 0;
+    gCoopState.restartMusic = TRUE;
+}
+
+/* On the ground, standing up: a spot to land on. Not mid-air, not in the morph ball (a
+ * tunnel), not crouching (a low gap): Samus lands standing. */
+static boolu32 Grounded(const struct SamusData* d) {
+    if (d->standingStatus != STANDING_GROUND) {
+        return FALSE;
+    }
+    switch (d->pose) {
+        case SPOSE_RUNNING:
+        case SPOSE_STANDING:
+        case SPOSE_TURNING_AROUND:
+        case SPOSE_SHOOTING:
+        case SPOSE_SKIDDING:
+        case SPOSE_LANDING:
+            return TRUE;
+    }
+    return FALSE;
+}
+
+/* Each frame, in play or on the map: the partner's last spot standing, in their room. */
+void CoopTrackPartner(void) {
+    const struct CoopSamus* p = &gCoopLink.partner;
+    struct CoopState* s = &gCoopState;
+
+    if (!p->valid) {
+        return;
+    }
+    if (p->area != s->groundArea || p->room != s->groundRoom) {
+        s->groundArea = p->area;
+        s->groundRoom = p->room;
+        s->groundKnown = FALSE;
+    }
+    if (Grounded(&p->data)) {
+        s->groundX = p->data.xPosition;
+        s->groundY = p->data.yPosition;
+        s->groundKnown = TRUE;
+    }
+}
+
+/* To the partner: their room loads by one of its doors, and Samus is put on their last spot
+ * standing there (else where they are) before the screen fades in. FALSE: no way in. */
+boolu32 CoopGoTo(const struct CoopSamus* p) {
+    struct CoopState* s = &gCoopState;
+    u32 door = CoopRoomDoor(p->area, p->room);
+
+    if (p->area >= AREAS - 1 || door == UCHAR_MAX) {
+        return FALSE;
+    }
+    gCurrentArea = p->area;
+    gCurrentRoom = p->room;
+    gLastDoorUsed = door;
+    gSubGameMode1 = 0;
+    if (s->groundKnown && s->groundArea == p->area && s->groundRoom == p->room) {
+        s->placeX = s->groundX;
+        s->placeY = s->groundY;
+    } else {
+        s->placeX = p->data.xPosition;
+        s->placeY = p->data.yPosition;
+    }
+    s->place = TRUE;
+    s->restartMusic = TRUE;
+    return TRUE;
+}
+
+/* A partner we can go to now: in play, in a room with a way in. */
+static boolu32 Reachable(const struct CoopSamus* p) {
+    return p->valid && !(p->flags & COOP_SELF_DYING) && p->area < AREAS - 1 && CoopRoomDoor(p->area, p->room) != UCHAR_MAX;
+}
+
+/* Each map-screen frame, before the game's: L goes to the partner (else Easy Sleep, alone). */
+void CoopMapFrame(void) {
+    struct CoopState* s = &gCoopState;
+    boolu32 ok;
+
+    CoopTrackPartner();
+    if (!(gCoopLink.options & COOP_OPT_LINKED) || s->goPending || !(gChangedInput & KEY_L)) {
+        return;
+    }
+    /* PauseScreenHandler's stage 2 runs the screens; the others fade them in and out. */
+    if (gPauseScreenFlag != PAUSE_SCREEN_PAUSE_OR_CUTSCENE || gSubGameModeStage != COOP_PAUSE_RUNNING ||
+        PAUSE_BYTE(COOP_PAUSE_OFF_STATE) != PAUSE_SCREEN_STATE_MAP_SCREEN ||
+        PAUSE_BYTE(COOP_PAUSE_OFF_CHANGING_MAP) || (gButtonInput & KEY_A)) {
+        return; /* not the map, or busy with it: L is the game's */
+    }
+    gChangedInput &= ~KEY_L;
+    ok = Reachable(&gCoopLink.partner);
+    CoopEmit(COOP_EV_GO, ok, 0, 0, 0, 0, 0, 0);
+    if (!ok) {
+        SoundPlay(SOUND_REFUSE_MENU);
+        return;
+    }
+    SoundPlay(SOUND_ACCEPT_CONFIRM_MENU);
+    MapScreenToggleWorldMap(TRUE); /* the world map holds the map open */
+    gChangedInput |= gButtonAssignments.pause; /* close it, as Start does */
+    s->goPending = TRUE;
+}
+
+/* The first in-game frame after the map: the partner's room instead of ours. TRUE: it's
+ * loading. If the partner can't be reached any more, ours comes back as usual. */
+boolu32 CoopGoFrame(void) {
+    struct CoopState* s = &gCoopState;
+
+    if (!s->goPending || gSubGameMode1 != 0) {
+        return FALSE;
+    }
+    s->goPending = FALSE;
+    if (gPauseScreenFlag != PAUSE_SCREEN_PAUSE_OR_CUTSCENE || !Reachable(&gCoopLink.partner)) {
+        return FALSE;
+    }
+    gPauseScreenFlag = PAUSE_SCREEN_NONE; /* a new room, not the paused one restored */
+    /* But the sprite graphics the HUD uses, which the pause screen drew over, as unpausing
+     * restores them (InitAndLoadGenerics) */
+    DmaTransfer(3, EWRAM_BASE + 0x1E000, VRAM_OBJ, 0x4000, 16);
+    if (!CoopGoTo(&gCoopLink.partner)) {
+        return FALSE;
+    }
+    s->goes++;
+    return TRUE;
 }

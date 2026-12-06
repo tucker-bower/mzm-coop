@@ -70,6 +70,7 @@ function jumpTable(name: string, entries: number): number {
 // The hooks: where, what, and the chain slot (module/hooks.s).
 const caseAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_INGAME;
 const demoAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_DEMO;
+const mapAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_MAP_SCREEN;
 const vblankAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGame").addr | 1);
 const hooks: Hook[] = [
   {
@@ -96,7 +97,16 @@ const hooks: Hook[] = [
     chain: need("gCoopDemoCaseOriginal"),
     retail: word(demoAt),
   },
+  {
+    // The same switch's entry for GM_MAP_SCREEN: the pause screen (L on the map goes to the partner).
+    name: "map_frame",
+    at: mapAt,
+    value: need("CoopHookMapCase") & ~1,
+    chain: need("gCoopMapCaseOriginal"),
+    retail: word(mapAt),
+  },
 ];
+const FRAME_HOOKS = 4;
 
 // Bosses (module/bosses.c). Words of the module, read from its bytes by symbol.
 const modWord = (a: number) => (mod[a - base] | (mod[a - base + 1] << 8) | (mod[a - base + 2] << 16) | (mod[a - base + 3] << 24)) >>> 0;
@@ -152,8 +162,8 @@ for (const [name, f] of fns) {
     if (word(a) === table.P && !/Larva/.test(name)) throw new Error(`make_patch: ${name} looks up a boss's stats but isn't listed`);
   }
 }
-for (const h of hooks.slice(0, 3)) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
-console.log(`patch: ${hooks.length - 3} boss hooks (${G.COOP_AI_HOOKS} sprite AIs, ${hp} stats lookups)`);
+for (const h of hooks.slice(0, FRAME_HOOKS)) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
+console.log(`patch: ${hooks.length - FRAME_HOOKS} boss hooks (${G.COOP_AI_HOOKS} sprite AIs, ${hp} stats lookups)`);
 
 const patch: CoopPatch = {
   format: 1,

@@ -15,7 +15,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |
 | `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
-| `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35) |
+| `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35). Going to the partner: L on the map, onto their last spot standing (D40) |
 | `hooks.s` | The two hook stubs and their chain slots |
 | `exports.c` | Not linked: struct offsets and enum values for `generated/game.ts` |
 | `module.ld` | Where code and RAM go |

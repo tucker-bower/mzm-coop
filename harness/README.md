@@ -15,6 +15,7 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only |
 | `tests/bosses.ts` | One boss (D36): hits from both, at the same moment, a kill by either killing it in both its own way, the guest's fight a frame behind; aggro switching; health and damage taken by Difficulty (D37) |
 | `tests/save.ts` | Joint saves (D39): a station save saves both, at the station, each with their own things; a downed partner saves once up; both down, Continue puts both there |
+| `tests/go.ts` | Going to the partner (D40): L on the map, onto their last spot standing, with the new area's music and the HUD intact; refused when they can't be reached; not during the map's fades or on the status screen; Easy Sleep when alone |
 | `tests/revive.ts` | Falling (D38): up beside the partner after the death plays; down in Kraid's fight until the partner kills him, who then stays dead; both down; revives off; alone |
 | `tests/together.ts` | Bosses and scenes together (D35): a boss room brings the partner while the game waits; Kraid rising plays in both and both get control back together; a busy partner says no |
 | `tests/enemies.ts` | Shared enemies in the Skree room: the same enemies, the guest's real shots, kills, who runs the room, enemy health, own sprites untouched |

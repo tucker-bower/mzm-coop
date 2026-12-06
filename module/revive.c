@@ -96,12 +96,10 @@ u32 CoopDeathFlags(void) {
     return COOP_SELF_DYING | (Fallen() ? COOP_SELF_FALLEN : 0);
 }
 
-/* Up beside the partner: their room loads by one of its doors, as a warp does; the
- * death's fade is cancelled, as a file's load does. */
+/* Up beside the partner: their room loads by one of its doors (CoopGoTo); the death's fade
+ * is cancelled, as a file's load does. */
 static void Revive(const struct CoopSamus* p) {
-    u32 door = CoopRoomDoor(p->area, p->room);
-
-    if (door == UCHAR_MAX) {
+    if (CoopRoomDoor(p->area, p->room) == UCHAR_MAX) {
         return;
     }
     SamusSetPose(SPOSE_STANDING);
@@ -116,19 +114,13 @@ static void Revive(const struct CoopSamus* p) {
     gMonochromeBgFading = MONOCHROME_FADING_NONE;
     ColorFadingStart(COLOR_FADING_CANCEL); /* the death's fade to white never ends */
     gDisableScrolling = FALSE;
-    gCurrentArea = p->area;
-    gCurrentRoom = p->room;
-    gLastDoorUsed = door;
-    gSubGameMode1 = 0;
-    gCoopState.placeX = p->data.xPosition;
-    gCoopState.placeY = p->data.yPosition;
-    gCoopState.place = TRUE;
+    CoopGoTo(p);
     gCoopState.revives++;
-    gCoopState.reviveMusic = TRUE;
 }
 
 /* Once the room has loaded, while the screen is still dark: from its door to the partner's
- * place, with the camera and backgrounds there, as RoomLoad puts them for a door. */
+ * place, with the camera and backgrounds there, as RoomLoad puts them for a door. (Going to
+ * the partner from the map lands the same way: world.c.) */
 static void Place(void) {
     gCoopState.place = FALSE;
     gSamusData.xPosition = gCoopState.placeX;
@@ -152,12 +144,15 @@ boolu32 CoopReviveFrame(void) {
     const struct CoopSamus* p = &l->partner;
 
     ShareBossEvents(p->bossEvents);
+    CoopTrackPartner();
     if (gCoopState.place && gSubGameMode1 == SUB_GAME_MODE_DOOR_TRANSITION) {
         Place();
     }
-    if (gCoopState.reviveMusic && gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
-        gCoopState.reviveMusic = FALSE;
-        PlayMusic(gCurrentRoomEntry.musicTrack, 0);
+    if (gCoopState.restartMusic && gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
+        if (gMusicInfo.musicTrack != gCurrentRoomEntry.musicTrack) { /* (the death changed it) */
+            PlayMusic(gCurrentRoomEntry.musicTrack, 0);
+        }
+        gCoopState.restartMusic = 0;
     }
     if (!Dying() || l->deathHold == COOP_DEATH_GAME_OVER) {
         return FALSE;

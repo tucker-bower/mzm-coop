@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 11
+#define COOP_VERSION 12
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -48,6 +48,7 @@ enum CoopRole {
 
 /* Option bits the host sets each frame. */
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
+#define COOP_OPT_LINKED (1 << 1)       /* a partner heard lately: L on the map goes to them (world.c) */
 #define COOP_SELF_BOSS (1 << 0)   /* a living boss is in this player's room (bosses.c) */
 #define COOP_SELF_DYING (1 << 1)  /* Samus is dying, or dead: from her last hit to the Game Over (revive.c) */
 #define COOP_SELF_FALLEN (1 << 2) /* her death has played out, and the host holds it (revive.c) */
@@ -84,6 +85,7 @@ enum CoopEvent {
     COOP_EV_HIT,       /* as COOP_CMD_HIT: a guest's hit on one of the authority's sprites */
     COOP_EV_SAVED,       /* area, room: this player saved at a station */
     COOP_EV_JOINT_SAVED, /* area, room: this file was saved at the partner's place (COOP_CMD_SAVE) */
+    COOP_EV_GO,          /* ok (1: on the way; 0: the partner can't be reached): L on the map (world.c) */
 };
 
 struct CoopMsg {

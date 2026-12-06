@@ -73,6 +73,7 @@ export const tests: Test[] = [
       // The death stopped the music: the room's own plays again.
       const track = p.a.game.read16(G.gCurrentRoomEntry + G.ROOM_ENTRY_MUSIC);
       assert.ok(track > 0 && p.a.game.read16(G.gMusicInfo + G.MUSIC_TRACK) === track, `the room's music (${track})`);
+      assert.equal(p.a.game.read8(G.gTrackData0), p.b.game.read8(G.gTrackData0), "and it plays, as B's does");
       p.done();
     },
   },

@@ -17,7 +17,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 
 - **Core** (`core/`): mGBA built to WebAssembly by `core/build.sh`, wrapped by `core/coop_core.c`. The `mzc_*` API covers lifecycle, a frame with keys, video, audio, memory regions, savestates and battery saves. `web/src/core.ts` is the TypeScript side: `Core.newGame(rom)` returns a `Game`.
 - **Module** (`module/`): C and a little assembly, built with `make` against the decompilation's headers and symbols (`module/build.sh`), linked at 0x08C00000. A file per feature:
-  - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence) and `CoopVBlank` (the game's vblank handler, then the drawing).
+  - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence; the map-screen and demo cases have hooks too) and `CoopVBlank` (the game's vblank handler, then the drawing).
   - `partner.c`: draws the partner from the mailbox in the two sprite graphics slots the host picked, and recolours both Samuses to their suit colours.
   - `progress.c`: reports this file's collected items and abilities as events; adds the partner's, idempotently, with the game's own side effects (D26).
   - `shots.c`: publishes this player's projectiles (frame pointer, position, flips) with its presence, and draws the partner's after the partner's Samus, as `ProjectileDraw` does. Drawn only: their damage comes from the partner's game (D32).
@@ -26,12 +26,12 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `save.c`: joint saves: reports a station save; on the partner's, saves this file at their place with `SramSaveFile` (D39).
   - `revive.c`: a death held short of the Game Over while the host decides; a revive loads the partner's room and puts Samus at their place; boss kills shared through presence (D38).
   - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
-  - `world.c`: `CoopWarp`, used by tests to reach any room through the game's own room load.
+  - `world.c`: `CoopWarp` (any room, through the game's own room load: tests and the D35 pull); going to the partner from the map (L, hooked into the main loop's map-screen case), onto their last spot standing (D40).
   - `exports.c` (not linked): struct offsets and enum values for `generated/game.ts`.
 - **Patch** (`tools/make_patch.ts` writes `web/public/coop.patch.json`; `web/src/patch.ts` applies it): pads the ROM to a whole MB, places the module, and swaps each hook's pointer, keeping the old one in the module's chain slot. Hook sites are found from the decompilation's function symbols. The patch is committed, with a hash of its sources (D31).
 - **Generated symbols** (`web/src/generated/game.ts`, by `tools/gen_game.ts`): every game address, object size, struct offset and constant the TypeScript uses (D24). Committed.
 - **Mailbox** (`module/coop.h`, `web/src/link/mailbox.ts`): presence both ways, plus a command ring (host to game) and an event ring (game to host). The module's header at 0x08C00000 lists the offsets, so the host reads them rather than hard-coding them (D25).
-- **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, then: passes progress both ways, picks the partner's graphics slots for this room (`partner_gfx.ts`, D23), sets the suit colours, sends this player's presence and a ping each second, and writes a newly arrived partner presence into the mailbox. A partner unheard for two seconds is cleared. `together.ts` pulls the partner into boss rooms and scenes, and holds this game (doesn't run its frame) while waiting for them (D35). `revive.ts` decides what a death becomes: up beside the partner, down while they fight a boss, or the Game Over (D38). `joint_save.ts` passes station saves to the partner's game, and the session writes saves to the browser at once (D39). It writes only the mailbox.
+- **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, then: passes progress both ways, picks the partner's graphics slots for this room (`partner_gfx.ts`, D23), sets the suit colours, sends this player's presence and a ping each second, and writes a newly arrived partner presence into the mailbox. A partner unheard for two seconds is cleared. `together.ts` pulls the partner into boss rooms and scenes, and holds this game (doesn't run its frame) while waiting for them (D35). `revive.ts` decides what a death becomes: up beside the partner, down while they fight a boss, or the Game Over (D38). `joint_save.ts` passes station saves to the partner's game, and the session writes saves to the browser at once (D39). `go.ts` says when a partner is linked, for L on the map (D40). It writes only the mailbox.
 - **Progress** (`web/src/link/progress.ts`): sends the module's item and ability events to the partner; turns the partner's into commands; sends everything again (a `sync`) on link and on each file start (D26).
 - **Enemies** (`web/src/link/enemies.ts`, D29, [design](design/shared-enemies.md)): decides who is the room's authority (the senior decides: whoever came in first), sends the authority's shared sprite slots every frame (`SNAP`), writes the newest into a guest's mailbox, and passes the guest's hits back.
 - **Link** (`web/src/link/`): `protocol.ts` defines the messages and `localPair()`; `rtc.ts` is WebRTC with ntfy.sh signalling. See [link-protocol.md](link-protocol.md).
@@ -43,7 +43,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 |---|---|---|
 | Module code | ROM 0x08C00000 | ~3 KB |
 | Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0xA38 of 0xA40 |
-| Module RAM (`gCoopState`) | EWRAM 0x0203FD40 | 0x1DC of 0x2C0 |
+| Module RAM (`gCoopState`) | EWRAM 0x0203FD40 | 0x1E8 of 0x2C0 |
 | Partner graphics | two of the eight 2 KB sprite graphics slots at 0x06014000, picked per room | 4 KB |
 | Partner palettes | OBJ palettes 8 + each slot | 64 B |
 | Partner OAM | hardware OAM from `gNextOamSlot` | up to ~20 entries |

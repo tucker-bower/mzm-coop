@@ -44,7 +44,7 @@ We looked for a game whose community has no co-op yet, that would be fun with tw
 - **The same enemies.** In a shared room, both of you fight the same enemies, and either of you can be their target.
 - **Bosses together.** When one of you enters a boss arena, the other is brought in. Kraid, Ridley, Mother Brain and the rest get more health with a partner (an adventure setting).
 - **Escapes together.** Timed escapes run one shared timer, and the escape succeeds only when you both make it out.
-- **Warp to your partner.** Open the map and press a button to warp to your partner's side.
+- **Warp to your partner.** Open the map and press L to go to your partner's side.
 - **Falling in battle.** If you die while your partner is alive, you're revived at their side once any boss fight is over. If you both die, you continue from your last save.
 
 **Your way**

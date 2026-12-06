@@ -9,6 +9,7 @@ import { EnemySync, type HitMsg } from "./enemies.ts";
 import { Together, type TogetherMsg } from "./together.ts";
 import { Revive } from "./revive.ts";
 import { JointSave, type SavedMsg } from "./joint_save.ts";
+import { GoToPartner } from "./go.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -50,6 +51,7 @@ export class CoopHost {
   readonly revive = new Revive();
   /** Joint saves (D39): saving in either game saves both. */
   readonly jointSave = new JointSave();
+  readonly go = new GoToPartner();
   /** What came with the partner's latest presence: frames in their room, and the senior's verdict. */
   private partnerRoomAge = 0;
   private partnerVerdict = 0;
@@ -152,8 +154,9 @@ export class CoopHost {
       for (const ev of events) {
         this.enemies.event(ev);
         this.jointSave.event(ev);
+        this.go.event(ev);
       }
-      this.mailbox.options = this.rules.showPartner ? 1 : 0;
+      this.mailbox.options = (this.rules.showPartner ? G.COOP_OPT_SHOW_PARTNER : 0) | (this.players() > 1 ? G.COOP_OPT_LINKED : 0);
       this.partnerGfx.step(this.game, this.mailbox);
       const [mine, theirs] = suitsFor(this.suit, this.partner?.suit ?? this.suit, this.senior);
       this.mailbox.setSuits(SUIT_COLOURS[mine].code, this.partner ? SUIT_COLOURS[theirs].code : 0);
@@ -176,7 +179,9 @@ export class CoopHost {
     this.together.step({ scene, me, partner, partnerScene: partner ? this.partnerScene : 0,
       area: this.game.read8(gCurrentArea), door: this.game.read8(gLastDoorUsed) }, this.mailbox, !held);
     for (const n of this.together.notes.splice(0)) this.notes.push(n);
-    this.revive.name = this.jointSave.name = this.partner?.name || "your partner";
+    this.revive.name = this.jointSave.name = this.go.name = this.partner?.name || "your partner";
+    this.go.step(this.game.read16(gMainGameMode), this.players() > 1);
+    for (const n of this.go.notes.splice(0)) this.notes.push(n);
     if (partner) this.jointSave.step(this.mailbox, me, partner, raw);
     for (const n of this.jointSave.notes.splice(0)) this.notes.push(n);
     this.mailbox.deathHold = this.revive.step({ me, partner, partnerAge: this.partnerAge, revive: !!(this.rules.revive ?? 1) });

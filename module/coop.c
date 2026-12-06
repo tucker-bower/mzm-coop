@@ -218,6 +218,10 @@ void CoopFrame(void) {
 
     InitLink();
     l->frame++;
+    if (CoopGoFrame()) {
+        WritePresence(l);
+        return; /* going to the partner: their room is loading */
+    }
     RunCommands();
     if (CoopReviveFrame()) {
         WritePresence(l);
@@ -229,6 +233,12 @@ void CoopFrame(void) {
     CoopSaveFrame();
     CoopProgressReport();
     WritePresence(l);
+}
+
+/* The map screen (a pause): L there goes to the partner (world.c). */
+void CoopMapScreenFrame(void) {
+    InitLink();
+    CoopMapFrame();
 }
 
 /* The title's demos run the game's own frames too, bosses included: their stats rows

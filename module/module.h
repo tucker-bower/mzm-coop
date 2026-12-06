@@ -38,6 +38,14 @@ struct CoopHpWindow {
     u16* rows;
 };
 
+/* The pause screen's data as the game lays it out. agbcc aligns every struct to 4 bytes and
+ * GCC doesn't, so PAUSE_SCREEN_DATA's fields are elsewhere to us. These are read from the
+ * game's own code (MapScreenHandler: the state is stored at +4, changingMinimapStage loaded
+ * from +0xB4); harness/tests/go.ts checks them in a real game. */
+#define COOP_PAUSE_OFF_STATE 0x4
+#define COOP_PAUSE_OFF_CHANGING_MAP 0xB4
+#define COOP_PAUSE_RUNNING 2 /* PauseScreenHandler's gSubGameModeStage that runs the screens */
+
 struct CoopState {
     u32 magic;
     u8 reported[8];   /* entries of each area's collected list already sent as COOP_EV_ITEM */
@@ -64,13 +72,21 @@ struct CoopState {
     u8 damageRest;      /* hundredths of a point of damage carried over */
     /* revive.c */
     u8 revives;         /* times revived (tests) */
-    u8 reviveMusic;     /* start the room's music once in play */
+    u8 restartMusic;    /* once in play, the room's music if it isn't on: a door plays a new area's, our loads don't */
     u8 place;           /* put Samus at placeX, placeY once the room has loaded */
     /* save.c */
     u8 stationSaving;   /* a station's cursor was saving last frame */
     u16 placeX;
     u16 placeY;
     u16 jointSaves;     /* saves written at the partner's place (tests) */
+    /* world.c: the partner's last spot standing on the ground, in their room */
+    u16 groundX;
+    u16 groundY;
+    u8 groundArea;
+    u8 groundRoom;
+    u8 groundKnown;
+    u8 goPending;       /* L on the map: go to the partner once the map has closed */
+    u16 goes;           /* times gone to the partner from the map (tests) */
     u16 pad5;
 };
 extern struct CoopState gCoopState;
@@ -112,6 +128,10 @@ void CoopDamageFrame(void);
 
 /* world.c */
 void CoopWarp(const u8* arg);
+void CoopTrackPartner(void);
+boolu32 CoopGoTo(const struct CoopSamus* p);
+void CoopMapFrame(void);
+boolu32 CoopGoFrame(void);
 u32 CoopRoomDoor(u32 area, u32 room);
 
 /* save.c */
