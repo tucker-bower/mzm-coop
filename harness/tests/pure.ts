@@ -456,6 +456,22 @@ export const tests: Test[] = [
     },
   },
   {
+    name: "joint saves: background positions are one block (module/save.c walks them so)",
+    run() {
+      const bg = [G.gBg0XPosition, G.gBg0YPosition, G.gBg1XPosition, G.gBg1YPosition, G.gBg2XPosition, G.gBg2YPosition, G.gBg3XPosition, G.gBg3YPosition];
+      bg.forEach((a, i) => assert.equal(a, G.gBg0XPosition + 2 * i, `layer value ${i}`));
+    },
+  },
+  {
+    name: "joint saves: a save is a small, checked message",
+    run() {
+      const ok = { t: "saved", a: [0, 34], bg: [1, 2, 3, 4, 5, 6, 7, 8] };
+      assert.deepEqual(parseReliable(JSON.stringify(ok)), ok);
+      for (const bad of [{ ...ok, a: [0] }, { ...ok, bg: [1, 2] }, { ...ok, bg: [1, 2, 3, 4, 5, 6, 7, 70000] }, { t: "saved", a: [0, 34] }])
+        assert.equal(parseReliable(JSON.stringify(bad)), null, JSON.stringify(bad));
+    },
+  },
+  {
     name: "revive: up beside the partner, down while they fight a boss, over when both fall (D38)",
     run() {
       const P = (o: Partial<Presence> = {}): Presence => ({ valid: true, area: 0, room: 4, x: 0, y: 0, camX: 0, camY: 0, boss: false, dying: false, fallen: false, bossEvents: 0, ...o });

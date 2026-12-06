@@ -66,9 +66,12 @@ struct CoopState {
     u8 revives;         /* times revived (tests) */
     u8 reviveMusic;     /* start the room's music once in play */
     u8 place;           /* put Samus at placeX, placeY once the room has loaded */
-    u8 pad4;
+    /* save.c */
+    u8 stationSaving;   /* a station's cursor was saving last frame */
     u16 placeX;
     u16 placeY;
+    u16 jointSaves;     /* saves written at the partner's place (tests) */
+    u16 pad5;
 };
 extern struct CoopState gCoopState;
 
@@ -110,6 +113,10 @@ void CoopDamageFrame(void);
 /* world.c */
 void CoopWarp(const u8* arg);
 u32 CoopRoomDoor(u32 area, u32 room);
+
+/* save.c */
+void CoopSaveFrame(void);
+boolu32 CoopJointSave(void);
 
 /* revive.c */
 boolu32 CoopReviveFrame(void);

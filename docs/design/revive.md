@@ -8,7 +8,7 @@
 |---|---|
 | …and your partner stands, with no boss fight on | Your death plays out, then you get up where your partner is, in their room, with full energy and 2 s of invincibility. |
 | …while your partner fights a boss | You stay down: your game holds at the end of your death, and they fight on alone. When the boss dies (or the fight is otherwise over), you get up beside them. Your partner is told "A is down: it's up to you!" |
-| …and your partner falls too | It's over: the game's own Game Over in both games. Each goes back to its own last save, until joint saves land (the rest of M3). |
+| …and your partner falls too | It's over: the game's own Game Over in both games. Continue puts you both back at your last joint save ([joint-saves.md](joint-saves.md)). |
 | …with "Revive at partner" off | You stay down until your partner falls too. Then both get the Game Over. |
 | …alone (no partner heard for 10 s) | The game's own Game Over. |
 
@@ -22,7 +22,7 @@ A boss your partner killed while you were down stays dead in your game. Boss kil
   - revive.
 - **The module carries it out** (`module/revive.c`).
   - **The death.** It runs the game's own way: the hit, the animation, the fade. At its end, `SamusDying` would start the Game Over when its timer reaches 120. While the host says hold, the module keeps the timer just short of that. So a held game sits on the end of its death, Samus on a blank screen, until the host decides.
-  - **Revive.** The module loads the partner's room through one of its doors, as a warp does, with the death's fade cancelled. As soon as the room is in, while the screen is still dark, it puts Samus at the partner's position and sets the camera and the backgrounds as `RoomLoad` would. Then it gives her full energy and restarts the room's music, which the death had stopped. Loading as a save file does (`gIsLoadingFile`, which keeps Samus and the camera) hung the game, so the module doesn't.
+  - **Revive.** The module loads the partner's room through one of its doors, as a warp does, with the death's fade cancelled. As soon as the room is in, while the screen is still dark, it puts Samus at the partner's position and sets the camera and the backgrounds as `RoomLoad` would. Then it gives her full energy and restarts the room's music, which the death had stopped. Loading as a save file does (`gIsLoadingFile`, which keeps Samus and the camera) hung the game, because the other background layers were still at the old room's positions (D39), so the module doesn't.
 - **What the host sees.** Presence flags: `COOP_SELF_DYING` (from the fatal hit until the Game Over) and `COOP_SELF_FALLEN` (the death has played out). The partner's `COOP_SELF_BOSS` says whether they're in a boss fight.
 - **Shared fights while you're down.** A dying game's presence isn't valid. So its partner's game stops taking snapshots from it and runs the room's enemies, the boss included, as its own (room authority, D29). The fight goes on in the partner's game.
 - **Together (D35).** A player who is down refuses pulls. Nobody pulls a partner who is down into a boss room.
@@ -54,6 +54,5 @@ Each part was mutation-checked:
 
 ## Known gaps
 
-- **Both down** goes back to each player's own last save. Joint saves are the rest of M3.
 - **Where you land.** You get up exactly where your partner stands, even in mid-air or mid-morph. You land standing, so if your partner is in a morph-ball tunnel, you can be in a wall.
 - **While you're down** you see the end of your death (a blank screen), not your partner's fight. A spectator view is future work.

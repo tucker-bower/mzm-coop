@@ -113,7 +113,7 @@ This is SOTN Co-op's architecture, moved into the browser. A small **co-op modul
 - **Rollback for the partner's body,** as SOTN Co-op does (D226). The body runs on a guess of the partner's buttons and corrects itself when the real ones arrive, so a fast-moving Samus is shown where she is now.
 
 ### Saves
-Adventures are kept in the browser (IndexedDB) and can be exported or imported as files. A **joint save** holds both games' saves, so either partner can continue, host or play solo.
+Adventures are kept in the browser (IndexedDB), written as soon as you save, with nothing to manage; exporting and importing them as files is planned. A **joint save** holds both games' saves, so either partner can continue, host or play solo.
 
 ### Testing
 Co-op features count as working only when a test proves it, using two real games:

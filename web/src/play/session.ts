@@ -13,6 +13,8 @@ export interface Seat {
   device: Device;
   /** Where this game's cartridge save is kept. */
   saveKey: string;
+  /** Where it was kept before, read if there's nothing at saveKey yet. */
+  oldKeys?: string[];
   label: string;
 }
 
@@ -42,7 +44,8 @@ export class Session implements Screen<SessionEnd> {
   /** Loads each game's save from this browser. */
   async loadSaves(): Promise<void> {
     for (const seat of this.seats) {
-      const data = await kvGet<Uint8Array>(seat.saveKey);
+      let data = await kvGet<Uint8Array>(seat.saveKey);
+      for (const k of seat.oldKeys ?? []) data ??= await kvGet<Uint8Array>(k);
       if (data) seat.host.game.restoreSaveData(new Uint8Array(data));
       this.lastSave.push(checksum(seat.host.game.saveData()));
     }
@@ -72,8 +75,13 @@ export class Session implements Screen<SessionEnd> {
       const audible = this.seats.length === 1 || this.sound === 2 || this.sound === i;
       if (audible) app.audio.push(10 + i, audio, seat.host.game.audioRate, this.sound === 2 ? 0.6 : 1);
     });
-    // Saves are written back when they change, every ten seconds.
-    if (app.t % 600 === 0) this.writeSaves();
+    // Saves are kept in the browser: at once after a save at a station (or the partner's),
+    // and otherwise when they change, every ten seconds.
+    const saved = this.seats.some((seat) => seat.host.jointSave.saveNow);
+    if (saved || app.t % 600 === 0) {
+      for (const seat of this.seats) seat.host.jointSave.saveNow = false;
+      this.writeSaves();
+    }
     this.fpsN++;
     const now = performance.now();
     if (now - this.fpsT >= 1000) {

@@ -6,7 +6,7 @@ import { COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } fro
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 9;
+export const COOP_VERSION = 11;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -50,6 +50,7 @@ export interface Layout {
   bossSize: number;
   offDeathHold: number;
   offBossEvents: number;
+  offSaveBg: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -58,7 +59,7 @@ export const FIELDS = [
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
   "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
   "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
-  "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize", "offDeathHold", "offBossEvents",
+  "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize", "offDeathHold", "offBossEvents", "offSaveBg",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -164,6 +165,11 @@ export class Mailbox {
   setChallenge(damageTaken: number, aggro: number): void {
     this.game.write16(this.base + this.layout.offDamageTaken, damageTaken);
     this.game.write8(this.base + this.layout.offAggro, aggro);
+  }
+
+  /** The saver's background positions, for COOP_CMD_SAVE (module/save.c). */
+  set saveBg(bg: number[]) {
+    bg.forEach((v, i) => this.game.write16(this.base + this.layout.offSaveBg + 2 * i, v));
   }
 
   /** What to do at the end of a death (COOP_DEATH_*, revive.ts). */

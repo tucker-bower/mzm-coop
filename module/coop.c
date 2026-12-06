@@ -65,6 +65,7 @@ const struct CoopHeader gCoopHeader = {
     .offAggro = OFF(aggro),
     .offBossHere = OFF(bossHere),
     .offDeathHold = OFF(deathHold),
+    .offSaveBg = OFF(saveBg),
     .offSnapBoss = OFF(snapshot) + __builtin_offsetof(struct CoopSnapshot, boss),
     .bossSize = sizeof(struct CoopBossState),
 };
@@ -173,6 +174,11 @@ static void RunCommands(void) {
             case COOP_CMD_HIT:
                 CoopApplyHit(m->arg);
                 break;
+            case COOP_CMD_SAVE:
+                if (!CoopJointSave()) {
+                    return; /* our own save is under way: next frame */
+                }
+                break;
             case COOP_CMD_WARP:
                 CoopWarp(m->arg);
                 r->tail++;
@@ -220,6 +226,7 @@ void CoopFrame(void) {
     CoopDamageFrame();
     CoopEnemiesFrame();
     CoopBossesFrame();
+    CoopSaveFrame();
     CoopProgressReport();
     WritePresence(l);
 }

@@ -64,7 +64,13 @@ export class Lobby {
     for (const seat of seats) seat.host.onReliable = (m) => {
       if (m.t === "bye") s.partnerLeft("Your partner left.");
     };
+    // Closing or hiding the tab keeps the latest save too.
+    const keep = () => s.writeSaves();
+    addEventListener("pagehide", keep);
+    document.addEventListener("visibilitychange", keep);
     await app.run(s);
+    removeEventListener("pagehide", keep);
+    document.removeEventListener("visibilitychange", keep);
     s.writeSaves();
     seats.forEach((seat) => seat.host.game.destroy());
   }
@@ -172,7 +178,8 @@ export class Lobby {
       return;
     }
     document.title = `With ${partner!.name} · Zero Mission Co-op`;
-    await this.play([{ host, device: { kind: "keyboard" }, saveKey: hosting ? "sram:host" : "sram:guest", label: "You" }],
+    // One save online, hosting or joining: your adventure is yours, whoever hosts (D39).
+    await this.play([{ host, device: { kind: "keyboard" }, saveKey: "sram:online", oldKeys: hosting ? ["sram:host", "sram:guest"] : ["sram:guest", "sram:host"], label: "You" }],
       [link!], hosting ? code : null);
     document.title = "Zero Mission Co-op";
   }

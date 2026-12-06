@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 9
+#define COOP_VERSION 11
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -67,6 +67,7 @@ enum CoopCommand {
     COOP_CMD_ITEM,      /* area, room, type, x, y, flags: an item the partner took (COOP_ITEM_*) */
     COOP_CMD_WARP,      /* area, room (0xFF: the door's), door (0xFF: the room's first), cutscene to play on the way (0: none) */
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
+    COOP_CMD_SAVE,      /* the partner saved: save this file at their place (the partner slot) (save.c) */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
 #define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */
@@ -81,6 +82,8 @@ enum CoopEvent {
     COOP_EV_ABILITIES, /* beams, beamsOn, suit, suitOn: what this player has now */
     COOP_EV_GRANTED,   /* kind (1 item: type; 2 abilities: new beams, new suit): a command changed something */
     COOP_EV_HIT,       /* as COOP_CMD_HIT: a guest's hit on one of the authority's sprites */
+    COOP_EV_SAVED,       /* area, room: this player saved at a station */
+    COOP_EV_JOINT_SAVED, /* area, room: this file was saved at the partner's place (COOP_CMD_SAVE) */
 };
 
 struct CoopMsg {
@@ -179,6 +182,7 @@ struct CoopLink {
     u8 bossHere;         /* 1: a boss fight is on in this room, by the module each frame */
     u8 bossTarget;       /* an authority's: whose Samus its boss goes for (as CoopBossState), by the module */
     u8 deathHold;        /* COOP_DEATH_*, by the host each frame */
+    u16 saveBg[8];       /* the saver's gBg0-3 X and Y, by the host with COOP_CMD_SAVE (save.c) */
     struct CoopRing toGame;
     struct CoopRing toHost;
     struct CoopSamus self;    /* written by the module, read by the host */
@@ -229,6 +233,7 @@ struct CoopHeader {
     u16 bossSize;
     u16 offDeathHold;
     u16 offBossEvents;
+    u16 offSaveBg;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

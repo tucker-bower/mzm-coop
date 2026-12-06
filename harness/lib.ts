@@ -83,6 +83,15 @@ export function toInGame(g: Game): void {
 }
 
 const checkpoints = new Map<string, Uint8Array>();
+/** A checkpoint's cartridge save: the core's savestates don't carry it. */
+const checkpointSaves = new WeakMap<Uint8Array, Uint8Array>();
+
+/** Loads a checkpoint into a game, with its cartridge save. */
+export function loadCheckpoint(g: Game, state: Uint8Array): void {
+  g.loadState(state);
+  const save = checkpointSaves.get(state);
+  if (save) g.restoreSaveData(save);
+}
 
 /** A savestate made once per process by `make` on a fresh game, then reused. */
 export async function checkpoint(name: string, make: (g: Game) => void): Promise<Uint8Array> {
@@ -91,6 +100,7 @@ export async function checkpoint(name: string, make: (g: Game) => void): Promise
     const g = (await core()).newGame(coopRom());
     make(g);
     s = g.saveState();
+    checkpointSaves.set(s, g.saveData());
     g.destroy();
     checkpoints.set(name, s);
   }
@@ -113,7 +123,7 @@ export function ready(): Promise<Uint8Array> {
 /** A game started from a checkpoint (by default `ready`). */
 export async function gameAt(state?: Uint8Array): Promise<Game> {
   const g = (await core()).newGame(coopRom());
-  g.loadState(state ?? (await ready()));
+  loadCheckpoint(g, state ?? (await ready()));
   return g;
 }
 
@@ -143,8 +153,8 @@ export async function linkedPair(rules = defaults(), state?: Uint8Array) {
   const [la, lb] = localPair();
   const a = new CoopHost(c.newGame(coopRom()), { ...rules }, true);
   const b = new CoopHost(c.newGame(coopRom()), { ...rules }, false);
-  a.game.loadState(st);
-  b.game.loadState(st);
+  loadCheckpoint(a.game, st);
+  loadCheckpoint(b.game, st);
   a.partner = { name: "B", suit: 1 };
   b.partner = { name: "A", suit: 0 };
   a.suit = 0;

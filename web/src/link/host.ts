@@ -8,11 +8,17 @@ import { PartnerGfx } from "./partner_gfx.ts";
 import { EnemySync, type HitMsg } from "./enemies.ts";
 import { Together, type TogetherMsg } from "./together.ts";
 import { Revive } from "./revive.ts";
+import { JointSave, type SavedMsg } from "./joint_save.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
 import { SUIT_COLOURS, suitsFor, enemyHealth, type Values } from "../settings.ts";
 import { gMainGameMode, gCurrentCutscene, gCurrentArea, gLastDoorUsed } from "../generated/game.ts";
+import * as G from "../generated/game.ts";
+
+/** The game's background layer positions, as a save keeps them (joint saves). */
+const BG = [G.gBg0XPosition, G.gBg0YPosition, G.gBg1XPosition, G.gBg1YPosition,
+  G.gBg2XPosition, G.gBg2YPosition, G.gBg3XPosition, G.gBg3YPosition];
 
 export interface PartnerInfo {
   name: string;
@@ -42,6 +48,8 @@ export class CoopHost {
   readonly together = new Together();
   /** Death with a partner (D38): up beside them, except while they fight a boss. */
   readonly revive = new Revive();
+  /** Joint saves (D39): saving in either game saves both. */
+  readonly jointSave = new JointSave();
   /** What came with the partner's latest presence: frames in their room, and the senior's verdict. */
   private partnerRoomAge = 0;
   private partnerVerdict = 0;
@@ -75,6 +83,10 @@ export class CoopHost {
     this.together.send = (m) => {
       if (this.link?.open) this.link.sendReliable(m);
     };
+    this.jointSave.readBg = () => BG.map((a) => this.game.read16(a));
+    this.jointSave.send = (m) => {
+      if (this.link?.open) this.link.sendReliable(m);
+    };
   }
 
   attach(link: Link): void {
@@ -82,6 +94,7 @@ export class CoopHost {
     this.latestFrame = -1; // a new link: the partner's numbering starts again
     this.enemies.newLink();
     this.together.newLink();
+    this.jointSave.newLink();
     link.onFast = (d) => this.receiveFast(d);
     link.onReliable = (m) => {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
@@ -89,6 +102,7 @@ export class CoopHost {
       if (m.t === "item" || m.t === "abil" || m.t === "sync") this.progress.receive(m as ProgressMsg, this.mailbox, this.rules);
       if (m.t === "hit") this.enemies.receiveHit(m as HitMsg, this.mailbox);
       if (m.t === "pull" || m.t === "pulled") this.together.receive(m as TogetherMsg);
+      if (m.t === "saved") this.jointSave.receive(m as SavedMsg);
       this.onReliable(m);
     };
     // Catch the partner up on everything this game has (idempotent on their side).
@@ -135,7 +149,10 @@ export class CoopHost {
     if (!held) {
       const events = this.mailbox.events();
       this.progress.step(this.mailbox, this.game.read16(gMainGameMode), this.rules, events);
-      for (const ev of events) this.enemies.event(ev);
+      for (const ev of events) {
+        this.enemies.event(ev);
+        this.jointSave.event(ev);
+      }
       this.mailbox.options = this.rules.showPartner ? 1 : 0;
       this.partnerGfx.step(this.game, this.mailbox);
       const [mine, theirs] = suitsFor(this.suit, this.partner?.suit ?? this.suit, this.senior);
@@ -145,6 +162,7 @@ export class CoopHost {
     this.sendPresence(scene);
 
     // The mailbox is written only when a new presence came. One unheard for two seconds is gone.
+    const raw = this.incoming;
     if (this.incoming) {
       this.mailbox.writePartner(this.incoming);
       this.partnerPresence = this.mailbox.presence(this.incoming);
@@ -158,7 +176,9 @@ export class CoopHost {
     this.together.step({ scene, me, partner, partnerScene: partner ? this.partnerScene : 0,
       area: this.game.read8(gCurrentArea), door: this.game.read8(gLastDoorUsed) }, this.mailbox, !held);
     for (const n of this.together.notes.splice(0)) this.notes.push(n);
-    this.revive.name = this.partner?.name || "your partner";
+    this.revive.name = this.jointSave.name = this.partner?.name || "your partner";
+    if (partner) this.jointSave.step(this.mailbox, me, partner, raw);
+    for (const n of this.jointSave.notes.splice(0)) this.notes.push(n);
     this.mailbox.deathHold = this.revive.step({ me, partner, partnerAge: this.partnerAge, revive: !!(this.rules.revive ?? 1) });
     for (const n of this.revive.notes.splice(0)) this.notes.push(n);
     if (!held) {

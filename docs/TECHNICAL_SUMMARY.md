@@ -23,6 +23,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `shots.c`: publishes this player's projectiles (frame pointer, position, flips) with its presence, and draws the partner's after the partner's Samus, as `ProjectileDraw` does. Drawn only: their damage comes from the partner's game (D32).
   - `bosses.c`: one boss, fought together (M6, D36). Boss rooms are shared by room authority; the guest also takes the fight's state and frame counters, so its game runs the same fight. Aggro: the boss's AI runs with the partner's Samus while it's after them. Health: boss functions read our stats rows, scaled by the Difficulty (D37).
   - `damage.c`: Damage taken: rescales each drop in Samus's energy (D37).
+  - `save.c`: joint saves: reports a station save; on the partner's, saves this file at their place with `SramSaveFile` (D39).
   - `revive.c`: a death held short of the Game Over while the host decides; a revive loads the partner's room and puts Samus at their place; boss kills shared through presence (D38).
   - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
   - `world.c`: `CoopWarp`, used by tests to reach any room through the game's own room load.
@@ -30,7 +31,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 - **Patch** (`tools/make_patch.ts` writes `web/public/coop.patch.json`; `web/src/patch.ts` applies it): pads the ROM to a whole MB, places the module, and swaps each hook's pointer, keeping the old one in the module's chain slot. Hook sites are found from the decompilation's function symbols. The patch is committed, with a hash of its sources (D31).
 - **Generated symbols** (`web/src/generated/game.ts`, by `tools/gen_game.ts`): every game address, object size, struct offset and constant the TypeScript uses (D24). Committed.
 - **Mailbox** (`module/coop.h`, `web/src/link/mailbox.ts`): presence both ways, plus a command ring (host to game) and an event ring (game to host). The module's header at 0x08C00000 lists the offsets, so the host reads them rather than hard-coding them (D25).
-- **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, then: passes progress both ways, picks the partner's graphics slots for this room (`partner_gfx.ts`, D23), sets the suit colours, sends this player's presence and a ping each second, and writes a newly arrived partner presence into the mailbox. A partner unheard for two seconds is cleared. `together.ts` pulls the partner into boss rooms and scenes, and holds this game (doesn't run its frame) while waiting for them (D35). `revive.ts` decides what a death becomes: up beside the partner, down while they fight a boss, or the Game Over (D38). It writes only the mailbox.
+- **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, then: passes progress both ways, picks the partner's graphics slots for this room (`partner_gfx.ts`, D23), sets the suit colours, sends this player's presence and a ping each second, and writes a newly arrived partner presence into the mailbox. A partner unheard for two seconds is cleared. `together.ts` pulls the partner into boss rooms and scenes, and holds this game (doesn't run its frame) while waiting for them (D35). `revive.ts` decides what a death becomes: up beside the partner, down while they fight a boss, or the Game Over (D38). `joint_save.ts` passes station saves to the partner's game, and the session writes saves to the browser at once (D39). It writes only the mailbox.
 - **Progress** (`web/src/link/progress.ts`): sends the module's item and ability events to the partner; turns the partner's into commands; sends everything again (a `sync`) on link and on each file start (D26).
 - **Enemies** (`web/src/link/enemies.ts`, D29, [design](design/shared-enemies.md)): decides who is the room's authority (the senior decides: whoever came in first), sends the authority's shared sprite slots every frame (`SNAP`), writes the newest into a guest's mailbox, and passes the guest's hits back.
 - **Link** (`web/src/link/`): `protocol.ts` defines the messages and `localPair()`; `rtc.ts` is WebRTC with ntfy.sh signalling. See [link-protocol.md](link-protocol.md).
@@ -41,13 +42,13 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 | What | Where | Size |
 |---|---|---|
 | Module code | ROM 0x08C00000 | ~3 KB |
-| Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0xA28 of 0xA40 |
-| Module RAM (`gCoopState`) | EWRAM 0x0203FD40 | 0x1D0 of 0x2C0 |
+| Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0xA38 of 0xA40 |
+| Module RAM (`gCoopState`) | EWRAM 0x0203FD40 | 0x1DC of 0x2C0 |
 | Partner graphics | two of the eight 2 KB sprite graphics slots at 0x06014000, picked per room | 4 KB |
 | Partner palettes | OBJ palettes 8 + each slot | 64 B |
 | Partner OAM | hardware OAM from `gNextOamSlot` | up to ~20 entries |
 
-`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, `role, partnerShotOam, enemyHealth, damageTaken, sharedMask, aggro, bossHere, bossTarget, deathHold`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self`, `partner`, and the enemy `snapshot` (`seq, area, room, spriteset, flags, mask`, 24 sprite slots, then the `CoopBossState` block). Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics`, 32 palette colours, `shotCount, flags, bossEvents`, and up to 16 shots (`frame, x, y, status`). Test `memory` walks rooms in every area and checks the game never writes the free space around these.
+`CoopLink` is `magic, version, size, frame, options, partnerOamCount, slotA, slotB, palBody, palAlt, suitSelf, suitPartner`, `role, partnerShotOam, enemyHealth, damageTaken, sharedMask, aggro, bossHere, bossTarget, deathHold, saveBg[8]`, the two rings (`head, tail`, 16 messages of `type` + 7 bytes), then `self`, `partner`, and the enemy `snapshot` (`seq, area, room, spriteset, flags, mask`, 24 sprite slots, then the `CoopBossState` block). Each is a `CoopSamus`: `valid, area, room, onTop, paletteSize, frame, camX, camY`, then `SamusData`, `SamusPhysics`, 32 palette colours, `shotCount, flags, bossEvents`, and up to 16 shots (`frame, x, y, status`). Test `memory` walks rooms in every area and checks the game never writes the free space around these.
 
 ## The page
 

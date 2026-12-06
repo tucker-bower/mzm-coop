@@ -1,0 +1,67 @@
+// Joint saves (D39, as sotn-coop's D31): saving in either game saves both (module/save.c).
+//
+// - This player saved at a station (COOP_EV_SAVED): tell the partner ("saved"), and keep
+//   this game's save in the browser now.
+// - The partner saved: once this game is in play, it saves its own file at the partner's
+//   place (COOP_CMD_SAVE, with the partner's presence from that moment in the partner slot).
+//   Loading either file then puts you both in that save room.
+// Nothing for the player to do: the page keeps each game's save in the browser.
+import type { Mailbox, Presence } from "./mailbox.ts";
+import * as G from "../generated/game.ts";
+
+export interface SavedMsg {
+  t: "saved";
+  /** Where: area, room. */
+  a: [number, number];
+  /** The saver's background layers then: gBg0-3 X and Y (module/save.c). */
+  bg: number[];
+}
+
+export class JointSave {
+  send: (m: SavedMsg) => void = () => {};
+  notes: string[] = [];
+  name = "your partner";
+  /** Set when this game's save changed: the session writes it to the browser. */
+  saveNow = false;
+  stats = { saved: 0, joint: 0 };
+  /** The partner's save waiting for this game to be in play, and their presence there. */
+  private pending: { area: number; room: number; bg: number[]; place: Uint8Array | null } | null = null;
+  /** Reads this game's background positions (set by the host). */
+  readBg: () => number[] = () => [0, 0, 0, 0, 0, 0, 0, 0];
+
+  newLink(): void {
+    this.pending = null;
+  }
+
+  event(ev: { type: number; args: number[] }): void {
+    if (ev.type === G.COOP_EV_SAVED) {
+      this.stats.saved++;
+      this.saveNow = true;
+      this.send({ t: "saved", a: [ev.args[0], ev.args[1]], bg: this.readBg() });
+    } else if (ev.type === G.COOP_EV_JOINT_SAVED) {
+      this.stats.joint++;
+      this.saveNow = true;
+      this.notes.push(`${cap(this.name)} saved: so did you, there with them.`);
+    }
+  }
+
+  receive(m: SavedMsg): void {
+    this.pending = { area: m.a[0], room: m.a[1], bg: m.bg, place: null };
+  }
+
+  /** Each frame, after the partner's presence is in. `raw`: its bytes, when one came. */
+  step(mailbox: Mailbox, me: Presence, partner: Presence | null, raw: Uint8Array | null): void {
+    const p = this.pending;
+    if (!p) return;
+    // The partner's presence while they're still in the save room is the place to save at.
+    if (raw && partner && partner.valid && partner.area === p.area && partner.room === p.room) p.place = raw.slice();
+    // (The module runs it only in play, so not while this player is down or mid-door.)
+    if (!p.place || !me.valid) return;
+    mailbox.writePartner(p.place);
+    mailbox.saveBg = p.bg;
+    mailbox.command(G.COOP_CMD_SAVE);
+    this.pending = null;
+  }
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
