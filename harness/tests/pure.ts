@@ -38,6 +38,7 @@ function fakeInput() {
 }
 const codesOf = (b: KeyBindings) => Object.values(b).flat();
 import { fileURLToPath } from "node:url";
+import { reportSubject, reportEmail, sendReport, mailtoUrl, REPORT_EMAIL, MAX_SEND } from "../../web/src/play/report.ts";
 
 export const tests: Test[] = [
   {
@@ -858,6 +859,43 @@ export const tests: Test[] = [
       assert.equal(input.gbaKeys(p2, c), 0);
       assert.deepEqual(input.takePresses().codes, ["KeyW", "KeyL"], "presses kept for binding");
       assert.deepEqual(input.takePresses().codes, []);
+    },
+  },
+  {
+    name: "a bug report's email: MZM's, never one SOTN Co-op's nightly fetcher takes; sent through the relay, or not",
+    async run() {
+      const subject = reportSubject("mzm-coop-report-2026-12-06-10-00-00", "0.1.0");
+      assert.ok(subject.startsWith("[MZM]"));
+      // SOTN Co-op's fetcher (scripts/fetch_reports.py): Gmail's subject:(Bug report) wants
+      // both words, and its regex then reads the name and version.
+      const words = subject.toLowerCase().split(/\W+/);
+      assert.ok(!(words.includes("bug") && words.includes("report")), subject);
+      assert.ok(!/Bug report (\S+(?: \(\d+\))?) \(([^)]+)\)/.test(subject), subject);
+      const email = reportEmail("r1", "0.1.0", "the door stuck", new Uint8Array([1, 2, 3]));
+      assert.deepEqual(email.to, [REPORT_EMAIL]);
+      assert.equal(email.attachments[0].filename, "r1.json.gz");
+      assert.equal(Buffer.from(email.attachments[0].content, "base64").toString("hex"), "010203");
+      assert.ok(email.text.includes("the door stuck") && email.text.includes("mzm-coop"));
+      // Sending: what the relay is given, and what the player is told.
+      let sent: { url: string; body: any } | null = null;
+      const ok = (async (url: string, init: RequestInit) => {
+        sent = { url, body: JSON.parse(String(init.body)) };
+        return new Response("{}", { status: 200 });
+      }) as typeof fetch;
+      assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(4), "https://relay.test", ok), null);
+      assert.equal(sent!.url, "https://relay.test");
+      assert.equal(sent!.body.subject, reportSubject("r1", "0.1.0"));
+      assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(4), "", ok), "no relay");
+      assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(MAX_SEND + 1), "https://relay.test", ok), "it's too big to send");
+      const refused = (async () => new Response("no", { status: 422 })) as unknown as typeof fetch;
+      assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(4), "https://relay.test", refused), "the mail service said 422");
+      const offline = (async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch;
+      assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(4), "https://relay.test", offline), "no connection");
+      // By hand: the mail app, addressed, with the subject and which file to attach.
+      const url = new URL(mailtoUrl("r1", "0.1.0", "a note"));
+      assert.equal(url.pathname, REPORT_EMAIL);
+      assert.equal(url.searchParams.get("subject"), reportSubject("r1", "0.1.0"));
+      assert.ok(url.searchParams.get("body")!.includes("r1.json.gz"));
     },
   },
 ];

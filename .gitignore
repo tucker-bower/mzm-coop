@@ -4,6 +4,9 @@ roms/
 *.sav
 *.ss[0-9]
 *.state
+# Bug reports: they hold savestates
+*.json.gz
+out/
 # Built and downloaded
 .env/
 node_modules/

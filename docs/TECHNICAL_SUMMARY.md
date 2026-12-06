@@ -44,7 +44,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 - **Progress** (`web/src/link/progress.ts`): sends the module's item and ability events to the partner; turns the partner's into commands; sends everything again (a `sync`) on link and on each file start (D26).
 - **Enemies** (`web/src/link/enemies.ts`, D29, [design](design/shared-enemies.md)): decides who is the room's authority (the senior decides: whoever came in first), sends the authority's shared sprite slots every frame (`SNAP`), writes the newest into a guest's mailbox, and passes the guest's hits back.
 - **Link** (`web/src/link/`): `protocol.ts` defines the messages and `localPair()`; `rtc.ts` is WebRTC with ntfy.sh signalling. See [link-protocol.md](link-protocol.md).
-- **Page** (`web/src/main.ts`, `ui/`, `play/`): the ROM drop, the app loop, menus and the play session. `play/report.ts`: the F9 bug report (D59).
+- **Page** (`web/src/main.ts`, `ui/`, `play/`): the ROM drop, the app loop, menus and the play session. `play/report.ts`: the F9 bug report, emailed through `tools/report-relay/` (D59, D61); `tools/open_report.ts` unpacks one.
 
 ## Memory
 

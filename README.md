@@ -50,7 +50,7 @@ Two on one keyboard: player 1 has WASD, F shoot, G jump, Q/E for L/R, 1/2 for St
 
 ## Something went wrong?
 
-Press **F9** while playing (or choose *Save a bug report* in the co-op menu). It saves a small file with what we need to look into it: the version, your settings, where each game was, a screenshot and your save. Attach it to an [issue](https://github.com/tucker-bower/mzm-coop/issues).
+Press **F9** while playing (or choose *Send a bug report* in the co-op menu), type what happened, and press Enter. The report goes to us by email, and a copy is saved to your downloads. If it can't be sent, your mail app opens so you can attach it yourself. It holds what we need to see and replay the problem: the version, your settings, a screenshot and the state of each game, and your save. Your ROM is never in it.
 
 ## If you can't connect
 

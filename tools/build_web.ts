@@ -33,6 +33,9 @@ const options: esbuild.BuildOptions = {
   // The core is loaded at run time from dist/core/, not bundled.
   external: ["./core/mzcore.js"],
   logLevel: "info",
+  // The relay that emails bug reports (tools/report-relay/), from the repo's MZM_REPORT_RELAY
+  // variable in CI: empty, and reports are emailed by hand.
+  define: { __REPORT_RELAY__: JSON.stringify(process.env.MZM_REPORT_RELAY ?? "") },
 };
 
 if (serve) {

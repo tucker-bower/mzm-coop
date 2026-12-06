@@ -6,7 +6,7 @@ import type { Action, Device } from "../ui/input.ts";
 import { List, hints } from "../ui/widgets.ts";
 import { CoopHost, AREA_NAMES } from "../link/host.ts";
 import { pump, type Link } from "../link/protocol.ts";
-import { buildReport, pngOf, reportName, logLine } from "./report.ts";
+import { buildReport, pngOf, reportName, logLine, gzip, sendReport, mailtoUrl, REPORT_RELAY } from "./report.ts";
 import { download } from "./saves.ts";
 import { VERSION } from "../ui/screens/common.ts";
 import { kvGet, kvSet } from "../rom.ts";
@@ -19,6 +19,18 @@ export interface Seat {
   /** Where it was kept before, read if there's nothing at saveKey yet. */
   oldKeys?: string[];
   label: string;
+}
+
+/** Savestates for a bug report: one every 5 seconds, the last two kept. */
+const HISTORY_EVERY = 300;
+const NOTE_MAX = 300;
+
+/** Opens the player's mail app, without leaving the page. */
+function openMail(url: string): void {
+  if (typeof document === "undefined") return;
+  const a = document.createElement("a");
+  a.href = url;
+  a.click();
 }
 
 export type SessionEnd = { kind: "quit" } | { kind: "left"; reason: string };
@@ -36,6 +48,11 @@ export class Session implements Screen<SessionEnd> {
   private fps = 60;
   /** Couch: which game's sound plays (0, 1, or 2 for both). */
   sound = 0;
+  /** Each game's savestates from the last 10 seconds, for a bug report (one every 5). */
+  private history: { frame: number; states: Uint8Array[] }[] = [];
+  private frames = 0;
+  /** A bug report taken, waiting for the player's note (null when none is). */
+  private report: { name: string; json: string; note: string } | null = null;
 
   constructor(seats: Seat[], links: Link[], roomCode: string | null, sound = 0) {
     this.seats = seats;
@@ -69,10 +86,14 @@ export class Session implements Screen<SessionEnd> {
     const paused = this.menu !== null;
     for (const seat of this.seats) {
       // The co-op menu never pauses the game itself: online, the partner plays on.
-      const keys = paused ? 0 : app.input.gbaKeys(seat.device, app.settings.controls);
+      const keys = paused || this.report ? 0 : app.input.gbaKeys(seat.device, app.settings.controls);
       seat.host.step(keys);
     }
     for (const l of this.links) pump(l);
+    if (++this.frames % HISTORY_EVERY === 0) {
+      this.history.push({ frame: this.frames, states: this.seats.map((seat) => seat.host.game.saveState()) });
+      if (this.history.length > 2) this.history.shift();
+    }
     this.seats.forEach((seat, i) => {
       const audio = seat.host.game.audio();
       const audible = this.seats.length === 1 || this.sound === 2 || this.sound === i;
@@ -114,14 +135,55 @@ export class Session implements Screen<SessionEnd> {
 
   leftReason: string | null = null;
 
-  /** Saves a bug report (F9, or the co-op menu): report.ts. */
-  saveReport(app: App): void {
+  /** Takes a bug report (F9, or the co-op menu), and asks for a note: report.ts. */
+  takeReport(app: App): void {
     const mode = this.seats.length > 1 ? "couch" : this.links.length || this.roomCode ? "online" : "solo";
-    const json = buildReport(this.seats, app.settings, VERSION, mode, pngOf);
-    const name = reportName();
-    download(name, new TextEncoder().encode(json));
-    logLine(`report saved: ${name}`);
-    app.toast("Bug report saved: see Help.", 300);
+    const seats = this.seats.map((seat, i) => ({
+      ...seat,
+      earlier: this.history.map((h) => ({ framesAgo: this.frames - h.frame, state: h.states[i] })),
+    }));
+    const json = buildReport(seats, app.settings, VERSION, mode, pngOf);
+    this.report = { name: reportName(), json, note: "" };
+    this.menu = null;
+    app.input.typed.splice(0);
+    logLine(`report taken: ${this.report.name}`);
+  }
+
+  /** Sends the report: saved to downloads, and emailed (or the mail app opened for it). */
+  private async sendReport(app: App, r: { name: string; json: string; note: string }): Promise<void> {
+    const json = r.note ? r.json.replace(/"what": ""/, `"what": ${JSON.stringify(r.note)}`) : r.json;
+    const gz = await gzip(json);
+    download(`${r.name}.json.gz`, gz);
+    if (!REPORT_RELAY) {
+      app.toast("Bug report saved. Please email it to us: your mail app is opening.", 420);
+      openMail(mailtoUrl(r.name, VERSION, r.note));
+      return;
+    }
+    app.toast("Sending the bug report...", 600);
+    const error = await sendReport(r.name, VERSION, r.note, gz);
+    logLine(`report ${r.name}: ${error ?? "sent"}`);
+    if (!error) app.toast("Bug report sent. Thank you!", 300);
+    else {
+      app.toast(`Not sent (${error}). It's in your downloads: please email it to us.`, 480);
+      openMail(mailtoUrl(r.name, VERSION, r.note));
+    }
+  }
+
+  /** The note box: typed, Enter (or A) sends, Esc (or B) sends with no note. */
+  private updateReport(app: App, actions: Action[]): void {
+    const r = this.report!;
+    app.input.textMode = true;
+    let done = false;
+    for (const ch of app.input.typed.splice(0)) {
+      if (ch === "\n") done = true;
+      else if (ch === "\b") r.note = r.note.slice(0, -1);
+      else if (r.note.length < NOTE_MAX && ch.length === 1 && ch >= " ") r.note += ch;
+    }
+    if (actions.includes("ok") || actions.includes("back") || app.input.takeMenuPress()) done = true;
+    if (!done) return;
+    app.input.textMode = false;
+    this.report = null;
+    void this.sendReport(app, r);
   }
 
   update(app: App, actions: Action[]): SessionEnd | undefined {
@@ -132,7 +194,11 @@ export class Session implements Screen<SessionEnd> {
         app.toast(this.seats.length > 1 ? `${seat.label}: ${note}` : note, 240);
       }
     }
-    if (app.input.pressed("F9")) this.saveReport(app);
+    if (this.report) {
+      this.updateReport(app, actions);
+      return this.result;
+    }
+    if (app.input.pressed("F9")) this.takeReport(app);
     if (this.leftReason) {
       logLine(`link: ${this.leftReason}`);
       app.toast(`${this.leftReason} You're playing on solo.`, 300);
@@ -157,8 +223,7 @@ export class Session implements Screen<SessionEnd> {
           this.sound = (this.sound + 1) % 3;
           this.openMenu();
         } else if (id === "report") {
-          this.menu = null;
-          this.saveReport(app);
+          this.takeReport(app);
         } else if (id === "layout") {
           this.stacked = !this.stacked;
           this.menu = null;
@@ -180,7 +245,7 @@ export class Session implements Screen<SessionEnd> {
       items.push({ label: `Sound: ${["Player 1", "Player 2", "Both"][this.sound]}`, id: "sound" });
       items.push({ label: this.stacked ? "Side by side" : "Stacked", id: "layout" });
     }
-    items.push({ label: "Save a bug report (F9)", id: "report" });
+    items.push({ label: "Send a bug report (F9)", id: "report" });
     items.push({ label: "Quit to menu", id: "quit" });
     const [w, h] = this.size();
     this.menu = new List(items, Math.round(w / 2 - 80), Math.round(h / 2 - (items.length * List.ROW) / 2 - 4), 160, items.length);
@@ -211,6 +276,19 @@ export class Session implements Screen<SessionEnd> {
       this.menu.draw(app, s);
       hints(s, [["ESC", "Close"]]);
     }
+    if (this.report) this.drawReport(app, s, w);
+  }
+
+  /** The note box over the games, while a bug report waits for one. */
+  private drawReport(app: App, s: Surface, w: number): void {
+    const r = this.report!;
+    s.fill(0, 36, w, 76, [0, 0, 0], 0.8);
+    s.textCentered("BUG REPORT TAKEN", w / 2, 40, "title");
+    s.textCentered("What went wrong? Type it, or skip.", w / 2, 58, "dim");
+    let shown = r.note;
+    while (shown && s.textWidth(shown + "_") > w - 16) shown = shown.slice(1);
+    s.text(shown + (app.t % 40 < 20 ? "_" : " "), 8, 74, "hot");
+    s.textCentered("Enter, Esc or a button: send", w / 2, 92, "dim");
   }
 
   /** Where the partner is, when they're not on this screen (adventure setting "Partner finder"). */

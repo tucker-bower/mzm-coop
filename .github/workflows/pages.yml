@@ -36,6 +36,8 @@ jobs:
           key: mgba-${{ hashFiles('core/build.sh', 'patches/**') }}
       - run: bash core/build.sh
       - run: npm run build
+        env:
+          MZM_REPORT_RELAY: ${{ vars.MZM_REPORT_RELAY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

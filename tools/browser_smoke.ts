@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { core, coopRom, ready, loadCheckpoint } from "../harness/lib.ts";
 import { join, dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
@@ -153,16 +154,22 @@ await page.waitForTimeout(300);
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(6000);
 await shot(page, "07-solo");
-// F9: a bug report (D59), downloaded, with this game in it.
+// F9: a bug report (D59, D61): a note typed, then saved (and, with no relay built in, the
+// mail app opened), with this game and its savestate in it.
 {
-  const dl = page.waitForEvent("download");
   await keys(page, "F9");
-  const report = JSON.parse(readFileSync(await (await dl).path(), "utf8"));
-  if (report.kind !== "mzm-coop bug report" || report.seats?.length !== 1 || !String(report.seats[0].screenshot).startsWith("data:image/png"))
-    errors.push("F9 didn't save a whole bug report");
-  else console.log(`report: F9 saved one (${report.seats[0].game.area}:${report.seats[0].game.room}, mode ${report.mode})`);
   await page.waitForTimeout(200);
-  await shot(page, "07b-report-saved");
+  await page.keyboard.type("Door stuck");
+  await shot(page, "07b-report-note");
+  const dl = page.waitForEvent("download");
+  await keys(page, "Enter");
+  const report = JSON.parse(gunzipSync(readFileSync(await (await dl).path())).toString("utf8"));
+  if (report.kind !== "mzm-coop bug report" || report.seats?.length !== 1 || !String(report.seats[0].screenshot).startsWith("data:image/png")
+    || !report.seats[0].states?.now || report.what !== "Door stuck")
+    errors.push("F9 didn't save a whole bug report, with its note and savestate");
+  else console.log(`report: F9 saved one (${report.seats[0].game.area}:${report.seats[0].game.room}, mode ${report.mode}, ${report.seats[0].states.earlier.length} earlier states)`);
+  await page.waitForTimeout(200);
+  await shot(page, "07c-report-saved");
 }
 await keys(page, "Escape");
 await page.waitForTimeout(300);
