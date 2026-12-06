@@ -28,6 +28,7 @@ import { readFileSync } from "node:fs";
 import { defaultControls, loadControls, bind, resetLayout, describeBinding, keyName, GBA_KEYS, RESERVED_CODES, DEFAULT_KEYS, type KeyBindings } from "../../web/src/controls.ts";
 import { Input } from "../../web/src/ui/input.ts";
 import { Key } from "../../web/src/core.ts";
+import { advance, Prediction, MAX_LEAD, SNAP, type Motion } from "../../web/src/link/predict.ts";
 
 /** An Input on a stand-in window, and a way to press keys on it. */
 function fakeInput() {
@@ -40,7 +41,45 @@ const codesOf = (b: KeyBindings) => Object.values(b).flat();
 import { fileURLToPath } from "node:url";
 import { reportSubject, reportEmail, sendReport, mailtoUrl, REPORT_EMAIL, MAX_SEND } from "../../web/src/play/report.ts";
 
+const motion = (o: Partial<Motion> = {}): Motion => ({ x: 1000, y: 1000, vx: 0, vy: 0, xAccel: 0, xCap: 96,
+  grounded: true, yAcceleration: 10, capUp: 192, capDown: 128, ...o });
+
 export const tests: Test[] = [
+  {
+    name: "predict: the game's movement run ahead: x by velocity/8, speeding up to the cap, and the air's gravity and caps",
+    run() {
+      assert.deepEqual(advance(motion({ vx: 96 }), 4), { x: 1048, y: 1000 });
+      assert.deepEqual(advance(motion({ vx: -20 }), 2), { x: 994, y: 1000 }, "arithmetic shift: -20/8 is -3");
+      assert.deepEqual(advance(motion({ vx: 80, xAccel: 8 }), 3), { x: 1000 + 10 + 11 + 12, y: 1000 }, "speeding up, to 96");
+      assert.deepEqual(advance(motion({ vx: 88, xAccel: 8 }), 3), { x: 1000 + 11 + 12 + 12, y: 1000 }, "not past the cap");
+      assert.deepEqual(advance(motion({ vx: -88, xAccel: -8 }), 2), { x: 1000 - 11 - 12, y: 1000 });
+      // A jump: vy 40 then 30 up, then gravity takes it down; capped at 128 falling.
+      assert.deepEqual(advance(motion({ vy: 40, grounded: false }), 2), { x: 1000, y: 1000 - 5 - 3 });
+      assert.equal(advance(motion({ vy: -500, grounded: false }), 2).y, 1000 + 16 + 16, "falling at the cap");
+      assert.equal(advance(motion({ vy: 40 }), 5).y, 1000, "on the ground, no gravity");
+    },
+  },
+  {
+    name: "predict: a right guess draws on smoothly, a wrong one is eased out, a door's jump isn't, and the lead is capped",
+    run() {
+      const p = new Prediction();
+      // Running at 96: records a frame apart, each where the last predicted. Nothing to ease.
+      p.arrive(motion({ vx: 96 }), 2);
+      assert.equal(p.frame(motion({ vx: 96 }), 2).x, 1024);
+      p.arrive(motion({ x: 1012, vx: 96 }), 2);
+      assert.equal(p.frame(motion({ x: 1012, vx: 96 }), 2).x, 1036, "no pop");
+      // They stopped: the record says 1012 still, 1036 was shown; that's eased, not jumped.
+      p.arrive(motion({ x: 1012 }), 2);
+      const a = p.frame(motion({ x: 1012 }), 2).x, b = p.frame(motion({ x: 1012 }), 3).x;
+      assert.ok(a === 1048 && b < a && b > 1012, `where the last record had them, then eased: ${a} then ${b}`);
+      for (let i = 0; i < 12; i++) p.frame(motion({ x: 1012 }), 2);
+      assert.equal(p.frame(motion({ x: 1012 }), 2).x, 1012, "settled");
+      p.arrive(motion({ x: 1012 + SNAP + 40 }), 2);
+      assert.equal(p.frame(motion({ x: 1012 + SNAP + 40 }), 2).x, 1012 + SNAP + 40, "a door: straight there");
+      assert.equal(p.stats.snapped, 1);
+      assert.equal(new Prediction().frame(motion({ vx: 8 }), 100).x, 1000 + MAX_LEAD, "capped");
+    },
+  },
   {
     name: "preset codes round-trip every built-in preset",
     run() {

@@ -222,6 +222,19 @@ export class Mailbox {
     this.game.writeBytes(this.base + this.layout.offPartner, bytes.subarray(0, this.layout.samusSize));
   }
 
+  /** Moves the partner, as drawn and as the module sees them (prediction, D65). */
+  writePartnerPosition(x: number, y: number): void {
+    const b = this.base + this.layout.offPartner;
+    this.game.write16(b + this.layout.offDataX, x & 0xffff);
+    this.game.write16(b + this.layout.offDataY, y & 0xffff);
+  }
+
+  /** Where the partner is, as this game draws them. */
+  partnerPosition(): { x: number; y: number } {
+    const b = this.base + this.layout.offPartner;
+    return { x: this.game.read16(b + this.layout.offDataX), y: this.game.read16(b + this.layout.offDataY) };
+  }
+
   clearPartner(): void {
     this.game.write8(this.base + this.layout.offPartner + this.layout.offValid, 0);
   }

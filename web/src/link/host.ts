@@ -13,6 +13,7 @@ import { RoomBlocks, type BlocksMessage } from "./room_blocks.ts";
 import { SharedWorld, type WorldMsg } from "./world.ts";
 import { NeverReform, type BrokenMsg } from "./never_reform.ts";
 import { EscapeSync, type EscapeMsg } from "./escape.ts";
+import { Prediction, type Motion } from "./predict.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -43,6 +44,17 @@ export class CoopHost {
   partnerAge = Infinity;
   rules: Values;
   rttMs = 0;
+  /** The same round trip in this game's frames (prediction's lead). */
+  rttFrames = 0;
+  /** Draw the partner where they are by now, not where their last presence said (D65). */
+  predict = true;
+  readonly prediction = new Prediction();
+  /** The partner's last record, as it came (the predictor runs from it each frame). */
+  private partnerRecord: Uint8Array | null = null;
+  private partnerPlace = -1;
+  /** The partner's x velocity in the record before, to see them speeding up. */
+  private partnerVxBefore = 0;
+  private partnerAccel = 0;
   frames = 0;
   onReliable: (m: Reliable) => void = () => {};
   readonly progress = new Progress();
@@ -161,13 +173,14 @@ export class CoopHost {
       this.partnerAge = 0;
     } else if (d[0] === Fast.SNAP) {
       this.enemies.receiveSnapshot(d, this.mailbox.layout.spriteSize);
-    } else if (d[0] === Fast.PING && d.length === 9) {
+    } else if (d[0] === Fast.PING && d.length === PING_SIZE) {
       const pong = d.slice();
       pong[0] = Fast.PONG;
       this.link?.sendFast(pong);
-    } else if (d[0] === Fast.PONG && d.length === 9) {
-      const sent = new DataView(d.buffer, d.byteOffset + 1, 8).getFloat64(0, true);
-      this.rttMs = performance.now() - sent;
+    } else if (d[0] === Fast.PONG && d.length === PING_SIZE) {
+      const v = new DataView(d.buffer, d.byteOffset + 1, 12);
+      this.rttMs = performance.now() - v.getFloat64(0, true);
+      this.rttFrames = Math.max(0, this.frames - v.getUint32(8, true));
     }
   }
 
@@ -204,11 +217,16 @@ export class CoopHost {
     if (this.incoming) {
       this.mailbox.writePartner(this.incoming);
       this.partnerPresence = this.mailbox.presence(this.incoming);
+      this.partnerRecord = this.incoming;
       this.incoming = null;
+      this.predictArrive();
     } else if (this.partnerPresence && this.partnerAge >= 120) {
       this.mailbox.clearPartner();
       this.partnerPresence = null;
+      this.partnerRecord = null;
+      this.prediction.reset();
     }
+    this.predictFrame();
     const partner = this.link?.open ? this.partnerPresence : null;
     const me = this.self();
     this.together.step({ scene, me, partner, partnerScene: partner ? this.partnerScene : 0,
@@ -246,11 +264,62 @@ export class CoopHost {
     link.sendFast(pkt);
     if (this.frames - this.pingSent >= 60) {
       this.pingSent = this.frames;
-      const ping = new Uint8Array(9);
+      const ping = new Uint8Array(PING_SIZE);
       ping[0] = Fast.PING;
-      new DataView(ping.buffer, 1, 8).setFloat64(0, performance.now(), true);
+      const v = new DataView(ping.buffer, 1, 12);
+      v.setFloat64(0, performance.now(), true);
+      v.setUint32(8, this.frames, true);
       link.sendFast(ping);
     }
+  }
+
+  /** The partner's movement, from their record; null when the game isn't moving them itself
+   *  (a cutscene, an elevator, a forced pose) or they're not in a room. */
+  private partnerMotion(): Motion | null {
+    const r = this.partnerRecord, l = this.mailbox.layout;
+    if (!r || !r[l.offValid]) return null;
+    const v = new DataView(r.buffer, r.byteOffset, r.byteLength);
+    const standing = r[l.offData + G.SD_STANDING];
+    if (standing > G.STANDING_MIDAIR) return null;
+    return {
+      x: v.getUint16(l.offData + G.SD_X, true), y: v.getUint16(l.offData + G.SD_Y, true),
+      vx: v.getInt16(l.offData + G.SD_X_VELOCITY, true), vy: v.getInt16(l.offData + G.SD_Y_VELOCITY, true),
+      xAccel: this.partnerAccel, xCap: v.getInt16(l.offPhysics + G.SPH_X_CAP, true),
+      grounded: standing !== G.STANDING_MIDAIR,
+      yAcceleration: v.getInt16(l.offPhysics + G.SPH_Y_ACCELERATION, true),
+      capUp: v.getInt16(l.offPhysics + G.SPH_POSITIVE_Y_CAP, true),
+      capDown: v.getInt16(l.offPhysics + G.SPH_NEGATIVE_Y_CAP, true),
+    };
+  }
+
+  /** How far behind the partner's record is: half the round trip, and the frames since it came. */
+  private lead(): number {
+    return Math.floor(this.rttFrames / 2) + this.partnerAge;
+  }
+
+  private predictArrive(): void {
+    const r = this.partnerRecord!, l = this.mailbox.layout;
+    const place = r[l.offValid] ? (r[l.offArea] << 8) | r[l.offRoom] : -1;
+    if (place !== this.partnerPlace) this.prediction.reset();
+    this.partnerPlace = place;
+    // Speeding up, from this record and the one before: it goes on until the cap.
+    const vx = new DataView(r.buffer, r.byteOffset, r.byteLength).getInt16(l.offData + G.SD_X_VELOCITY, true);
+    const was = this.partnerVxBefore;
+    const accel = new DataView(r.buffer, r.byteOffset, r.byteLength).getInt16(l.offPhysics + G.SPH_X_ACCELERATION, true);
+    this.partnerAccel = vx !== 0 && Math.sign(vx) === Math.sign(was || vx) && Math.abs(vx) > Math.abs(was) ? Math.sign(vx) * accel : 0;
+    this.partnerVxBefore = vx;
+    const m = this.predict ? this.partnerMotion() : null;
+    if (m) this.prediction.arrive(m, this.lead());
+    else this.prediction.reset();
+  }
+
+  /** Each frame: the partner drawn where the prediction puts them (the module reads x and y). */
+  private predictFrame(): void {
+    if (!this.predict || !this.link?.open) return;
+    const m = this.partnerMotion();
+    if (!m) return;
+    const p = this.prediction.frame(m, this.lead());
+    this.mailbox.writePartnerPosition(p.x, p.y);
   }
 
   /** Players in this adventure now: this one, and a partner heard from in the last ten
@@ -270,5 +339,8 @@ export class CoopHost {
     return this.mailbox.presence(this.mailbox.readSelf());
   }
 }
+
+/** A ping: its kind, when it was sent (ms), and this game's frame then. */
+const PING_SIZE = 13;
 
 export const AREA_NAMES = ["Brinstar", "Kraid", "Norfair", "Ridley", "Tourian", "Crateria", "Chozodia"];

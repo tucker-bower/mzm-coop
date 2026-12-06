@@ -199,6 +199,8 @@ export const PLAYER: SettingDef[] = [
     help: "How two games share the screen on the couch." },
   { id: "showFps", page: "Picture", label: "Show speed", kind: toggle, default: 0, live: true,
     help: "Frames per second and the link's delay, top right." },
+  { id: "predict", page: "Picture", label: "Partner ahead", kind: toggle, default: 1, live: true,
+    help: "Online: your partner is drawn where they are by now, run ahead from their last news by the game's own movement, not where it said a moment ago." },
   { id: "volume", page: "Sound", label: "Volume", kind: pct(0, 100, 10), default: 80, live: true,
     help: "The game's sound." },
   { id: "menuMusic", page: "Sound", label: "Menu music", kind: toggle, default: 1, live: true,

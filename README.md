@@ -23,7 +23,7 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 
 - **Shared upgrades.** Suits, beams, missiles, bombs, movement upgrades and tanks: whoever finds one, you both have it. A tank one of you takes is gone for the other. Energy and ammo stay your own.
 - **A shared world.** The explored map, opened hatches, broken blocks, beaten bosses and story events are the same in both games.
-- **See each other.** In the same room, your partner is a second Samus in their own suit colour, with their shots. The finder in the corner points to them when they're out of sight, and they're the blue head on your pause map.
+- **See each other.** In the same room, your partner is a second Samus in their own suit colour, with their shots. Online, they're drawn where they are by now, not where the last word from their game said (*Partner ahead*, under picture options). The finder in the corner points to them when they're out of sight, and they're the blue head on your pause map.
 - **The same enemies.** In a shared room you fight the same enemies, and they go for whichever of you is nearer.
 - **Bosses together.** Walk into a boss's room and your partner is brought in. Story scenes play for both of you at once.
 - **Escapes together.** One timer for both. The ship waits until you're both aboard, and if time runs out for one, it runs out for both.

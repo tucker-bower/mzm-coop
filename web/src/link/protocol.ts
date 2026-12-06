@@ -96,25 +96,26 @@ export function parseReliable(text: string): Reliable | null {
   }
 }
 
-/** Two links joined in one page: the couch, and the harness. Messages arrive on the next frame. */
-export function localPair(): [Link, Link] {
+/** Two links joined in one page: the couch, and the harness. Messages arrive on the next
+ *  frame, or `delay` frames after that (the harness's stand-in for a slow connection). */
+export function localPair(delay = 0): [Link, Link] {
   class Local implements Link {
     peer!: Local;
     open = true;
-    inbox: (() => void)[] = [];
+    inbox: { wait: number; f: () => void }[] = [];
     onReliable: (m: Reliable) => void = () => {};
     onFast: (d: Uint8Array) => void = () => {};
     onClose: (r: string) => void = () => {};
     sendReliable(m: Reliable) {
       const text = JSON.stringify(m);
-      this.peer.inbox.push(() => {
+      this.peer.inbox.push({ wait: delay, f: () => {
         const p = parseReliable(text);
         if (p) this.peer.onReliable(p);
-      });
+      } });
     }
     sendFast(d: Uint8Array) {
       const copy = d.slice();
-      this.peer.inbox.push(() => this.peer.onFast(copy));
+      this.peer.inbox.push({ wait: delay, f: () => this.peer.onFast(copy) });
     }
     close(reason = "closed") {
       if (!this.open) return;
@@ -131,8 +132,9 @@ export function localPair(): [Link, Link] {
 
 /** Delivers what a local link has queued. Call once a frame. */
 export function pump(link: Link): void {
-  const l = link as unknown as { inbox?: (() => void)[] };
+  const l = link as unknown as { inbox?: { wait: number; f: () => void }[] };
   if (!l.inbox) return;
-  const q = l.inbox.splice(0);
-  for (const f of q) f();
+  const due = l.inbox.filter((m) => m.wait-- <= 0);
+  l.inbox = l.inbox.filter((m) => m.wait >= 0);
+  for (const m of due) m.f();
 }

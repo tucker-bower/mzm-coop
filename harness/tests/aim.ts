@@ -15,6 +15,9 @@ const aimed = (g: Game, slot: number) =>
 /** Both in the Skree room, A first: A is its authority. Both stand at the door. */
 async function inSkreeRoom() {
   const p = await linkedPair();
+  // These tests move Samus by writing her position: the partner's prediction (D65) would
+  // ease each jump in over a few frames, as it would a real one. Here, where they are is what counts.
+  p.a.predict = p.b.predict = false;
   warp(p.a.game, 0, 4, 0xff, () => p.step());
   p.run(60);
   warp(p.b.game, 0, 4, 0xff, () => p.step());

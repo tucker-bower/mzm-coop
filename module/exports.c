@@ -72,6 +72,16 @@ void Exports(void) {
     EXPORT(SUIT_SUITLESS, SUIT_SUITLESS);
     OFFSET(SD_POSE, struct SamusData, pose);
     OFFSET(SD_LAST_WALL_MID_AIR, struct SamusData, lastWallTouchedMidAir);
+    OFFSET(SD_X_VELOCITY, struct SamusData, xVelocity);
+    OFFSET(SD_Y_VELOCITY, struct SamusData, yVelocity);
+    OFFSET(SD_STANDING, struct SamusData, standingStatus);
+    EXPORT(STANDING_GROUND, STANDING_GROUND);
+    EXPORT(STANDING_MIDAIR, STANDING_MIDAIR);
+    OFFSET(SPH_Y_ACCELERATION, struct SamusPhysics, yAcceleration);
+    OFFSET(SPH_X_ACCELERATION, struct SamusPhysics, xAcceleration);
+    OFFSET(SPH_X_CAP, struct SamusPhysics, xVelocityCap);
+    OFFSET(SPH_POSITIVE_Y_CAP, struct SamusPhysics, positiveYVelocityCap);
+    OFFSET(SPH_NEGATIVE_Y_CAP, struct SamusPhysics, negativeYVelocityCap);
     OFFSET(SD_X, struct SamusData, xPosition);
     OFFSET(SD_Y, struct SamusData, yPosition);
     EXPORT(SPRITE_SIZE, sizeof(struct SpriteData));
