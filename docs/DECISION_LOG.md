@@ -197,4 +197,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **What:** every particle effect's function is wrapped (all 61 entries of the game's table) to note the frame it set for `ParticleDraw`, which the particle doesn't keep, in the bank's RAM. Each game publishes up to 8 of its own effects with its shots, and the partner's are drawn after their shots, as `ParticleDraw` draws them, from the game's own tiles (the common sprite graphics both games load).
 - **Default, which effects:** the ones a Samus makes and the other game doesn't: shot flashes, bombs, the charged beams' trails, hit sparks, charging. Not enemy deaths, freezing or dust: shared enemies die and freeze in both games already, so those would show twice.
 - **Mailbox:** shots and effects are 8 bytes each (frame and status in one word), and the mailbox grew by 128 bytes into the module's RAM (it used 520 of 704). COOP_VERSION 21.
-- **Not done:** the power bomb's blast (a window and blend effect over the whole screen, not sprites).
+- **Not done here:** the power bomb's blast (a window and blend effect over the whole screen, not sprites): D54.
+
+**D54: The partner's power bomb blast** (agent-default, 2026-12-06)
+- **What:** each game counts the blasts it starts and publishes the last one's centre. When the partner's count changes and they're in your room, your game starts the same blast there with the game's own `PowerBombExplosionStart`: the flash, the haze, the screen shake and the sound, as theirs.
+- **Seen only:** the blast is marked the partner's (the game's leftover "owner" byte, which also stops it revealing hidden blocks), and its hitbox is kept outside the room each frame, so your game hits no enemy with it (the partner's game does, and shared enemies carry that over). It breaks the blocks it would break there (never-reform ones are shared anyway).
+- **Defaults:** the screen shake and sound play for you too (it's in your room); while it plays you can't lay your own, as alone (the game has one blast at a time); a blast that started before you came in isn't played. COOP_VERSION 22.

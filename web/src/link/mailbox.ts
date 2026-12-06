@@ -6,7 +6,7 @@ import { COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } fro
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 21;
+export const COOP_VERSION = 22;
 const MSG_BYTES = 8;
 
 export interface Layout {

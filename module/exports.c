@@ -28,6 +28,7 @@
 #include "structs/escape.h"
 #include "constants/particle.h"
 #include "constants/escape.h"
+#include "constants/power_bomb_explosion.h"
 
 #define EXPORT(name, value) __asm__(".global " #name "\n.equ " #name ", %c0" :: "i"(value))
 #define OFFSET(name, type, member) EXPORT(name, __builtin_offsetof(type, member))
@@ -60,12 +61,14 @@ void Exports(void) {
     OFFSET(EQ_MAX_PBS, struct Equipment, maxPowerBombs);
     OFFSET(EQ_CUR_ENERGY, struct Equipment, currentEnergy);
     OFFSET(EQ_CUR_MISSILES, struct Equipment, currentMissiles);
+    OFFSET(EQ_CUR_PBS, struct Equipment, currentPowerBombs);
     OFFSET(EQ_BEAMS, struct Equipment, beamBombs);
     OFFSET(EQ_BEAMS_ON, struct Equipment, beamBombsActivation);
     OFFSET(EQ_SUIT, struct Equipment, suitMisc);
     OFFSET(EQ_SUIT_ON, struct Equipment, suitMiscActivation);
     OFFSET(EQ_SUIT_TYPE, struct Equipment, suitType);
     EXPORT(BBF_PLASMA_BEAM, BBF_PLASMA_BEAM);
+    EXPORT(BBF_BOMBS, BBF_BOMBS);
     EXPORT(SUIT_SUITLESS, SUIT_SUITLESS);
     OFFSET(SD_POSE, struct SamusData, pose);
     OFFSET(SD_X, struct SamusData, xPosition);
@@ -181,6 +184,10 @@ void Exports(void) {
     EXPORT(PSPRITE_ZEB, PSPRITE_ZEB);
     EXPORT(PSPRITE_RIPPER_BROWN, PSPRITE_RIPPER_BROWN);
     OFFSET(COOP_STATE_ENEMY_AIMS, struct CoopState, enemyAims);
+    OFFSET(COOP_STATE_PARTNER_BLASTS, struct CoopState, partnerBlasts);
+    OFFSET(COOP_STATE_PARTNER_POWER_BOMBS, struct CoopState, partnerPowerBombs);
+    OFFSET(COOP_SAMUS_POWER_BOMBS, struct CoopSamus, powerBombs);
+    EXPORT(PB_STATE_EXPLODING, PB_STATE_EXPLODING);
     OFFSET(COOP_STATE_SLOTS, struct CoopState, slot);
     EXPORT(COOP_SLOT_SIZE, sizeof(struct CoopSlot));
     OFFSET(COOP_SLOT_FLAGS, struct CoopSlot, flags);

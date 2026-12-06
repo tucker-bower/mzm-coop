@@ -217,6 +217,7 @@ static void WritePresence(struct CoopLink* l) {
     s->flags = (CoopBossHere() ? COOP_SELF_BOSS : 0) | CoopDeathFlags();
     s->bossEvents = CoopBossEvents();
     s->beamLook = CoopBeamLook();
+    CoopPowerBombWrite(s);
 }
 
 /* Main loop, before InGameMainLoop. */
@@ -234,6 +235,7 @@ void CoopFrame(void) {
     if (gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
         CoopWorldFrame();
     }
+    CoopPowerBombFrame();
     if (CoopReviveFrame()) {
         WritePresence(l);
         return; /* revived: the room is loading */

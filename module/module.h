@@ -146,8 +146,17 @@ struct CoopState {
     u16 escapeSyncs;    /* times this game's escape timer took the partner's (tests) */
     u16 shipWaits;      /* frames a ship waited for the partner (tests) */
     u16 enemyAims;      /* enemy AI runs that went for the partner (aim.c, tests) */
+    /* power_bomb.c */
+    u8 powerBombs;        /* our blasts started (CoopSamus.powerBombs) */
+    u8 ownBlast;          /* ours was playing last frame */
+    u8 partnerPowerBombs; /* the partner's count, as last seen */
+    u8 pad2;
+    u16 partnerBlasts;    /* the partner's blasts played here (tests) */
 };
 extern struct CoopState gCoopState;
+
+void CoopPowerBombWrite(struct CoopSamus* s);
+void CoopPowerBombFrame(void);
 
 /* coop.c */
 boolu32 CoopEmit(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6);

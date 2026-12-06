@@ -14,10 +14,11 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/doors.ts` | Through a door together: the partner drawn through your fades, faded exactly as the game fades its sprites (D52) |
 | `tests/ext.ts` | The extension bank (D49) through the core: layout, states, tiles and palettes, order, GAME, affine, no line limit, lifetime, commands |
 | `tests/aim.ts` | Enemies go for the nearer Samus (D47): in both games, the two-block margin, not a partner down, gone or unlinked |
+| `tests/power_bomb.ts` | The partner's power bomb blast plays in your game in the same room (D54), hits nothing there, and isn't played from another room or late |
 | `ext.ts` | Not a test: reading the extension bank |
 | `spriteset.ts` | Not a test: which sprite graphics slots a room's spriteset loads (finding crowded rooms) |
 | `tests/progress.ts` | Shared progression with real pickups: tanks, upgrades, late join, pause, sharing off |
-| `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only |
+| `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only; their effects too (D53) |
 | `tests/bosses.ts` | One boss (D36): hits from both, at the same moment, a kill by either killing it in both its own way, the guest's fight a frame behind; aggro switching; health and damage taken by Difficulty (D37) |
 | `tests/late_bosses.ts` | The bosses behind story events, each set in the file first (D42): Ridley, the Acid Worm and Deorem (both places) fought together as in `bosses.ts`; Deorem's health check with two players; a partner who comes back mid-fight gets the room's blocks |
 | `fight.ts` | Not a test: both players into a boss room on the same frame of the fight, and the test every boss gets (`bosses.ts`, `late_bosses.ts`) |

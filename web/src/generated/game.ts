@@ -2,6 +2,7 @@
 // Addresses and layouts the host may read. Writes go through the module's commands.
 
 export const gMainGameMode = 0x03000c70;
+export const gCurrentPowerBomb = 0x03000130;
 export const gCurrentEscapeStatus = 0x0300095c;
 export const gEscapeTimerDigits = 0x0300095e;
 export const gParticleEffects = 0x03000840;
@@ -80,6 +81,7 @@ export const GAME_SIZES: Record<string, number> = {
 };
 
 export const ACID_WORM_POSE_SPAWN_EXTEND = 67;
+export const BBF_BOMBS = 128;
 export const BBF_PLASMA_BEAM = 8;
 export const BG_CLIP_DECOMP = 24;
 export const BG_CLIP_HEIGHT = 30;
@@ -129,9 +131,10 @@ export const COOP_ROLE_ALONE = 0;
 export const COOP_ROLE_AUTHORITY = 1;
 export const COOP_ROLE_GUEST = 2;
 export const COOP_SAMUS_BEAM_LOOK = 232;
-export const COOP_SAMUS_PARTICLES = 364;
+export const COOP_SAMUS_PARTICLES = 368;
 export const COOP_SAMUS_PARTICLE_COUNT = 233;
-export const COOP_SAMUS_SHOTS = 236;
+export const COOP_SAMUS_POWER_BOMBS = 234;
+export const COOP_SAMUS_SHOTS = 240;
 export const COOP_SAMUS_SHOT_COUNT = 228;
 export const COOP_SELF_BOSS = 1;
 export const COOP_SELF_DYING = 2;
@@ -156,8 +159,10 @@ export const COOP_STATE_JOINT_SAVES = 250;
 export const COOP_STATE_MAP_ICONS = 274;
 export const COOP_STATE_MINIMAP_REDRAWS = 266;
 export const COOP_STATE_NEVER_REFORM = 276;
+export const COOP_STATE_PARTNER_BLASTS = 292;
 export const COOP_STATE_PARTNER_MAP_X = 272;
 export const COOP_STATE_PARTNER_MAP_Y = 273;
+export const COOP_STATE_PARTNER_POWER_BOMBS = 290;
 export const COOP_STATE_REVIVES = 240;
 export const COOP_STATE_SHIP_WAITS = 284;
 export const COOP_STATE_SLOTS = 24;
@@ -185,6 +190,7 @@ export const EQ_BEAMS = 12;
 export const EQ_BEAMS_ON = 13;
 export const EQ_CUR_ENERGY = 6;
 export const EQ_CUR_MISSILES = 8;
+export const EQ_CUR_PBS = 11;
 export const EQ_MAP_STATUS = 16;
 export const EQ_MAX_ENERGY = 0;
 export const EQ_MAX_MISSILES = 2;
@@ -258,6 +264,7 @@ export const PAUSE_STATE = 4;
 export const PAUSE_STATE_EASY_SLEEP_INIT = 16;
 export const PAUSE_STATE_MAP = 0;
 export const PAUSE_STATE_STATUS = 1;
+export const PB_STATE_EXPLODING = 3;
 export const PE_BOMB = 19;
 export const PE_COUNT = 61;
 export const PE_ESCAPE = 60;
@@ -342,6 +349,6 @@ export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x203fdc0;
-export const COOP_STATE_SIZE = 288;
+export const COOP_STATE_SIZE = 296;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ffc8;
+export const COOP_RAM_END = 0x203ffd0;
