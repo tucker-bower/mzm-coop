@@ -35,6 +35,11 @@ if [ "$(cat "$STAMP" 2>/dev/null)" != "$WANT" ]; then
   echo "$WANT" > "$STAMP"
 fi
 
+# A build made by another emsdk (CI restores this folder from a cache, and the emsdk lives
+# in a fresh temp folder each run) names a toolchain that's gone: start that one over.
+TOOLCHAIN_WAS="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:[A-Z]*=//p' "$BUILD/CMakeCache.txt" 2>/dev/null || true)"
+if [ -n "$TOOLCHAIN_WAS" ] && [ ! -f "$TOOLCHAIN_WAS" ]; then rm -rf "$BUILD"; fi
+
 if [ -f "$BUILD/libmgba.a" ]; then
   (cd "$BUILD" && emmake make -j"$(nproc)" mgba > make.log) # only what the patch changed
 else
