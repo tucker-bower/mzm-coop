@@ -27,6 +27,11 @@ gCoopInGameCaseOriginal:
 gCoopVBlankOriginal:
     .word 0
 
+@ The game's vblank callback while a room loads (door fades), called by CoopVBlankLoad.
+    .global gCoopVBlankLoadOriginal
+gCoopVBlankLoadOriginal:
+    .word 0
+
 @ agbmain's jump table entry for GM_DEMO: the title's demos run in-game frames too.
     .global CoopHookDemoCase
     .thumb_func

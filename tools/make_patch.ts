@@ -72,6 +72,7 @@ const caseAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_INGAME;
 const demoAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_DEMO;
 const mapAt = jumpTable("agbmain", G.GM_COUNT) + 4 * G.GM_MAP_SCREEN;
 const vblankAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGame").addr | 1);
+const vblankLoadAt = literal("SetVBlankCodeInGame", fn("VBlankCodeInGameLoad").addr | 1);
 const hooks: Hook[] = [
   {
     // agbmain's switch on gMainGameMode (a case per mode): the entry for GM_INGAME.
@@ -88,6 +89,14 @@ const hooks: Hook[] = [
     value: need("CoopVBlank") | 1,
     chain: need("gCoopVBlankOriginal"),
     retail: word(vblankAt),
+  },
+  {
+    // The same function's other literal: the vblank callback while a room loads (door fades).
+    name: "ingame_load_vblank",
+    at: vblankLoadAt,
+    value: need("CoopVBlankLoad") | 1,
+    chain: need("gCoopVBlankLoadOriginal"),
+    retail: word(vblankLoadAt),
   },
   {
     // The same switch's entry for GM_DEMO: the title's demos (bosses' stats rows: bosses.c).

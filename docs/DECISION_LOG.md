@@ -189,3 +189,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **What:** the module tells the core its code's window (bank header FAST_START/END); the core fetches instructions there at 0 wait states. The game's own code is untouched, so its own slowdown stays as it was. Kraid: 1 and 3 lag frames of 600. Also: the enemy sync's id lookups are bitmaps, not list searches.
 - **Rejected:** copying the module into the bank and running it from there (stale code in states across builds, a boot-order hazard); overclocking the CPU (changes the game's own feel).
 
+**D52: The partner through your door's fades** (agent-default, 2026-12-06)
+- **What:** the game's loading-time vblank (`VBlankCodeInGameLoad`) is hooked too, so the partner is drawn as your room fades out and as the next one fades in (not in the tunnel between, where the game draws no sprites). The game fades palettes in RAM, so the bank gets a FADE setting with the game's own formulas, set to the level the game just applied; a test checks it against the game's own sprite palette every frame.
+- **Default:** a partner who goes through a door vanishes from your screen as they touch it (their game stops drawing them too: they're frozen at the door, fading in their own game). Showing them frozen at the door for half a second looked worse.
+

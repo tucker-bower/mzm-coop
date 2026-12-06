@@ -59,7 +59,7 @@ export const tests: Test[] = [
       needRom();
       const g = await gameAt();
       assert.equal(g.read32(EXT_BASE), 0x54584543, "magic");
-      assert.equal(g.read16(EXT_BASE + 4), 3, "version");
+      assert.equal(g.read16(EXT_BASE + 4), Number(defines(readFileSync(join(ROOT, "patches", "mgba.patch"), "utf8")).get("COOP_EXT_VERSION")), "version");
       g.write32(EXT_BASE + EXT_RAM + 0x3fffc, 0xdeadbeef);
       const st = g.saveState();
       g.write32(EXT_BASE + EXT_RAM + 0x3fffc, 0);

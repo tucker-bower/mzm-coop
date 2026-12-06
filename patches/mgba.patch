@@ -1,9 +1,9 @@
 diff --git a/include/mgba/internal/gba/coop-ext.h b/include/mgba/internal/gba/coop-ext.h
 new file mode 100644
-index 000000000..dd417a8e4
+index 000000000..98a2bde56
 --- /dev/null
 +++ b/include/mgba/internal/gba/coop-ext.h
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,90 @@
 +/* Zero Mission Co-op: the extension bank (mzm-coop docs/design/extension-bank.md).
 + *
 + * 512 KB the GBA doesn't have, mapped at 0x01000000 (an address range the hardware leaves
@@ -43,7 +43,7 @@ index 000000000..dd417a8e4
 +
 +/* The header. The core sets magic and version on reset. */
 +#define COOP_EXT_MAGIC 0x54584543 /* "CEXT" */
-+#define COOP_EXT_VERSION 3
++#define COOP_EXT_VERSION 4
 +#define COOP_EXT_H_MAGIC 0x0     /* u32 */
 +#define COOP_EXT_H_VERSION 0x4   /* u16 */
 +#define COOP_EXT_H_CONTROL 0x8   /* u16: COOP_EXT_CTL_* */
@@ -56,6 +56,12 @@ index 000000000..dd417a8e4
 +#define COOP_EXT_H_REMAP_PALETTE 0x1A
 +#define COOP_EXT_H_FAST_START 0x20 /* u32: cartridge addresses [start, end) whose instructions the CPU */
 +#define COOP_EXT_H_FAST_END 0x24   /*   fetches with no wait states, as from IWRAM: the mod's code */
++#define COOP_EXT_H_FADE 0x28       /* u16: its palettes faded as the game fades its own: level (0-32) | kind << 8 */
++#define COOP_EXT_FADE_NONE 0
++#define COOP_EXT_FADE_DARK 1      /* c * level / 32 (the game's fade in) */
++#define COOP_EXT_FADE_OUT 2       /* c - c * level / 32 (its fade out) */
++#define COOP_EXT_FADE_WHITE 3     /* 31 - (31 - c) * level / 32 (its flash) */
++#define COOP_EXT_FADE_WHITE_OUT 4 /* c + (31 - c) * level / 32 */
 +#define COOP_EXT_H_CLOCK 0x1C        /* u32: any store here latches the CPU cycles run so far (to time the mod's code) */
 +
 +#define COOP_EXT_CTL_ENABLE 0x0001    /* draw the bank's objects */
@@ -628,7 +634,7 @@ index 186db388d..5e2e8b1bf 100644
  		if (inY < 0) {
  			inY += 256;
 diff --git a/src/gba/renderers/video-software.c b/src/gba/renderers/video-software.c
-index c5bc37b18..fb25d849b 100644
+index c5bc37b18..e7c4be76d 100644
 --- a/src/gba/renderers/video-software.c
 +++ b/src/gba/renderers/video-software.c
 @@ -5,6 +5,8 @@
@@ -657,7 +663,7 @@ index c5bc37b18..fb25d849b 100644
  
  	softwareRenderer->nextY = 0;
  	if (softwareRenderer->temporaryBuffer) {
-@@ -1016,6 +1021,113 @@ void GBAVideoSoftwareRendererPostprocessBuffer(struct GBAVideoSoftwareRenderer*
+@@ -1016,6 +1021,134 @@ void GBAVideoSoftwareRendererPostprocessBuffer(struct GBAVideoSoftwareRenderer*
  	}
  }
  
@@ -670,9 +676,30 @@ index c5bc37b18..fb25d849b 100644
 +	bool convert = renderer->coopObj.convertedFrame < 0;
 +	(void) y;
 +	if (convert) {
++		uint16_t fade;
++		unsigned level, kind;
++		LOAD_16(fade, COOP_EXT_HEADER + COOP_EXT_H_FADE, bank);
++		level = fade & 0x3F;
++		kind = fade >> 8;
 +		for (i = 0; i < 1024; ++i) {
 +			uint16_t c;
++			unsigned k, ch[3];
 +			LOAD_16(c, COOP_EXT_PALETTE + i * 2, bank);
++			if (kind != COOP_EXT_FADE_NONE) {
++				/* As the game's ApplySpecialBackgroundFadingColor, channel by channel. */
++				for (k = 0; k < 3; ++k) {
++					unsigned v = (c >> (k * 5)) & 31;
++					switch (kind) {
++					case COOP_EXT_FADE_DARK: v = (v * level) >> 5; break;
++					case COOP_EXT_FADE_OUT: v = v - ((v * level) >> 5); break;
++					case COOP_EXT_FADE_WHITE: v = 31 - (((31 - v) * level) >> 5); break;
++					case COOP_EXT_FADE_WHITE_OUT: v = v + ((level * (31 - v)) >> 5); break;
++					default: break;
++					}
++					ch[k] = v & 31;
++				}
++				c = (c & 0x8000) | ch[0] | (ch[1] << 5) | (ch[2] << 10);
++			}
 +			renderer->coopNormalPalette[i] = mColorFrom555(c);
 +		}
 +		renderer->coopObj.convertedFrame = 0;
@@ -771,7 +798,7 @@ index c5bc37b18..fb25d849b 100644
  int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRenderer* renderer, int y) {
  	int w;
  	int spriteLayers = 0;
-@@ -1028,6 +1140,7 @@ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRendere
+@@ -1028,6 +1161,7 @@ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRendere
  		int mosaicY = y - (y % mosaicV);
  		int lastIndex = 0;
  		int i;
@@ -779,7 +806,7 @@ index c5bc37b18..fb25d849b 100644
  		for (i = 0; i < renderer->oamMax; ++i) {
  			struct GBAVideoRendererSprite* sprite = &renderer->sprites[i];
  			int localY = y;
-@@ -1063,6 +1176,7 @@ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRendere
+@@ -1063,6 +1197,7 @@ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRendere
  			}
  			renderer->spriteCyclesRemaining -= sprite->cycles;
  		}

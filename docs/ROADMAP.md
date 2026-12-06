@@ -49,6 +49,5 @@ The goal: *Metroid: Zero Mission* played together in the browser, feeling as if 
 - **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect.
 - **Couch needs a controller for player 2.** Two players on one keyboard isn't offered.
 - **Controls aren't rebindable yet.** The Controls page lists the defaults.
-- **The partner isn't drawn during door transitions.**
 - **A shared suit may keep the old colours until the next room**, since the game sets Samus's palette at pickup.
 - **Two players only** (D27).

@@ -10,7 +10,7 @@ The GBA has 128 objects, 32 KB of sprite tiles and 16 sprite palettes, and a roo
 
 | Offset | What | Size |
 |---|---|---|
-| 0x00000 | Header: magic `CEXT`, version 3, control, object count, FRESH, RUN, REMAP, CLOCK, FAST window | 0x28 |
+| 0x00000 | Header: magic `CEXT`, version 4, control, object count, FRESH, RUN, REMAP, CLOCK, FAST window, FADE | 0x2A |
 | 0x01000 | 64 palettes of 16 colours | 2 KB |
 | 0x02000 | 256 objects: the GBA's attr0-2, then attr3 (tile bits 10-11, palette bits 4-5, FRONT, GAME) | 2 KB |
 | 0x02800 | 32 affine matrices (pa, pb, pc, pd) | 256 B |
@@ -25,6 +25,10 @@ What the mod keeps where (`module/ext.h`): tile rows 0-15 hold four Samus sheets
 - **Objects** are drawn in the same pass as the game's, so layers, priorities, windows, blending and mosaic all apply. At equal priority they're behind the game's objects, as the partner always was; FRONT puts one in front. GAME draws from the game's own tiles and palettes (the partner's shots, in the beams' graphics). There's no per-line object budget, so they never flicker or crowd out the game's.
 - **Lifetime** (control PER_FRAME): whoever writes objects sets FRESH; a frame ending without FRESH drops them. The module writes them each vblank, for the next frame, so a feature that stops drawing, or a game mode without our vblank (the pause screen, scenes), leaves nothing behind.
 - **Commands** (store n at RUN): `COPY` copies from any address into the bank (graphics from ROM, in no game time); `LIST` draws a sprite frame in the game's own OAM-list format (a count, then attr0-2 per part, relative) at a screen position, with flips, priority, and the tiles and palettes moved into the bank (or GAME); `REMAP` makes GAME lists draw a range of the game's tiles from a copy in the bank instead (the partner's beam, D50). Copies may write anywhere but the header and the commands. The module's whole partner is about ten commands a frame.
+
+## Fades
+
+The game fades a room in and out through a door by fading its palettes in RAM, which the bank's palettes don't share. FADE (a kind and a level, 0-32) fades the bank's palettes by the game's own formulas (`ApplySpecialBackgroundFadingColor`); the module sets it each vblank to the level the game just applied (D52).
 
 ## Speed
 

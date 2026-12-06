@@ -19,6 +19,9 @@
 #include "structs/sprite.h"
 #include "constants/sprite.h"
 #include "ext.h"
+#include "constants/color_fading.h"
+#include "structs/color_effects.h"
+#include "data/color_fading_data.h"
 
 /* One colour in a suit colour (coop.h). Mirrors recolor() in web/src/link/mailbox.ts;
  * harness test `suit colours` checks they agree. */
@@ -65,6 +68,52 @@ static void CopyToSheet(const void* src, u32 offset, u32 size) {
     CoopExtCopy(src, COOP_EXT_VRAM + COOP_EXT_SHEET_ROW(0) * 0x400 + offset, size);
 }
 
+/* Whether this game's mode draws the partner: in play, and through a door's fades (not the
+ * tunnel between them: the game draws no sprites then). */
+boolu32 CoopDrawingPartner(void) {
+    if (gDisableDrawingSamusAndScrolling || gDisableDrawingSprites) {
+        return FALSE;
+    }
+    return gSubGameMode1 == SUB_GAME_MODE_PLAYING || gSubGameMode1 == SUB_GAME_MODE_LOADING_ROOM ||
+           gSubGameMode1 == SUB_GAME_MODE_DOOR_TRANSITION;
+}
+
+/* Through a door, the game fades its palettes in RAM (ApplySpecialBackgroundFadingColor):
+ * the bank's palettes, the partner's, are faded the same way, to the level the game just
+ * applied (ColorFadingUpdate: colorArray[fadeTimer - 1], fadeTimer then counted on). Returns
+ * whether the partner is drawn. */
+boolu32 CoopDoorFade(void) {
+    const struct ColorFadingData* d = &sColorFadingData[gColorFading.type];
+    const struct ColorFadingColorInfo* info;
+    u32 kind, level, t;
+
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FADE) = 0;
+    if (!CoopDrawingPartner()) {
+        return FALSE;
+    }
+    if (gColorFading.type >= COLOR_FADING_COUNT || d->fadeFunction == COLOR_FADING_FUNCTION_EMPTY || !(d->objColorMask & 1)) {
+        return TRUE;
+    }
+    info = &sColorFadingColorInfo[gColorFading.useSecondColorSet ? d->secondColorSet : d->firstColorSet];
+    if (d->isWhite) {
+        kind = gColorFading.useSecondColorSet ? COOP_EXT_FADE_WHITE_OUT : COOP_EXT_FADE_WHITE;
+    } else {
+        kind = gColorFading.useSecondColorSet ? COOP_EXT_FADE_OUT : COOP_EXT_FADE_DARK;
+    }
+    t = gColorFading.fadeTimer;
+    if (t == 0) {
+        /* Not begun (a fade out: as it was; a fade in: still dark), or a fade in just done. */
+        if (kind == COOP_EXT_FADE_DARK && gSubGameMode1 == SUB_GAME_MODE_DOOR_TRANSITION && gColorFading.stage >= 6) {
+            return TRUE;
+        }
+        level = 0;
+    } else {
+        level = info->colorArray[(t <= info->size ? t : info->size) - 1];
+    }
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FADE) = (level & 0x3F) | (kind << 8);
+    return TRUE;
+}
+
 void CoopDrawPartner(void) {
     struct CoopLink* l = &gCoopLink;
     const struct CoopSamus* p = &l->partner;
@@ -80,7 +129,7 @@ void CoopDrawPartner(void) {
     if (!p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
         return;
     }
-    if (gSubGameMode1 != SUB_GAME_MODE_PLAYING || gDisableDrawingSamusAndScrolling) {
+    if (!CoopDrawingPartner()) {
         return;
     }
 

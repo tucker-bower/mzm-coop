@@ -154,6 +154,8 @@ boolu32 CoopEmit(u32 type, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a
 
 /* partner.c */
 void CoopDrawPartner(void);
+boolu32 CoopDoorFade(void);
+boolu32 CoopDrawingPartner(void);
 void CoopRecolorSelf(void);
 
 /* shots.c */

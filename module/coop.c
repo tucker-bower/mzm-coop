@@ -21,6 +21,7 @@
 
 /* Chain slots in hooks.s, filled by the patcher with what each hook replaced. */
 extern void (*const gCoopVBlankOriginal)(void);
+extern void (*const gCoopVBlankLoadOriginal)(void);
 
 #define OFF(m) ((u16) __builtin_offsetof(struct CoopLink, m))
 #define SOFF(m) ((u16) __builtin_offsetof(struct CoopSamus, m))
@@ -268,7 +269,26 @@ void CoopVBlank(void) {
     }
     CoopRecolorSelf();
     CoopExtBegin();
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FADE) = 0; /* playing: the game's palettes as they are */
     CoopDrawPartner();
     CoopDrawPartnerShots();
+    CoopExtEnd();
+}
+
+/* Replaces VBlankCodeInGameLoad, the vblank callback through a door's fades: the partner is
+ * drawn on as the room fades out and in, faded with it (partner.c CoopDoorFade). */
+void CoopVBlankLoad(void) {
+    gCoopVBlankLoadOriginal();
+    if (gCoopLink.magic != COOP_MAGIC) {
+        return;
+    }
+    CoopExtBegin();
+    if (CoopDoorFade()) {
+        CoopDrawPartner();
+        CoopDrawPartnerShots();
+    } else {
+        gCoopLink.partnerOamCount = 0;
+        gCoopLink.partnerShotOam = 0;
+    }
     CoopExtEnd();
 }

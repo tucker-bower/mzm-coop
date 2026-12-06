@@ -142,7 +142,7 @@ void CoopDrawPartnerShots(void) {
     if (!(l->options & COOP_OPT_SHOW_PARTNER) || !p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
         return;
     }
-    if (gSubGameMode1 != SUB_GAME_MODE_PLAYING) {
+    if (!CoopDrawingPartner()) {
         return;
     }
     n = p->shotCount < COOP_SHOTS ? p->shotCount : COOP_SHOTS;
