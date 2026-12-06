@@ -186,6 +186,12 @@ void Exports(void) {
     OFFSET(COOP_SLOT_FLAGS, struct CoopSlot, flags);
     OFFSET(COOP_SAMUS_BEAM_LOOK, struct CoopSamus, beamLook);
     OFFSET(COOP_SAMUS_SHOT_COUNT, struct CoopSamus, shotCount);
+    OFFSET(COOP_SAMUS_PARTICLE_COUNT, struct CoopSamus, particleCount);
+    OFFSET(COOP_SAMUS_PARTICLES, struct CoopSamus, particle);
+    OFFSET(COOP_SAMUS_SHOTS, struct CoopSamus, shot);
+    EXPORT(COOP_SHOT_SIZE, sizeof(struct CoopShot));
+    EXPORT(PE_COUNT, PE_COUNT);
+    EXPORT(PE_BOMB, PE_BOMB);
     EXPORT(COOP_SLOT_AIM_PARTNER, COOP_SLOT_AIM_PARTNER);
     EXPORT(COOP_ESCAPE_RUNNING, COOP_ESCAPE_RUNNING);
     EXPORT(COOP_ESCAPE_FAILED, COOP_ESCAPE_FAILED);

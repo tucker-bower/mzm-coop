@@ -75,6 +75,9 @@
 #define COOP_EXT_GAME_PALETTES 16 /* palettes 16-31: the game's OBJ palettes, with the partner's beam colours */
 /* Rows 16-127 and palettes 8-63 are free for features to come. */
 
+/* The bank's RAM, as the module uses it. */
+#define COOP_EXT_PARTICLE_FRAMES (COOP_EXT_RAM + 0x0) /* u32 frame, u32 effect, per particle slot (16) */
+
 #define EXT_ADDR(off) (COOP_EXT_BASE + (off))
 #define EXT16(off) (*(vu16*) EXT_ADDR(off))
 #define EXT32(off) (*(vu32*) EXT_ADDR(off))

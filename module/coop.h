@@ -20,12 +20,12 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 20
+#define COOP_VERSION 21
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
 #define COOP_MAILBOX 0x0203F300
-#define COOP_MAILBOX_MAX 0xA40
+#define COOP_MAILBOX_MAX 0xAC0
 
 /* A suit colour recolours Samus's warm armour colours, and only those (the visor, greys
  * and outlines stay): the gold ramp by the low nibble, the red ramp by the high one.
@@ -118,13 +118,17 @@ struct CoopRing {
 /* One player's presence: what the partner's game needs to draw them. */
 /* One of the player's projectiles, for the partner to draw (shots.c). */
 #define COOP_SHOTS 16 /* MAX_AMOUNT_OF_PROJECTILES */
+#define COOP_PARTICLES 8 /* of the game's 16: the player's own effects (shots.c) */
+/* A shot or an effect: 8 bytes, as the mailbox is tight. */
 struct CoopShot {
-    const u16* frame; /* its OAM frame now (ROM): a part count, then 3 halfwords per part */
-    u16 x;            /* in the room, in sub-pixels */
+    u32 frame; /* its OAM frame now, from ROM_START (24 bits: a part count, then 3 halfwords
+                * per part), and its status above (PROJ_STATUS_* or PARTICLE_STATUS_*) */
+    u16 x;     /* in the room, in sub-pixels */
     u16 y;
-    u8 status;        /* PROJ_STATUS_*: the flips and ABOVE_BG1 matter */
-    u8 pad[3];
 };
+#define COOP_SHOT(frame, status) ((((u32) (frame)) & 0xFFFFFF) | ((u32) (status) << 24))
+#define COOP_SHOT_FRAME(s) ((const u16*) (ROM_START + ((s)->frame & 0xFFFFFF)))
+#define COOP_SHOT_STATUS(s) ((s)->frame >> 24)
 
 struct CoopSamus {
     u8 valid;        /* 1 while the player is in a room and playing */
@@ -142,8 +146,10 @@ struct CoopSamus {
     u8 flags;         /* COOP_SELF_* */
     u16 bossEvents;   /* the bosses this file has killed (revive.c sBossEvents, bit n) */
     u8 beamLook;      /* the beam graphics this game has loaded (shots.c CoopBeamLook) */
-    u8 pad[3];
+    u8 particleCount; /* particle[0..particleCount): this player's effects (shots.c) */
+    u8 pad[2];
     struct CoopShot shot[COOP_SHOTS];
+    struct CoopShot particle[COOP_PARTICLES]; /* frame, position (room, sub-pixels), PARTICLE_STATUS_* */
 };
 
 /* A boss fight's state outside its sprites (bosses.c): the authority's, sent with its

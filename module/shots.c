@@ -29,6 +29,9 @@
 #include "structs/samus.h"
 #include "data/projectile_data.h"
 
+#include "structs/particle.h"
+#include "constants/particle.h"
+
 #define BEAM_LOOK_SUITLESS 0x80
 #define BEAM_BITS (BBF_LONG_BEAM | BBF_ICE_BEAM | BBF_WAVE_BEAM | BBF_PLASMA_BEAM)
 #define BEAM_VRAM (VRAM_BASE + 0x11000) /* the beams' four rows of OBJ VRAM (2D): tiles 128-255 */
@@ -92,6 +95,51 @@ static void LoadPartnerBeam(u32 look) {
 #define ROM_START 0x08000000
 #define ROM_END 0x0A000000
 
+extern void (*const gCoopParticleOriginal[])(struct ParticleEffect*);
+
+/* The partner's effects we show: the ones a Samus makes, which the other game doesn't (an
+ * enemy's death or freezing it plays itself, as shared enemies die and freeze there too). */
+static boolu32 Shown(u32 effect) {
+    return (effect >= PE_SHOOTING_BEAM_LEFT && effect <= PE_CHARGED_PISTOL_TRAIL) ||
+           (effect >= PE_HITTING_SOMETHING_WITH_NORMAL_BEAM && effect <= PE_HITTING_SOMETHING_WITH_FULL_BEAM) ||
+           effect == PE_CHARGING_BEAM;
+}
+
+/* Wraps every particle effect's function: it sets the frame ParticleDraw then draws, which a
+ * particle doesn't keep. Noted per slot (in the bank's RAM) for our presence. */
+void CoopParticle(struct ParticleEffect* p) {
+    u32 slot = p - gParticleEffects;
+
+    gCoopParticleOriginal[p->effect](p);
+    if (slot < MAX_AMOUNT_OF_PARTICLES) {
+        EXT32(COOP_EXT_PARTICLE_FRAMES + slot * 8) = (u32) gCurrentParticleEffectOamFramePointer;
+        EXT32(COOP_EXT_PARTICLE_FRAMES + slot * 8 + 4) = p->effect;
+    }
+}
+
+/* Our effects, for the partner's game: positions in the room (none of ours is fixed to the screen). */
+static void WriteParticles(struct CoopSamus* s) {
+    const struct ParticleEffect* p;
+    struct CoopShot* o;
+    u32 i, n = 0, frame;
+
+    for (i = 0; i < MAX_AMOUNT_OF_PARTICLES && n < COOP_PARTICLES; i++) {
+        p = &gParticleEffects[i];
+        if (!(p->status & PARTICLE_STATUS_EXISTS) || (p->status & (PARTICLE_STATUS_NOT_DRAWN | PARTICLE_STATUS_ABSOLUTE_POSITION)) || !Shown(p->effect)) {
+            continue;
+        }
+        frame = EXT32(COOP_EXT_PARTICLE_FRAMES + i * 8);
+        if (EXT32(COOP_EXT_PARTICLE_FRAMES + i * 8 + 4) != p->effect || frame < ROM_START || frame >= ROM_END) {
+            continue; /* not run since it was made: no frame yet */
+        }
+        o = &s->particle[n++];
+        o->frame = COOP_SHOT(frame, p->status);
+        o->x = p->xPosition;
+        o->y = p->yPosition;
+    }
+    s->particleCount = n;
+}
+
 void CoopWriteShots(struct CoopSamus* s) {
     struct ProjectileData* p;
     u32 n = 0;
@@ -100,19 +148,20 @@ void CoopWriteShots(struct CoopSamus* s) {
         if ((p->status & (PROJ_STATUS_EXISTS | PROJ_STATUS_NOT_DRAWN)) != PROJ_STATUS_EXISTS || p->pOam == NULL) {
             continue;
         }
-        s->shot[n].frame = p->pOam[p->currentAnimationFrame].pFrame;
+        s->shot[n].frame = COOP_SHOT(p->pOam[p->currentAnimationFrame].pFrame, p->status);
         s->shot[n].x = p->xPosition;
         s->shot[n].y = p->yPosition;
-        s->shot[n].status = p->status;
         n++;
     }
     s->shotCount = n;
+    WriteParticles(s);
 }
 
 /* One shot, as ProjectileDraw does it, as the bank's objects (D49), from the game's own tiles
  * and palettes. */
 static void DrawShot(const struct CoopShot* s, u32 bg1Priority) {
-    const u16* src = s->frame;
+    const u16* src = COOP_SHOT_FRAME(s);
+    u32 status = COOP_SHOT_STATUS(s);
     s32 x, y;
     u32 flags = COOP_EXT_LIST_GAME;
 
@@ -124,19 +173,41 @@ static void DrawShot(const struct CoopShot* s, u32 bg1Priority) {
     if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
         return; /* off our screen: drawing it would wrap round to the other side */
     }
-    if (s->status & PROJ_STATUS_X_FLIP) {
+    if (status & PROJ_STATUS_X_FLIP) {
         flags |= COOP_EXT_LIST_XFLIP;
     }
-    if (s->status & PROJ_STATUS_Y_FLIP) {
+    if (status & PROJ_STATUS_Y_FLIP) {
         flags |= COOP_EXT_LIST_YFLIP;
     }
-    CoopExtList(src, x, y, flags, COOP_EXT_LOOK(0, (s->status & PROJ_STATUS_ABOVE_BG1) ? 0 : bg1Priority + 1, 0, 0));
+    CoopExtList(src, x, y, flags, COOP_EXT_LOOK(0, (status & PROJ_STATUS_ABOVE_BG1) ? 0 : bg1Priority + 1, 0, 0));
+}
+
+/* One effect, as ParticleDraw does it. */
+static void DrawParticle(const struct CoopShot* s, u32 onTop) {
+    const u16* src = COOP_SHOT_FRAME(s);
+    u32 status = COOP_SHOT_STATUS(s);
+    s32 x, y;
+    u32 priority = 0;
+
+    if ((u32) src < ROM_START || (u32) src >= ROM_END || ((u32) src & 1)) {
+        return;
+    }
+    x = SUB_PIXEL_TO_PIXEL_(s->x) - SUB_PIXEL_TO_PIXEL(gBg1XPosition);
+    y = SUB_PIXEL_TO_PIXEL_(s->y) - SUB_PIXEL_TO_PIXEL(gBg1YPosition);
+    if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
+        return;
+    }
+    if (status & PARTICLE_STATUS_LOW_BG_PRIORITY) {
+        priority = onTop ? 1 : 2;
+    }
+    CoopExtList(src, x, y, COOP_EXT_LIST_GAME | ((status & PARTICLE_STATUS_X_FLIP) ? COOP_EXT_LIST_XFLIP : 0),
+                COOP_EXT_LOOK(0, priority, 0, 0));
 }
 
 void CoopDrawPartnerShots(void) {
     struct CoopLink* l = &gCoopLink;
     const struct CoopSamus* p = &l->partner;
-    u32 i, n, first, bg1Priority;
+    u32 i, n, effects, first, bg1Priority;
 
     l->partnerShotOam = 0;
     if (!(l->options & COOP_OPT_SHOW_PARTNER) || !p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
@@ -146,8 +217,9 @@ void CoopDrawPartnerShots(void) {
         return;
     }
     n = p->shotCount < COOP_SHOTS ? p->shotCount : COOP_SHOTS;
+    effects = p->particleCount < COOP_PARTICLES ? p->particleCount : COOP_PARTICLES;
     bg1Priority = gIoRegistersBackup.BG1CNT & 3;
-    if (n == 0) {
+    if (n == 0 && effects == 0) {
         return;
     }
     first = CoopExtCount();
@@ -156,6 +228,9 @@ void CoopDrawPartnerShots(void) {
     }
     for (i = 0; i < n; i++) {
         DrawShot(&p->shot[i], bg1Priority);
+    }
+    for (i = 0; i < effects; i++) {
+        DrawParticle(&p->particle[i], p->onTop);
     }
     CoopExtRemap(0, 0, 0, 0);
     CoopExtFlush();

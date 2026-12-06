@@ -193,3 +193,8 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **What:** the game's loading-time vblank (`VBlankCodeInGameLoad`) is hooked too, so the partner is drawn as your room fades out and as the next one fades in (not in the tunnel between, where the game draws no sprites). The game fades palettes in RAM, so the bank gets a FADE setting with the game's own formulas, set to the level the game just applied; a test checks it against the game's own sprite palette every frame.
 - **Default:** a partner who goes through a door vanishes from your screen as they touch it (their game stops drawing them too: they're frozen at the door, fading in their own game). Showing them frozen at the door for half a second looked worse.
 
+**D53: The partner's effects** (agent-default, 2026-12-06)
+- **What:** every particle effect's function is wrapped (all 61 entries of the game's table) to note the frame it set for `ParticleDraw`, which the particle doesn't keep, in the bank's RAM. Each game publishes up to 8 of its own effects with its shots, and the partner's are drawn after their shots, as `ParticleDraw` draws them, from the game's own tiles (the common sprite graphics both games load).
+- **Default, which effects:** the ones a Samus makes and the other game doesn't: shot flashes, bombs, the charged beams' trails, hit sparks, charging. Not enemy deaths, freezing or dust: shared enemies die and freeze in both games already, so those would show twice.
+- **Mailbox:** shots and effects are 8 bytes each (frame and status in one word), and the mailbox grew by 128 bytes into the module's RAM (it used 520 of 704). COOP_VERSION 21.
+- **Not done:** the power bomb's blast (a window and blend effect over the whole screen, not sprites).

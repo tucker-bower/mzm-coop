@@ -33,7 +33,43 @@ const projectiles = (g: Game) => {
   return n;
 };
 
+/** How many objects the shots and effects in A's record draw: their frames' part counts. */
+function recordParts(g: Game, at: number): { shots: number; effects: number } {
+  const parts = (base: number, n: number) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += g.read16(0x08000000 + (g.read32(base + i * G.COOP_SHOT_SIZE) & 0xffffff)) & 0xff;
+    return sum;
+  };
+  return {
+    shots: parts(at + G.COOP_SAMUS_SHOTS, g.read8(at + G.COOP_SAMUS_SHOT_COUNT)),
+    effects: parts(at + G.COOP_SAMUS_PARTICLES, g.read8(at + G.COOP_SAMUS_PARTICLE_COUNT)),
+  };
+}
+
 export const tests: Test[] = [
+  {
+    name: "the partner's effects (the flash of a shot) are drawn in your game, where theirs draws them",
+    async run() {
+      needRom();
+      const { a, b, step, done } = await linkedPair();
+      const self = a.mailbox.layout.mailbox + a.mailbox.layout.offSelf;
+      const records: { shots: number; effects: number }[] = [];
+      const history: string[][] = [];
+      let seen = 0;
+      for (let i = 0; i < 60; i++) {
+        step(i % 12 < 2 ? Key.B : 0, 0);
+        records.push(recordParts(a.game, self));
+        history.push(oam(a.game));
+        if (i < LAG) continue;
+        const then = records[i - LAG];
+        const drawn = partnerShots(b);
+        if (then.effects > 0 && drawn.length === then.shots + then.effects) seen++;
+        assert.ok(drawn.every((e) => history[i - LAG].includes(e)), `frame ${i}: B drew ${drawn.join(" ")}, not in A's OAM`);
+      }
+      assert.ok(seen >= 6, `B drew A's flashes on ${seen} frames`);
+      done();
+    },
+  },
   {
     name: "the partner's shots are drawn in your game as their game draws them",
     async run() {
@@ -89,7 +125,11 @@ export const tests: Test[] = [
         step(i % 12 < 2 ? Key.B : 0, 0);
         const objs = bankObjects(B).slice(b.mailbox.partnerOamCount, b.mailbox.partnerOamCount + b.mailbox.partnerShotOam);
         for (const o of objs) {
-          assert.equal(o[3] & EXT_A3_GAME, 0, "from the bank's copy");
+          if (o[3] & EXT_A3_GAME) {
+            // An effect of the shot's (its flash): from the game's own tiles, outside the beam's rows.
+            assert.ok((o[2] & 0x3ff) < 128 || (o[2] & 0x3ff) >= 256, "only tiles outside the beam's rows from the game's");
+            continue;
+          }
           const tile = (o[2] & 0x3ff) | ((o[3] & 3) << 10), palette = (o[2] >> 12) | (((o[3] >> 4) & 3) << 4);
           assert.ok(tile >= 512 && tile < 640, `a tile of the bank's beam rows (${tile})`);
           assert.equal(palette, 18, "the bank's copy of the beam palette");

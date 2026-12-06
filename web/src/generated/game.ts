@@ -129,11 +129,15 @@ export const COOP_ROLE_ALONE = 0;
 export const COOP_ROLE_AUTHORITY = 1;
 export const COOP_ROLE_GUEST = 2;
 export const COOP_SAMUS_BEAM_LOOK = 232;
+export const COOP_SAMUS_PARTICLES = 364;
+export const COOP_SAMUS_PARTICLE_COUNT = 233;
+export const COOP_SAMUS_SHOTS = 236;
 export const COOP_SAMUS_SHOT_COUNT = 228;
 export const COOP_SELF_BOSS = 1;
 export const COOP_SELF_DYING = 2;
 export const COOP_SELF_FALLEN = 4;
 export const COOP_SHARED_IDS = 69;
+export const COOP_SHOT_SIZE = 8;
 export const COOP_SLOT_AIM_PARTNER = 8;
 export const COOP_SLOT_FLAGS = 3;
 export const COOP_SLOT_SIZE = 8;
@@ -254,6 +258,8 @@ export const PAUSE_STATE = 4;
 export const PAUSE_STATE_EASY_SLEEP_INIT = 16;
 export const PAUSE_STATE_MAP = 0;
 export const PAUSE_STATE_STATUS = 1;
+export const PE_BOMB = 19;
+export const PE_COUNT = 61;
 export const PE_ESCAPE = 60;
 export const PROJECTILE_SIZE = 28;
 export const PSPRITE_ACID_WORM = 119;
@@ -335,7 +341,7 @@ export const VISITED_MINIMAP_TILES = 33780736;
 export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
-export const COOP_STATE = 0x203fd40;
+export const COOP_STATE = 0x203fdc0;
 export const COOP_STATE_SIZE = 288;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ff48;
+export const COOP_RAM_END = 0x203ffc8;

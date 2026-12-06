@@ -143,6 +143,15 @@ for (const id of enemyIds) {
   hooks.push({ name: `enemy_ai_${id}`, at, value: need("CoopEnemyAI") | 1, chain: need("gCoopEnemyAIOriginal") + 4 * id, retail: word(at) });
 }
 
+// Every particle effect's function: to CoopParticle (module/shots.c), which notes the frame
+// it draws, for the partner's game. Chained at gCoopParticleOriginal[effect].
+const particles = fns.get("sProcessParticleFunctionPointers")!.addr;
+if (G.PE_COUNT > 64) throw new Error("make_patch: more particle effects than gCoopParticleOriginal holds");
+for (let e = 0; e < G.PE_COUNT; e++) {
+  const at = particles + 4 * e;
+  hooks.push({ name: `particle_${e}`, at, value: need("CoopParticle") | 1, chain: need("gCoopParticleOriginal") + 4 * e, retail: word(at) });
+}
+
 // Bosses' health: the functions that look up a boss's spawn health in the stats table get
 // our rows instead (gCoopHpWindows), so the health and every comparison with it scale
 // together. Each function and the boss sprite it looks up (only ever its own).
@@ -183,7 +192,7 @@ for (const [name, f] of fns) {
   }
 }
 for (const h of hooks.slice(0, FRAME_HOOKS)) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
-console.log(`patch: ${hooks.length - FRAME_HOOKS} sprite hooks (${G.COOP_AI_HOOKS} boss AIs, ${enemyIds.length} enemy AIs, ${hp} stats lookups)`);
+console.log(`patch: ${hooks.length - FRAME_HOOKS} table hooks (${G.COOP_AI_HOOKS} boss AIs, ${enemyIds.length} enemy AIs, ${G.PE_COUNT} particle effects, ${hp} stats lookups)`);
 
 const patch: CoopPatch = {
   format: 1,

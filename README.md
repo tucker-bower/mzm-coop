@@ -55,7 +55,7 @@ Play goes directly between your two browsers. Some workplace, school and mobile 
 ## Known limitations
 
 - Two players only, and desktop browsers only for now.
-- Your partner's explosions and power bomb blasts aren't shown yet.
+- Your partner's power bomb blasts aren't shown yet.
 - While you're down you see a blank screen, not the fight.
 - Clearing your browser's site data deletes saves you haven't downloaded.
 

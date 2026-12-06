@@ -78,6 +78,13 @@ gCoopAIOriginal:
 gCoopEnemyAIOriginal:
     .space 4 * 256
 
+@ The particle effects' functions, wrapped by shots.c's CoopParticle: what was in the game's
+@ table at each effect is here, at that effect (all of them).
+    .align 2
+    .global gCoopParticleOriginal
+gCoopParticleOriginal:
+    .space 4 * 64
+
 @ The boss functions' pointers to the sprite stats tables, pointed at bosses.c's rows
 @ (gCoopHpWindows) by the patcher; what was there goes here. Up to 64.
     .align 2

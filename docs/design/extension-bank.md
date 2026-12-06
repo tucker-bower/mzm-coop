@@ -18,7 +18,7 @@ The GBA has 128 objects, 32 KB of sprite tiles and 16 sprite palettes, and a roo
 | 0x10000 | 4096 4bpp tiles (mapped 2D, 32 to a row, unless control says 1D) | 128 KB |
 | 0x40000 | RAM for the mod | 256 KB |
 
-What the mod keeps where (`module/ext.h`): tile rows 0-15 hold four Samus sheets (4 rows each, laid out as Samus's own in OBJ VRAM), palettes 0-7 two per partner. Rows 16-19 hold a copy of the game's beam rows with the partner's beam loaded, and palettes 16-31 a copy of the game's sprite palettes with the partner's beam colours (D50). Rows 20-127, palettes 8-15 and 32-63, and all the RAM are free for features to come.
+What the mod keeps where (`module/ext.h`): tile rows 0-15 hold four Samus sheets (4 rows each, laid out as Samus's own in OBJ VRAM), palettes 0-7 two per partner. Rows 16-19 hold a copy of the game's beam rows with the partner's beam loaded, and palettes 16-31 a copy of the game's sprite palettes with the partner's beam colours (D50). Rows 20-127, palettes 8-15 and 32-63, and the RAM past its first 128 bytes (each particle slot's last frame and effect, D53) are free for features to come.
 
 ## Drawing
 
