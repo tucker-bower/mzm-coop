@@ -5,11 +5,17 @@ import { join } from "node:path";
 import type { Test } from "../test.ts";
 import { needRom, linkedPair, gameAt, warp, retailRom, screenshot, OUT, G, Key, Region } from "../lib.ts";
 import { recolor } from "../../web/src/link/mailbox.ts";
-import { spritesetSlots } from "../../web/src/link/partner_gfx.ts";
+import { spritesetSlots } from "../spriteset.ts";
+import { bankObjects, EXT_PALETTE } from "../ext.ts";
 import { SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Font } from "../../web/src/art.ts";
 
 const PALRAM_OBJ = 0x200;
+const countDiff = (x: Uint8Array, y: Uint8Array) => {
+  let n = 0;
+  for (let i = 0; i < x.length; i += 4) if (x[i] !== y[i] || x[i + 1] !== y[i + 1] || x[i + 2] !== y[i + 2]) n++;
+  return n;
+};
 
 export const tests: Test[] = [
   {
@@ -51,41 +57,39 @@ export const tests: Test[] = [
     },
   },
   {
-    name: "the partner never draws over enemy graphics or the freeze palettes",
+    name: "the partner is drawn whole in a room whose enemies fill every slot, and the game's own sprites are untouched",
     async run() {
       needRom();
-      // Room 0:26's enemies fill slots 0-5; a control game without a partner shows what
-      // the game's own VRAM and palettes should hold.
-      const { a, b, step, done } = await linkedPair();
-      const control = await gameAt();
-      warp(a.game, 0, 26, 0xff, () => step());
-      warp(b.game, 0, 26, 0xff, () => step());
-      warp(control, 0, 26);
-      // Bring all three to the same frame of the room: reload B and the control from A.
-      const st = a.game.saveState();
-      b.game.loadState(st);
-      control.loadState(st);
-      for (let i = 0; i < 90; i++) {
-        step(i < 40 ? Key.Right : 0, i < 40 ? Key.Right : 0);
-        control.runFrame(i < 40 ? Key.Right : 0);
+      // Brinstar's room 10 loads all eight sprite graphics slots (D23 once drew nothing there,
+      // D48 a marker). A control game without a partner shows what the game's own VRAM,
+      // palettes and OAM should hold.
+      for (const room of [10, 26]) {
+        const { a, b, step, done } = await linkedPair();
+        const control = await gameAt();
+        warp(a.game, 0, room, 0xff, () => step());
+        warp(b.game, 0, room, 0xff, () => step());
+        warp(control, 0, room);
+        if (room === 10) assert.equal(spritesetSlots(a.game), 0xff, "every slot is the room's");
+        // Bring all three to the same frame of the room: reload B and the control from A.
+        const st = a.game.saveState();
+        b.game.loadState(st);
+        control.loadState(st);
+        for (let i = 0; i < 90; i++) {
+          step(i < 40 ? Key.Right : 0, i < 20 ? Key.Right : 0);
+          control.runFrame(i < 40 ? Key.Right : 0);
+        }
+        const objs = bankObjects(a.game);
+        assert.ok(a.mailbox.partnerOamCount >= 3 && objs.length >= a.mailbox.partnerOamCount, `B drawn in A's bank (${a.mailbox.partnerOamCount} objects)`);
+        assert.ok(objs.some((o) => (o[2] & 0x3ff) >= 64), "the arm cannon too (rows 2-3 of the sheet)");
+        assert.deepEqual(a.game.region(Region.VRAM), control.region(Region.VRAM), `room ${room}: the game's VRAM`);
+        assert.deepEqual(a.game.region(Region.PALETTE), control.region(Region.PALETTE), `room ${room}: the game's palettes`);
+        assert.deepEqual(a.game.region(Region.OAM), control.region(Region.OAM), `room ${room}: the game's OAM`);
+        const differ = countDiff(a.game.video(), control.video());
+        assert.ok(differ > 150, `room ${room}: B is on A's screen (${differ} pixels differ from the control)`);
+        screenshot(a.game, join(OUT, `test-partner-room-${room}.png`));
+        control.destroy();
+        done();
       }
-      assert.ok(a.mailbox.partnerOamCount > 0, "the partner is drawn");
-      const used = spritesetSlots(a.game);
-      assert.ok(!(used & (1 << a.partnerGfx.slotA)) && !(used & (1 << a.partnerGfx.slotB)), "slots the room leaves free");
-      const vram = (g: typeof control) => g.region(Region.VRAM);
-      for (let s = 0; s < 8; s++) {
-        if (!(used & (1 << s))) continue;
-        const at = 0x14000 + s * 0x800;
-        assert.deepEqual(vram(a.game).subarray(at, at + 0x800), vram(control).subarray(at, at + 0x800), `enemy slot ${s}`);
-      }
-      const pal = (g: typeof control) => g.region(Region.PALETTE);
-      for (let row = 2; row < 16; row++) {
-        if (row === 8 + a.partnerGfx.slotA || row === 8 + a.partnerGfx.slotB) continue;
-        const at = PALRAM_OBJ + row * 32;
-        assert.deepEqual(pal(a.game).subarray(at, at + 32), pal(control).subarray(at, at + 32), `OBJ palette ${row}`);
-      }
-      control.destroy();
-      done();
     },
   },
   {
@@ -111,9 +115,9 @@ export const tests: Test[] = [
       }
       assert.ok(changed >= 4, "Fusion visibly changes the armour");
       // On B's screen, A is drawn in A's colour too.
-      const bp = b.game.region(Region.PALETTE), row = 8 + b.partnerGfx.slotA;
+      const bp = b.game.region(Region.EXT);
       const srcA = a.mailbox.readSelf().subarray(a.mailbox.layout.offPalette, a.mailbox.layout.offPalette + 32);
-      for (let i = 1; i < 16; i++) assert.equal(u16(bp, PALRAM_OBJ + row * 32 + i * 2), recolor(u16(srcA, i * 2), code), `A on B's screen, colour ${i}`);
+      for (let i = 1; i < 16; i++) assert.equal(u16(bp, EXT_PALETTE + i * 2), recolor(u16(srcA, i * 2), code), `A on B's screen, colour ${i}`);
       done();
     },
   },

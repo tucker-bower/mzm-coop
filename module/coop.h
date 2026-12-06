@@ -20,20 +20,12 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 18
+#define COOP_VERSION 19
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
 #define COOP_MAILBOX 0x0203F300
 #define COOP_MAILBOX_MAX 0xA40
-
-/* Partner graphics go in two of the eight sprite graphics slots (2 KB, two rows of 32 tiles
- * each, at 0x06014000), whichever this room's enemies leave free: the host picks them per
- * room (web/src/link/partner_gfx.ts) and writes slotA (Samus's rows 0-1) and slotB (rows
- * 2-3). A slot of COOP_NO_SLOT means none: that half of the partner isn't drawn. */
-#define COOP_SPRITE_GFX_VRAM 0x06014000
-#define COOP_SPRITE_GFX_TILE 512
-#define COOP_NO_SLOT 0xFF
 
 /* A suit colour recolours Samus's warm armour colours, and only those (the visor, greys
  * and outlines stay): the gold ramp by the low nibble, the red ramp by the high one.
@@ -188,15 +180,11 @@ struct CoopLink {
     u16 size;
     u32 frame;           /* in-game frames the module has seen */
     u16 options;         /* COOP_OPT_*, by the host */
-    u16 partnerOamCount; /* OAM entries drawn for the partner last vblank (for tests) */
-    u8 slotA;            /* sprite graphics slots for the partner's rows 0-1 and 2-3, by the host */
-    u8 slotB;
-    u8 palBody;          /* OBJ palettes for the partner (Samus's 0 and 1), by the host */
-    u8 palAlt;
+    u16 partnerOamCount; /* extension bank objects drawn for the partner last vblank (for tests) */
     u8 suitSelf;         /* suit colours (see above), by the host */
     u8 suitPartner;
     u8 role;             /* COOP_ROLE_*, by the host */
-    u8 partnerShotOam;   /* OAM entries drawn for the partner's shots last vblank (for tests) */
+    u8 partnerShotOam;   /* extension bank objects drawn for the partner's shots last vblank (for tests) */
     u16 enemyHealth;     /* percent: enemies' and bosses' health, for everyone playing (D36), by the host */
     u16 damageTaken;     /* percent: what hits take off Samus's energy (D36), by the host */
     u32 sharedMask;      /* bit n: sprite slot n holds a shared enemy, by the module each frame */
@@ -234,8 +222,6 @@ struct CoopHeader {
     u16 offDataY;
     u16 offCamX;
     u16 offCamY;
-    u16 offSlotA;
-    u16 offPalBody;
     u16 offSuitSelf;
     u16 offToGame;
     u16 offToHost;

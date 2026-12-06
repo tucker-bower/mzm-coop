@@ -14,7 +14,7 @@ export const Key = {
 export type KeyName = keyof typeof Key;
 
 /** Memory regions, by the GBA address's top byte. */
-export const Region = { EWRAM: 2, IWRAM: 3, PALETTE: 5, VRAM: 6, OAM: 7, ROM: 8 } as const;
+export const Region = { EXT: 1, EWRAM: 2, IWRAM: 3, PALETTE: 5, VRAM: 6, OAM: 7, ROM: 8 } as const;
 
 interface CoreModule {
   HEAPU8: Uint8Array;
@@ -126,7 +126,7 @@ export class Game {
   private at(addr: number): [Uint8Array, number] {
     const region = addr >>> 24;
     const mem = this.region(region === 9 ? 8 : region);
-    const mask = region === 2 ? 0x3ffff : region === 3 ? 0x7fff : region >= 8 ? 0x1ffffff : 0x1ffff;
+    const mask = region === 1 ? 0x7ffff : region === 2 ? 0x3ffff : region === 3 ? 0x7fff : region >= 8 ? 0x1ffffff : 0x1ffff;
     return [mem, addr & mask];
   }
 

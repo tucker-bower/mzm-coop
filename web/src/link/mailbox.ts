@@ -6,7 +6,7 @@ import { COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } fro
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 18;
+export const COOP_VERSION = 19;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -29,8 +29,6 @@ export interface Layout {
   offDataY: number;
   offCamX: number;
   offCamY: number;
-  offSlotA: number;
-  offPalBody: number;
   offSuitSelf: number;
   offToGame: number;
   offToHost: number;
@@ -57,7 +55,7 @@ export interface Layout {
 export const FIELDS = [
   "offSelf", "offPartner", "samusSize", "offValid", "offArea", "offRoom", "offPalette",
   "offData", "offPhysics", "offOptions", "offFrame", "offPartnerOamCount", "offDataX", "offDataY", "offCamX", "offCamY",
-  "offSlotA", "offPalBody", "offSuitSelf", "offToGame", "offToHost", "ringSize",
+  "offSuitSelf", "offToGame", "offToHost", "ringSize",
   "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
   "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize", "offDeathHold", "offBossEvents", "offSaveBg",
 ] as const;
@@ -139,15 +137,7 @@ export class Mailbox {
     this.game.write16(this.base + this.layout.offOptions, v);
   }
 
-  /** Where the module draws the partner: two sprite graphics slots (0xFF: none) and their palettes. */
-  setPartnerSlots(slotA: number, slotB: number): void {
-    const m = this.base, l = this.layout;
-    this.game.write8(m + l.offSlotA, slotA);
-    this.game.write8(m + l.offSlotA + 1, slotB);
-    const body = slotA < 8 ? 8 + slotA : slotB < 8 ? 8 + slotB : 15;
-    this.game.write8(m + l.offPalBody, body);
-    this.game.write8(m + l.offPalBody + 1, slotB < 8 ? 8 + slotB : body);
-  }
+
 
   /** Suit colour codes (settings.ts SUIT_COLOURS) for this player and the partner. */
   setSuits(self: number, partner: number): void {

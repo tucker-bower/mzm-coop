@@ -10,7 +10,11 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/pure.ts` | No ROM, no emulator: settings, protocol, progress union, suit colours, handshake, struct sizes |
 | `tests/patch.ts` | The patch carries no game bytes, chains hooks, and its mailbox layout matches the module |
 | `tests/core.ts` | The emulator: determinism, many games at once, heap growth |
-| `tests/presence.ts` | Seeing the partner: drawing, never over enemies, suit colours, the font |
+| `tests/presence.ts` | Seeing the partner: drawing, whole in a room whose enemies fill every slot with the game's own sprites untouched, suit colours, the font |
+| `tests/ext.ts` | The extension bank (D49) through the core: layout, states, tiles and palettes, order, GAME, affine, no line limit, lifetime, commands |
+| `tests/aim.ts` | Enemies go for the nearer Samus (D47): in both games, the two-block margin, not a partner down, gone or unlinked |
+| `ext.ts` | Not a test: reading the extension bank |
+| `spriteset.ts` | Not a test: which sprite graphics slots a room's spriteset loads (finding crowded rooms) |
 | `tests/progress.ts` | Shared progression with real pickups: tanks, upgrades, late join, pause, sharing off |
 | `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only |
 | `tests/bosses.ts` | One boss (D36): hits from both, at the same moment, a kill by either killing it in both its own way, the guest's fight a frame behind; aggro switching; health and damage taken by Difficulty (D37) |

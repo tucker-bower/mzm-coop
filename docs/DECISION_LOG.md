@@ -67,7 +67,7 @@ Options: hook each pickup routine in the module, or watch `gEquipment` and the c
 **D22: "Items taken once" split from "Share the world"** (agent-default, 2026-12-05; merged into "Share tanks" by D26)
 "Share the world" promised bosses, hatches and events, which aren't built. Rather than ship it half-working, the part that is built became its own setting, and "Share the world" stays SOON.
 
-**D23: The partner is drawn in two enemy graphics slots the room leaves free** (agent-default, 2026-12-05)
+**D23: The partner is drawn in two enemy graphics slots the room leaves free** (superseded by D49) (agent-default, 2026-12-05)
 The first build drew the partner in fixed OBJ VRAM rows 28-31 and palettes 6-7. Those rows are enemy graphics slots 6-7 and those palettes are the game's freeze and stun palettes: on the couch the partner wore enemy colours and enemies drew from the partner's tiles. Options: a fixed area (none is free in every room), shrinking the game's sprite budget (changes retail behaviour), or picking per room. The host picks two of the eight 2 KB slots the room's spriteset doesn't load (counting graphics that span slots, and any seen in use), with palettes 8 + slot, and the module re-checks `gSpriteData` before drawing. 54 of 340 rooms have fewer than two free (22 none), mostly boss rooms: there the partner isn't drawn yet; a fallback is open work.
 
 **D24: Game addresses and layouts are generated, never hand-copied** (agent-default, from the hygiene review, 2026-12-05)
@@ -166,9 +166,17 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Tested** in real games (harness/tests/aim.ts). The restores of our energy and physics after the AI are defensive (no regular enemy AI writes them): mutants that drop them survive.
 - No protocol or version change: the partner's Samus is already in the mailbox.
 
-**D48: In a room with no slot free, the partner is a marker** (the D23 gap; agent, 2026-12-05)
+**D48: In a room with no slot free, the partner is a marker** (superseded by D49: Tucker rejected the marker, 2026-12-06) (the D23 gap; agent, 2026-12-05)
 - **Problem:** 22 rooms, mostly bosses' (the fights you most want to see your partner in), load enemy graphics into all eight sprite slots, so there was nowhere to put the partner's Samus and they weren't drawn.
 - **Options:** borrow a slot whose enemies aren't on screen (they can come back mid-frame, and a boss loads more as it goes), use loaded-but-idle tiles below the slots (beam, missile and explosion graphics: idle only until someone fires), or draw something small where nothing ever goes.
 - **Chosen:** a 16 x 16 helmet over the partner's head, in tiles of Samus's own sheet that no pose reaches (research: her largest graphics stop at row 0's tile 14 and row 1's 12), in Samus's palette (palettes 1-7 are all some sprite's, somewhere). So it never draws over anything, in any room. It's in your suit colours, not theirs: no palette is free for theirs.
 - **Tested:** in Brinstar's room 10 (every slot the room's), the marker is one object over B on A's screen, and A's VRAM matches a control game's but for the marker's four tiles. A test reads the decomp's graphics list and checks every pose's tile counts stop short of the marker.
 - No protocol or version change.
+
+**D49: The extension bank: sprite hardware and a command processor the GBA doesn't have, in our mGBA** (Tucker, 2026-12-06: "we must show both Samuses", extend the emulator with room to grow; [design](design/extension-bank.md))
+- **Options:** reuse player 1's sprite area (Samus's sheet has room, but no palette is free in crowded rooms, so the partner would wear your colours, and screw attack runs out of room); a port of the decompilation (months, loses randomizers, ships compiled game code); or extend the emulator. Chosen with Tucker: extend mGBA.
+- **What:** 512 KB at 0x01000000: 4096 tiles, 64 palettes, 256 objects with 32 matrices, drawn in the game's own sprite pass (priorities, windows, blending), no per-line limit; objects that expire unless rewritten; a command processor that copies into the bank and draws whole sprite frames from the game's OAM lists at once; 256 KB of RAM; all in states. A patch of about 400 lines in `patches/mgba.patch`.
+- **Why the commands:** drawing the partner with the module's own stores and DMA cost enough of the game's CPU to make Kraid's fight lag (the guest's copy fell out of step: test `bosses`). As commands, the partner is about ten stores a frame.
+- **Sized for what's to come** (agent-default): room for four partners' sheets and palettes, the partner's own beams, explosions, names, and the mod's state in the bank's RAM instead of the 3 KB of free EWRAM.
+- **Gone:** the host's slot picking (D23), the marker (D48), and the partner's use of the game's OAM and palettes. COOP_VERSION 19.
+

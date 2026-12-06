@@ -1,0 +1,713 @@
+diff --git a/include/mgba/internal/gba/coop-ext.h b/include/mgba/internal/gba/coop-ext.h
+new file mode 100644
+index 000000000..6763ffb4e
+--- /dev/null
++++ b/include/mgba/internal/gba/coop-ext.h
+@@ -0,0 +1,75 @@
++/* Zero Mission Co-op: the extension bank (mzm-coop docs/design/extension-bank.md).
++ *
++ * 512 KB the GBA doesn't have, mapped at 0x01000000 (an address range the hardware leaves
++ * unused, so no retail game touches it). The game's code reads and writes it like any RAM,
++ * with no wait states; DMA works too. Its objects are drawn with the game's own, in the
++ * same layers, priorities, windows and blending, from their own tiles and palettes, so
++ * the mod can draw more than the GBA's 128 objects, 32 KB of tiles and 16 palettes allow,
++ * with no per-line limit. Its commands copy graphics in and draw whole sprite frames in
++ * the game's own format, at once, costing the game's CPU nothing but a store: the mod's
++ * drawing never slows the game. The rest is plain RAM for the mod. All of it is in save states
++ * (mzm-coop core/coop_core.c).
++ */
++#ifndef GBA_COOP_EXT_H
++#define GBA_COOP_EXT_H
++
++#define COOP_EXT_REGION 0x1
++#define COOP_EXT_BASE 0x01000000
++#define COOP_EXT_SIZE 0x80000
++
++/* Offsets in the bank. */
++#define COOP_EXT_HEADER 0x00000  /* the header below */
++#define COOP_EXT_PALETTE 0x01000 /* 64 palettes of 16 colours (BGR555), 2 KB */
++#define COOP_EXT_OAM 0x02000     /* 256 objects of 8 bytes, 2 KB */
++#define COOP_EXT_MATRIX 0x02800  /* 32 affine matrices: s16 pa, pb, pc, pd */
++#define COOP_EXT_COMMAND 0x02900 /* 64 commands of 16 bytes: u16 op, u16 flags, u32 b, c, d */
++#define COOP_EXT_RESERVED_END 0x03000 /* copies never write below this */
++#define COOP_EXT_VRAM 0x10000    /* 4096 4bpp tiles, 128 KB */
++#define COOP_EXT_RAM 0x40000     /* 256 KB for the mod */
++
++#define COOP_EXT_PALETTES 64
++#define COOP_EXT_OBJECTS 256
++#define COOP_EXT_MATRICES 32
++#define COOP_EXT_COMMANDS 64
++#define COOP_EXT_TILES 4096
++#define COOP_EXT_VRAM_SIZE 0x20000
++#define COOP_EXT_RAM_SIZE 0x40000
++
++/* The header. The core sets magic and version on reset. */
++#define COOP_EXT_MAGIC 0x54584543 /* "CEXT" */
++#define COOP_EXT_VERSION 1
++#define COOP_EXT_H_MAGIC 0x0     /* u32 */
++#define COOP_EXT_H_VERSION 0x4   /* u16 */
++#define COOP_EXT_H_CONTROL 0x8   /* u16: COOP_EXT_CTL_* */
++#define COOP_EXT_H_OBJECTS 0xA   /* u16: objects to draw, from the first (0: none) */
++#define COOP_EXT_H_FRESH 0xC     /* u16: set by whoever writes the objects; the core clears it as each frame ends */
++#define COOP_EXT_H_RUN 0x10      /* u16: storing n runs the first n commands at once, then reads 0 */
++
++#define COOP_EXT_CTL_ENABLE 0x0001    /* draw the bank's objects */
++#define COOP_EXT_CTL_1D 0x0002        /* tiles mapped 1D (like DISPCNT bit 6); else 2D, 32 tiles a row */
++#define COOP_EXT_CTL_PER_FRAME 0x0004 /* objects not written again (FRESH) by the end of the next frame are dropped */
++
++/* An object: the GBA's three attributes, then a fourth of ours.
++ *   attr0-2 as the GBA's (attr2's tile: the low 10 bits of the bank's tile; palette: the low 4
++ *   bits of the bank's palette). An affine object's matrix is attr1 bits 9-13, in the bank's
++ *   matrix table.
++ *   attr3: */
++#define COOP_EXT_A3_TILE_HI 0x0003  /* tile bits 10-11 */
++#define COOP_EXT_A3_PAL_HI 0x0030   /* palette bits 4-5 (a 256-colour object: its bank of 256) */
++#define COOP_EXT_A3_PAL_HI_SHIFT 4
++#define COOP_EXT_A3_FRONT 0x0100    /* drawn before the game's objects: in front of them at equal priority */
++#define COOP_EXT_A3_GAME 0x0200     /* tiles and palette are the game's own (OBJ VRAM, OBJ palettes) */
++
++/* Commands (COOP_EXT_COMMAND, run by storing their count at COOP_EXT_H_RUN). */
++#define COOP_EXT_OP_COPY 1 /* b: source address (any the CPU reads), c: bank offset, d: bytes */
++#define COOP_EXT_OP_LIST 2 /* b: an OAM list (u16 count, then attr0-2 per part, relative), at
++                            * c: x | y << 16 (screen, s16 each), appended as objects, d (look):
++                            *   bits 0-11 tile added (not GAME), 12-13 priority,
++                            *   16-21 the bank palette for the list's palette 0, 24-29 for the rest */
++#define COOP_EXT_LIST_LOW_BYTE_COUNT 0x0001 /* the count is the low byte (Samus's arm cannon lists) */
++#define COOP_EXT_LIST_XFLIP 0x0002          /* mirrored about x (as the game's projectiles) */
++#define COOP_EXT_LIST_YFLIP 0x0004
++#define COOP_EXT_LIST_GAME 0x0008           /* the parts' own tiles and palettes, the game's */
++#define COOP_EXT_LIST_FRONT 0x0010          /* objects marked FRONT */
++
++#endif
+diff --git a/include/mgba/internal/gba/memory.h b/include/mgba/internal/gba/memory.h
+index 0aad91261..ea4ad7857 100644
+--- a/include/mgba/internal/gba/memory.h
++++ b/include/mgba/internal/gba/memory.h
+@@ -100,6 +100,7 @@ struct GBAPrintContext {
+ };
+ 
+ struct GBAMemory {
++	uint32_t* coopExt; /* Zero Mission Co-op: the extension bank (coop-ext.h) */
+ 	uint32_t* bios;
+ 	uint32_t* wram;
+ 	uint32_t* iwram;
+diff --git a/include/mgba/internal/gba/renderers/video-software.h b/include/mgba/internal/gba/renderers/video-software.h
+index ce918775a..3a2c63ca7 100644
+--- a/include/mgba/internal/gba/renderers/video-software.h
++++ b/include/mgba/internal/gba/renderers/video-software.h
+@@ -151,6 +151,21 @@ struct GBAVideoSoftwareRenderer {
+ 	int end;
+ 
+ 	uint8_t lastHighlightAmount;
++
++	/* Zero Mission Co-op: the extension bank's objects (coop-ext.h). While `active`,
++	 * PreprocessSprite draws from the bank's tiles, palettes and matrices. */
++	struct {
++		bool active;
++		bool oneD;
++		unsigned tileHi;      /* bytes added to the tile's address: tile bits 10-11 */
++		unsigned paletteHi;   /* colours added to the palette's index: palette bits 4-5 */
++		const int16_t* matrices;
++		int convertedFrame;   /* the frame its palettes were converted for */
++		uint16_t bldy;
++		enum GBAVideoBlendEffect blendEffect;
++	} coopObj;
++	mColor coopNormalPalette[1024];
++	mColor coopVariantPalette[1024];
+ };
+ 
+ void GBAVideoSoftwareRendererCreate(struct GBAVideoSoftwareRenderer* renderer);
+diff --git a/include/mgba/internal/gba/video.h b/include/mgba/internal/gba/video.h
+index 289689446..d50e9d528 100644
+--- a/include/mgba/internal/gba/video.h
++++ b/include/mgba/internal/gba/video.h
+@@ -202,6 +202,7 @@ struct GBAVideoRenderer {
+ 	uint16_t* vram;
+ 	union GBAOAM* oam;
+ 	struct mCacheSet* cache;
++	uint16_t* coopExt; /* Zero Mission Co-op: the extension bank (coop-ext.h) */
+ 
+ 	bool disableBG[4];
+ 	bool disableOBJ;
+diff --git a/src/gba/memory.c b/src/gba/memory.c
+index aa01fdcc7..b33b3f361 100644
+--- a/src/gba/memory.c
++++ b/src/gba/memory.c
+@@ -4,6 +4,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ #include <mgba/internal/gba/memory.h>
++#include <mgba/internal/gba/coop-ext.h>
+ 
+ #include <mgba/internal/arm/decoder.h>
+ #include <mgba/internal/arm/macros.h>
+@@ -92,6 +93,7 @@ void GBAMemoryInit(struct GBA* gba) {
+ 
+ 	gba->memory.wram = anonymousMemoryMap(GBA_SIZE_EWRAM + GBA_SIZE_IWRAM);
+ 	gba->memory.iwram = &gba->memory.wram[GBA_SIZE_EWRAM >> 2];
++	gba->memory.coopExt = anonymousMemoryMap(COOP_EXT_SIZE);
+ 
+ 	GBADMAInit(gba);
+ 	GBAUnlCartInit(gba);
+@@ -103,6 +105,7 @@ void GBAMemoryInit(struct GBA* gba) {
+ 
+ void GBAMemoryDeinit(struct GBA* gba) {
+ 	mappedMemoryFree(gba->memory.wram, GBA_SIZE_EWRAM + GBA_SIZE_IWRAM);
++	mappedMemoryFree(gba->memory.coopExt, COOP_EXT_SIZE);
+ 	if (gba->memory.rom) {
+ 		mappedMemoryFree(gba->memory.rom, gba->memory.romSize);
+ 	}
+@@ -125,6 +128,12 @@ void GBAMemoryReset(struct GBA* gba) {
+ 		memset(gba->memory.iwram, 0, GBA_SIZE_IWRAM);
+ 	}
+ 
++	if (gba->memory.coopExt) {
++		memset(gba->memory.coopExt, 0, COOP_EXT_SIZE);
++		STORE_32(COOP_EXT_MAGIC, COOP_EXT_HEADER + COOP_EXT_H_MAGIC, gba->memory.coopExt);
++		STORE_16(COOP_EXT_VERSION, COOP_EXT_HEADER + COOP_EXT_H_VERSION, gba->memory.coopExt);
++	}
++
+ 	memset(gba->memory.io, 0, sizeof(gba->memory.io));
+ 	GBAAdjustWaitstates(gba, 0);
+ 	GBAAdjustEWRAMWaitstates(gba, 0x0D00);
+@@ -377,6 +386,110 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+ 	cpu->memory.activeMask &= -(cpu->cpsr.t ? WORD_SIZE_THUMB : WORD_SIZE_ARM);
+ }
+ 
++/* Zero Mission Co-op: the extension bank's command processor (coop-ext.h). A store to
++ * COOP_EXT_H_RUN runs the first n commands at once: the game spends only the store's time on
++ * them, so the mod's drawing never slows the game. */
++static void _coopExtObject(uint32_t* bank, uint16_t a0, uint16_t a1, uint16_t a2, uint16_t a3) {
++	uint16_t n;
++	LOAD_16(n, COOP_EXT_HEADER + COOP_EXT_H_OBJECTS, bank);
++	if (n >= COOP_EXT_OBJECTS) {
++		return;
++	}
++	STORE_16(a0, COOP_EXT_OAM + n * 8, bank);
++	STORE_16(a1, COOP_EXT_OAM + n * 8 + 2, bank);
++	STORE_16(a2, COOP_EXT_OAM + n * 8 + 4, bank);
++	STORE_16(a3, COOP_EXT_OAM + n * 8 + 6, bank);
++	STORE_16(n + 1, COOP_EXT_HEADER + COOP_EXT_H_OBJECTS, bank);
++}
++
++/* An OAM list as the game keeps sprite frames: a count, then attr0-2 per part, relative. */
++static void _coopExtList(struct ARMCore* cpu, uint32_t* bank, uint16_t flags, uint32_t list, uint32_t xy, uint32_t look) {
++	static const uint8_t sizes[3][4][2] = {
++		{ { 8, 8 }, { 16, 16 }, { 32, 32 }, { 64, 64 } },
++		{ { 16, 8 }, { 32, 8 }, { 32, 16 }, { 64, 32 } },
++		{ { 8, 16 }, { 8, 32 }, { 16, 32 }, { 32, 64 } },
++	};
++	int16_t x = xy, y = xy >> 16;
++	unsigned count = cpu->memory.load16(cpu, list, NULL);
++	unsigned priority = (look >> 12) & 3;
++	unsigned k;
++	if (flags & COOP_EXT_LIST_LOW_BYTE_COUNT) {
++		count &= 0xFF;
++	}
++	for (k = 0; k < count; ++k) {
++		uint16_t p0 = cpu->memory.load16(cpu, list + 2 + k * 6, NULL);
++		uint16_t p1 = cpu->memory.load16(cpu, list + 4 + k * 6, NULL);
++		uint16_t p2 = cpu->memory.load16(cpu, list + 6 + k * 6, NULL);
++		unsigned shape = (p0 >> 14) % 3, size = p1 >> 14;
++		uint16_t a0 = (p0 & 0xFF00) | ((p0 + y) & 0xFF);
++		uint16_t a1 = (p1 & 0xFE00) | ((p1 + x) & 0x1FF);
++		uint16_t a2, a3 = flags & COOP_EXT_LIST_FRONT ? COOP_EXT_A3_FRONT : 0;
++		if (flags & COOP_EXT_LIST_XFLIP) {
++			a1 = ((p1 ^ 0x1000) & 0xFE00) | ((x - (p1 + sizes[shape][size][0])) & 0x1FF);
++		}
++		if (flags & COOP_EXT_LIST_YFLIP) {
++			a1 ^= 0x2000;
++			a0 = (p0 & 0xFF00) | ((y - (p0 + sizes[shape][size][1])) & 0xFF);
++		}
++		if (flags & COOP_EXT_LIST_GAME) {
++			a2 = (p2 & ~(3 << 10)) | (priority << 10);
++			a3 |= COOP_EXT_A3_GAME;
++		} else {
++			unsigned tile = ((p2 & 0x3FF) + (look & 0xFFF)) & (COOP_EXT_TILES - 1);
++			unsigned palette = (p2 >> 12) == 0 ? (look >> 16) & 0x3F : (look >> 24) & 0x3F;
++			a2 = (tile & 0x3FF) | (priority << 10) | ((palette & 0xF) << 12);
++			a3 |= (tile >> 10) | ((palette >> 4) << COOP_EXT_A3_PAL_HI_SHIFT);
++		}
++		_coopExtObject(bank, a0, a1, a2, a3);
++	}
++}
++
++static void _coopExtStored(struct ARMCore* cpu, uint32_t address) {
++	struct GBA* gba = (struct GBA*) cpu->master;
++	uint32_t* bank = gba->memory.coopExt;
++	uint16_t n;
++	unsigned i;
++	if ((address & (COOP_EXT_SIZE - 1) & ~3) != (COOP_EXT_HEADER + COOP_EXT_H_RUN)) {
++		return;
++	}
++	LOAD_16(n, COOP_EXT_HEADER + COOP_EXT_H_RUN, bank);
++	STORE_16(0, COOP_EXT_HEADER + COOP_EXT_H_RUN, bank);
++	if (n > COOP_EXT_COMMANDS) {
++		n = COOP_EXT_COMMANDS;
++	}
++	for (i = 0; i < n; ++i) {
++		uint32_t at = COOP_EXT_COMMAND + i * 16;
++		uint16_t op, flags;
++		uint32_t b, c, d, k;
++		LOAD_16(op, at, bank);
++		LOAD_16(flags, at + 2, bank);
++		LOAD_32(b, at + 4, bank);
++		LOAD_32(c, at + 8, bank);
++		LOAD_32(d, at + 12, bank);
++		switch (op) {
++		case COOP_EXT_OP_COPY: /* b: source address, c: bank offset, d: bytes */
++			c &= COOP_EXT_SIZE - 2;
++			b &= ~1;
++			if (c < COOP_EXT_RESERVED_END) {
++				break; /* never over the header, objects or commands */
++			}
++			if (d > COOP_EXT_SIZE - c) {
++				d = COOP_EXT_SIZE - c;
++			}
++			for (k = 0; k + 1 < d; k += 2) {
++				uint16_t v = cpu->memory.load16(cpu, b + k, NULL);
++				STORE_16(v, c + k, bank);
++			}
++			break;
++		case COOP_EXT_OP_LIST: /* b: the list, c: x | y << 16, d: look */
++			_coopExtList(cpu, bank, flags, b, c, d);
++			break;
++		default:
++			break;
++		}
++	}
++}
++
+ #define LOAD_BAD \
+ 	value = GBALoadBad(cpu);
+ 
+@@ -398,6 +511,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+ 	wait += waitstatesRegion[GBA_REGION_EWRAM];
+ 
+ #define LOAD_IWRAM LOAD_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
++#define LOAD_COOP_EXT LOAD_32(value, address & (COOP_EXT_SIZE - 4), memory->coopExt);
+ #define LOAD_IO value = GBAIORead(gba, address & OFFSET_MASK & ~3) | (GBAIORead(gba, (address & OFFSET_MASK & ~1) | 2) << 16);
+ 
+ #define LOAD_PALETTE_RAM \
+@@ -484,6 +598,9 @@ uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+ 	case GBA_REGION_BIOS:
+ 		LOAD_BIOS;
+ 		break;
++	case COOP_EXT_REGION:
++		LOAD_COOP_EXT;
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		LOAD_EWRAM;
+ 		break;
+@@ -552,6 +669,9 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+ 			value = (GBALoadBad(cpu) >> ((address & 2) * 8)) & 0xFFFF;
+ 		}
+ 		break;
++	case COOP_EXT_REGION:
++		LOAD_16(value, address & (COOP_EXT_SIZE - 2), memory->coopExt);
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		LOAD_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
+ 		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
+@@ -667,6 +787,9 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+ 			value = (GBALoadBad(cpu) >> ((address & 3) * 8)) & 0xFF;
+ 		}
+ 		break;
++	case COOP_EXT_REGION:
++		value = ((uint8_t*) memory->coopExt)[address & (COOP_EXT_SIZE - 1)];
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		value = ((uint8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)];
+ 		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
+@@ -763,6 +886,10 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+ #define STORE_IWRAM \
+ 	STORE_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
+ 
++#define STORE_COOP_EXT \
++	STORE_32(value, address & (COOP_EXT_SIZE - 4), memory->coopExt); \
++	_coopExtStored(cpu, address);
++
+ #define STORE_IO \
+ 	GBAIOWrite32(gba, address & (OFFSET_MASK - 3), value);
+ 
+@@ -830,6 +957,9 @@ void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycle
+ 	char* waitstatesRegion = memory->waitstatesNonseq32;
+ 
+ 	switch (address >> BASE_OFFSET) {
++	case COOP_EXT_REGION:
++		STORE_COOP_EXT;
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		STORE_EWRAM;
+ 		break;
+@@ -881,6 +1011,10 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
+ 	int16_t oldValue;
+ 
+ 	switch (address >> BASE_OFFSET) {
++	case COOP_EXT_REGION:
++		STORE_16(value, address & (COOP_EXT_SIZE - 2), memory->coopExt);
++		_coopExtStored(cpu, address);
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		STORE_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
+ 		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
+@@ -1026,6 +1160,10 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
+ 	uint16_t oldValue;
+ 
+ 	switch (address >> BASE_OFFSET) {
++	case COOP_EXT_REGION:
++		((int8_t*) memory->coopExt)[address & (COOP_EXT_SIZE - 1)] = value;
++		_coopExtStored(cpu, address);
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		((int8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)] = value;
+ 		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
+@@ -1511,6 +1649,9 @@ uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum L
+ 	case GBA_REGION_BIOS:
+ 		LDM_LOOP(LOAD_BIOS);
+ 		break;
++	case COOP_EXT_REGION:
++		LDM_LOOP(LOAD_COOP_EXT);
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		LDM_LOOP(LOAD_EWRAM);
+ 		break;
+@@ -1630,6 +1771,9 @@ uint32_t GBAStoreMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum
+ 	int wait = memory->waitstatesSeq32[region] - memory->waitstatesNonseq32[region];
+ 
+ 	switch (region) {
++	case COOP_EXT_REGION:
++		STM_LOOP(STORE_COOP_EXT);
++		break;
+ 	case GBA_REGION_EWRAM:
+ 		STM_LOOP(STORE_EWRAM);
+ 		break;
+diff --git a/src/gba/renderers/software-obj.c b/src/gba/renderers/software-obj.c
+index 186db388d..5e2e8b1bf 100644
+--- a/src/gba/renderers/software-obj.c
++++ b/src/gba/renderers/software-obj.c
+@@ -5,6 +5,8 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ #include "gba/renderers/software-private.h"
+ 
++#include <mgba/internal/gba/coop-ext.h>
++
+ #define SPRITE_NORMAL_LOOP(DEPTH, TYPE) \
+ 	SPRITE_YBASE_ ## DEPTH(inY); \
+ 	unsigned tileData; \
+@@ -74,7 +76,7 @@
+ #define SPRITE_YBASE_16(localY) unsigned yBase = (localY & ~0x7) * stride + (localY & 0x7) * 4 + maskHi;
+ 
+ #define SPRITE_DRAW_PIXEL_16_NORMAL(localX) \
+-	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & 0x7FFE, vramBase); \
++	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & vramMask, vramBase); \
+ 	tileData = (tileData >> ((localX & 3) << 2)) & 0xF; \
+ 	current = renderer->spriteLayer[outX]; \
+ 	if ((current & FLAG_ORDER_MASK) > flags) { \
+@@ -86,7 +88,7 @@
+ 	}
+ 
+ #define SPRITE_DRAW_PIXEL_16_NORMAL_OBJWIN(localX) \
+-	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & 0x7FFE, vramBase); \
++	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & vramMask, vramBase); \
+ 	tileData = (tileData >> ((localX & 3) << 2)) & 0xF; \
+ 	current = renderer->spriteLayer[outX]; \
+ 	if ((current & FLAG_ORDER_MASK) > flags) { \
+@@ -99,7 +101,7 @@
+ 	}
+ 
+ #define SPRITE_DRAW_PIXEL_16_OBJWIN(localX) \
+-	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & 0x7FFE, vramBase); \
++	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & vramMask, vramBase); \
+ 	tileData = (tileData >> ((localX & 3) << 2)) & 0xF; \
+ 	if (tileData) { \
+ 		renderer->row[outX] |= FLAG_OBJWIN; \
+@@ -114,7 +116,7 @@
+ #define SPRITE_YBASE_256(localY) unsigned yBase = (localY & ~0x7) * stride + (localY & 0x7) * 8 + maskHi;
+ 
+ #define SPRITE_DRAW_PIXEL_256_NORMAL(localX) \
+-	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & 0x7FFE, vramBase); \
++	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & vramMask, vramBase); \
+ 	tileData = (tileData >> ((localX & 1) << 3)) & 0xFF; \
+ 	current = renderer->spriteLayer[outX]; \
+ 	if ((current & FLAG_ORDER_MASK) > flags) { \
+@@ -126,7 +128,7 @@
+ 	}
+ 
+ #define SPRITE_DRAW_PIXEL_256_NORMAL_OBJWIN(localX) \
+-	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & 0x7FFE, vramBase); \
++	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & vramMask, vramBase); \
+ 	tileData = (tileData >> ((localX & 1) << 3)) & 0xFF; \
+ 	current = renderer->spriteLayer[outX]; \
+ 	if ((current & FLAG_ORDER_MASK) > flags) { \
+@@ -139,7 +141,7 @@
+ 	}
+ 
+ #define SPRITE_DRAW_PIXEL_256_OBJWIN(localX) \
+-	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & 0x7FFE, vramBase); \
++	LOAD_16(tileData, (yBase + ((xBase + charBase) & maskLo)) & vramMask, vramBase); \
+ 	tileData = (tileData >> ((localX & 1) << 3)) & 0xFF; \
+ 	if (tileData) { \
+ 		renderer->row[outX] |= FLAG_OBJWIN; \
+@@ -169,7 +171,18 @@ int GBAVideoSoftwareRendererPreprocessSprite(struct GBAVideoSoftwareRenderer* re
+ 	unsigned charBase = (GBAObjAttributesCGetTile(sprite->c) & ~align) * 0x20;
+ 	unsigned maskLo = GBARegisterDISPCNTIsObjCharacterMapping(renderer->dispcnt) ? 0x7FFE : 0x3FE;
+ 	unsigned maskHi = GBARegisterDISPCNTIsObjCharacterMapping(renderer->dispcnt) ? 0 : charBase & 0x7C00;
+-	if (GBARegisterDISPCNTGetMode(renderer->dispcnt) >= 3 && GBAObjAttributesCGetTile(sprite->c) < 512) {
++	unsigned vramMask = 0x7FFE;
++	int oneD = GBARegisterDISPCNTIsObjCharacterMapping(renderer->dispcnt);
++	if (renderer->coopObj.active) {
++		/* Zero Mission Co-op: an object of the extension bank, from its own tiles. */
++		oneD = renderer->coopObj.oneD;
++		vramBase = &renderer->d.coopExt[COOP_EXT_VRAM >> 1];
++		vramMask = COOP_EXT_VRAM_SIZE - 2;
++		align = GBAObjAttributesAIs256Color(sprite->a) && !oneD;
++		charBase = (GBAObjAttributesCGetTile(sprite->c) & ~align) * 0x20 + renderer->coopObj.tileHi;
++		maskLo = oneD ? vramMask : 0x3FE;
++		maskHi = oneD ? 0 : charBase & (vramMask & ~0x3FF);
++	} else if (GBARegisterDISPCNTGetMode(renderer->dispcnt) >= 3 && GBAObjAttributesCGetTile(sprite->c) < 512) {
+ 		return 0;
+ 	}
+ 
+@@ -193,14 +206,18 @@ int GBAVideoSoftwareRendererPreprocessSprite(struct GBAVideoSoftwareRenderer* re
+ 	}
+ 
+ 	mColor* palette = &renderer->normalPalette[0x100];
+-	if (renderer->d.highlightAmount && renderer->d.highlightOBJ[index]) {
++	if (renderer->coopObj.active) {
++		palette = &renderer->coopNormalPalette[renderer->coopObj.paletteHi];
++	} else if (renderer->d.highlightAmount && renderer->d.highlightOBJ[index]) {
+ 		palette = &renderer->highlightPalette[0x100];
+ 	}
+ 	mColor* objwinPalette = palette;
+ 
+ 	if (variant) {
+ 		palette = &renderer->variantPalette[0x100];
+-		if (renderer->d.highlightAmount && renderer->d.highlightOBJ[index]) {
++		if (renderer->coopObj.active) {
++			palette = &renderer->coopVariantPalette[renderer->coopObj.paletteHi];
++		} else if (renderer->d.highlightAmount && renderer->d.highlightOBJ[index]) {
+ 			palette = &renderer->highlightVariantPalette[0x100];
+ 		}
+ 		if (GBAWindowControlIsBlendEnable(renderer->objwin.packed)) {
+@@ -209,7 +226,7 @@ int GBAVideoSoftwareRendererPreprocessSprite(struct GBAVideoSoftwareRenderer* re
+ 	}
+ 
+ 	int inY = y - ((int) GBAObjAttributesAGetY(sprite->a) + renderer->objOffsetY);
+-	int stride = GBARegisterDISPCNTIsObjCharacterMapping(renderer->dispcnt) ? (width >> !GBAObjAttributesAIs256Color(sprite->a)) : 0x80;
++	int stride = oneD ? (width >> !GBAObjAttributesAIs256Color(sprite->a)) : 0x80;
+ 
+ 	uint32_t current;
+ 	if (GBAObjAttributesAIsTransformed(sprite->a)) {
+@@ -220,6 +237,13 @@ int GBAVideoSoftwareRendererPreprocessSprite(struct GBAVideoSoftwareRenderer* re
+ 		LOAD_16(mat.b, 0, &renderer->d.oam->mat[GBAObjAttributesBGetMatIndex(sprite->b)].b);
+ 		LOAD_16(mat.c, 0, &renderer->d.oam->mat[GBAObjAttributesBGetMatIndex(sprite->b)].c);
+ 		LOAD_16(mat.d, 0, &renderer->d.oam->mat[GBAObjAttributesBGetMatIndex(sprite->b)].d);
++		if (renderer->coopObj.active) {
++			const int16_t* m = &renderer->coopObj.matrices[GBAObjAttributesBGetMatIndex(sprite->b) * 4];
++			LOAD_16(mat.a, 0, &m[0]);
++			LOAD_16(mat.b, 0, &m[1]);
++			LOAD_16(mat.c, 0, &m[2]);
++			LOAD_16(mat.d, 0, &m[3]);
++		}
+ 
+ 		if (inY < 0) {
+ 			inY += 256;
+diff --git a/src/gba/renderers/video-software.c b/src/gba/renderers/video-software.c
+index c5bc37b18..fb25d849b 100644
+--- a/src/gba/renderers/video-software.c
++++ b/src/gba/renderers/video-software.c
+@@ -5,6 +5,8 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ #include "gba/renderers/software-private.h"
+ 
++#include <mgba/internal/gba/coop-ext.h>
++
+ #include <mgba/core/cache-set.h>
+ #include <mgba/internal/arm/macros.h>
+ #include <mgba/internal/gba/io.h>
+@@ -123,6 +125,8 @@ static void GBAVideoSoftwareRendererReset(struct GBAVideoRenderer* renderer) {
+ 	}
+ 	softwareRenderer->blendDirty = false;
+ 	_updatePalettes(softwareRenderer);
++	softwareRenderer->coopObj.active = false;
++	softwareRenderer->coopObj.convertedFrame = -1;
+ 
+ 	softwareRenderer->blda = 0;
+ 	softwareRenderer->bldb = 0;
+@@ -733,6 +737,7 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+ 
+ static void GBAVideoSoftwareRendererFinishFrame(struct GBAVideoRenderer* renderer) {
+ 	struct GBAVideoSoftwareRenderer* softwareRenderer = (struct GBAVideoSoftwareRenderer*) renderer;
++	softwareRenderer->coopObj.convertedFrame = -1; /* the extension bank's palettes again next frame */
+ 
+ 	softwareRenderer->nextY = 0;
+ 	if (softwareRenderer->temporaryBuffer) {
+@@ -1016,6 +1021,113 @@ void GBAVideoSoftwareRendererPostprocessBuffer(struct GBAVideoSoftwareRenderer*
+ 	}
+ }
+ 
++/* Zero Mission Co-op: the extension bank's palettes, as the renderer's colours: converted once
++ * a frame, at its first line with objects (the game writes the bank in vblank), and their brightened or
++ * darkened variants again whenever the blend changes mid-frame. */
++static void _coopExtPalettes(struct GBAVideoSoftwareRenderer* renderer, int y) {
++	const uint16_t* bank = renderer->d.coopExt;
++	int i;
++	bool convert = renderer->coopObj.convertedFrame < 0;
++	(void) y;
++	if (convert) {
++		for (i = 0; i < 1024; ++i) {
++			uint16_t c;
++			LOAD_16(c, COOP_EXT_PALETTE + i * 2, bank);
++			renderer->coopNormalPalette[i] = mColorFrom555(c);
++		}
++		renderer->coopObj.convertedFrame = 0;
++	}
++	if (convert || renderer->coopObj.bldy != renderer->bldy || renderer->coopObj.blendEffect != renderer->blendEffect) {
++		renderer->coopObj.bldy = renderer->bldy;
++		renderer->coopObj.blendEffect = renderer->blendEffect;
++		for (i = 0; i < 1024; ++i) {
++			mColor c = renderer->coopNormalPalette[i];
++			if (renderer->blendEffect == BLEND_BRIGHTEN) {
++				c = _brighten(c, renderer->bldy);
++			} else if (renderer->blendEffect == BLEND_DARKEN) {
++				c = _darken(c, renderer->bldy);
++			}
++			renderer->coopVariantPalette[i] = c;
++		}
++	}
++}
++
++/* Zero Mission Co-op: draws the extension bank's objects on this line: those marked FRONT
++ * before the game's (in front of them at equal priority), the rest after. Returns the
++ * priorities drawn, as the game's pass does. No per-line object budget: they never flicker. */
++static int _coopExtSprites(struct GBAVideoSoftwareRenderer* renderer, int y, bool front) {
++	const uint16_t* bank = renderer->d.coopExt;
++	uint16_t control, count;
++	int layers = 0;
++	int i, w;
++	if (!bank) {
++		return 0;
++	}
++	LOAD_16(control, COOP_EXT_HEADER + COOP_EXT_H_CONTROL, bank);
++	LOAD_16(count, COOP_EXT_HEADER + COOP_EXT_H_OBJECTS, bank);
++	if (!(control & COOP_EXT_CTL_ENABLE) || !count) {
++		return 0;
++	}
++	if (count > COOP_EXT_OBJECTS) {
++		count = COOP_EXT_OBJECTS;
++	}
++	if (front) {
++		_coopExtPalettes(renderer, y); /* the front pass runs first on each line */
++	}
++	int mosaicV = GBAMosaicControlGetObjV(renderer->mosaic) + 1;
++	int mosaicY = y - (y % mosaicV);
++	for (i = 0; i < count; ++i) {
++		struct GBAObj obj;
++		uint16_t a3;
++		LOAD_16(obj.a, COOP_EXT_OAM + i * 8, bank);
++		LOAD_16(obj.b, COOP_EXT_OAM + i * 8 + 2, bank);
++		LOAD_16(obj.c, COOP_EXT_OAM + i * 8 + 4, bank);
++		LOAD_16(a3, COOP_EXT_OAM + i * 8 + 6, bank);
++		obj.d = 0;
++		if (!!(a3 & COOP_EXT_A3_FRONT) != front) {
++			continue;
++		}
++		if (!GBAObjAttributesAIsTransformed(obj.a) && GBAObjAttributesAIsDisable(obj.a)) {
++			continue;
++		}
++		int height = GBAVideoObjSizes[GBAObjAttributesAGetShape(obj.a) * 4 + GBAObjAttributesBGetSize(obj.b)][1];
++		if (GBAObjAttributesAIsTransformed(obj.a)) {
++			height <<= GBAObjAttributesAGetDoubleSize(obj.a);
++		}
++		int top = GBAObjAttributesAGetY(obj.a) + renderer->objOffsetY;
++		if (top + height > 256) {
++			top -= 256;
++		}
++		if (y < top || y >= top + height) {
++			continue;
++		}
++		int localY = y;
++		if (GBAObjAttributesAIsMosaic(obj.a) && mosaicV > 1) {
++			localY = mosaicY < top ? top : mosaicY;
++		}
++		bool game = a3 & COOP_EXT_A3_GAME;
++		renderer->coopObj.active = !game;
++		renderer->coopObj.oneD = control & COOP_EXT_CTL_1D;
++		renderer->coopObj.tileHi = (a3 & COOP_EXT_A3_TILE_HI) << 15;
++		renderer->coopObj.paletteHi = ((a3 & COOP_EXT_A3_PAL_HI) >> COOP_EXT_A3_PAL_HI_SHIFT) << 8;
++		renderer->coopObj.matrices = (const int16_t*) &bank[COOP_EXT_MATRIX >> 1];
++		renderer->end = 0;
++		for (w = 0; w < renderer->nWindows; ++w) {
++			renderer->currentWindow = renderer->windows[w].control;
++			renderer->start = renderer->end;
++			renderer->end = renderer->windows[w].endX;
++			if (!GBAWindowControlIsObjEnable(renderer->currentWindow.packed) && !GBARegisterDISPCNTIsObjwinEnable(renderer->dispcnt)) {
++				continue;
++			}
++			/* A game-sourced object can't use index-based highlighting: pass 0. */
++			int drawn = GBAVideoSoftwareRendererPreprocessSprite(renderer, &obj, 0, localY);
++			layers |= drawn << GBAObjAttributesCGetPriority(obj.c);
++		}
++		renderer->coopObj.active = false;
++	}
++	return layers;
++}
++
+ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRenderer* renderer, int y) {
+ 	int w;
+ 	int spriteLayers = 0;
+@@ -1028,6 +1140,7 @@ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRendere
+ 		int mosaicY = y - (y % mosaicV);
+ 		int lastIndex = 0;
+ 		int i;
++		spriteLayers |= _coopExtSprites(renderer, y, true);
+ 		for (i = 0; i < renderer->oamMax; ++i) {
+ 			struct GBAVideoRendererSprite* sprite = &renderer->sprites[i];
+ 			int localY = y;
+@@ -1063,6 +1176,7 @@ int GBAVideoSoftwareRendererPreprocessSpriteLayer(struct GBAVideoSoftwareRendere
+ 			}
+ 			renderer->spriteCyclesRemaining -= sprite->cycles;
+ 		}
++		spriteLayers |= _coopExtSprites(renderer, y, false);
+ 	}
+ 	return spriteLayers;
+ }
+diff --git a/src/gba/video.c b/src/gba/video.c
+index ab885c516..edeb658b6 100644
+--- a/src/gba/video.c
++++ b/src/gba/video.c
+@@ -4,6 +4,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ #include <mgba/internal/gba/video.h>
++#include <mgba/internal/gba/coop-ext.h>
+ 
+ #include <mgba/core/sync.h>
+ #include <mgba/core/cache-set.h>
+@@ -132,6 +133,7 @@ void GBAVideoAssociateRenderer(struct GBAVideo* video, struct GBAVideoRenderer*
+ 	renderer->palette = video->palette;
+ 	renderer->vram = video->vram;
+ 	renderer->oam = &video->oam;
++	renderer->coopExt = (uint16_t*) video->p->memory.coopExt;
+ 	video->renderer->init(video->renderer);
+ 	video->renderer->reset(video->renderer);
+ 	renderer->writeVideoRegister(renderer, GBA_REG_DISPCNT, video->p->memory.io[GBA_REG(DISPCNT)]);
+@@ -183,6 +185,17 @@ void _startHdraw(struct mTiming* timing, void* context, uint32_t cyclesLate) {
+ 		if (video->frameskipCounter <= 0) {
+ 			video->renderer->finishFrame(video->renderer);
+ 		}
++		if (video->p->memory.coopExt) {
++			/* Zero Mission Co-op: with PER_FRAME, the extension bank's objects last until a frame
++			 * ends without their having been written again (FRESH) since the last one ended. */
++			uint16_t control, fresh;
++			LOAD_16(control, COOP_EXT_HEADER + COOP_EXT_H_CONTROL, video->p->memory.coopExt);
++			LOAD_16(fresh, COOP_EXT_HEADER + COOP_EXT_H_FRESH, video->p->memory.coopExt);
++			if ((control & COOP_EXT_CTL_PER_FRAME) && !fresh) {
++				STORE_16(0, COOP_EXT_HEADER + COOP_EXT_H_OBJECTS, video->p->memory.coopExt);
++			}
++			STORE_16(0, COOP_EXT_HEADER + COOP_EXT_H_FRESH, video->p->memory.coopExt);
++		}
+ 		GBADMARunVblank(video->p, -cyclesLate);
+ 		if (GBARegisterDISPSTATIsVblankIRQ(dispstat)) {
+ 			GBARaiseIRQ(video->p, GBA_IRQ_VBLANK, cyclesLate);

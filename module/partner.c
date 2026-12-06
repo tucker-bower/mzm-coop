@@ -2,8 +2,9 @@
  *
  * The partner's SamusPhysics holds ROM pointers to her graphics and OAM lists for this
  * frame; both games run the same ROM, so they're valid here (D9). Each vblank we copy her
- * graphics into the two sprite slots the host picked for this room (coop.h) and add her
- * OAM after the game's own, in SamusDraw's order.
+ * graphics and palettes into the extension bank (D49, ext.h) and draw her there, in
+ * SamusDraw's order, behind the game's own objects at equal priority. The bank is the
+ * emulator's, not the game's: no room's enemies or palettes are ever touched.
  */
 #include "module.h"
 #include "macros.h"
@@ -17,6 +18,7 @@
 #include "structs/samus.h"
 #include "structs/sprite.h"
 #include "constants/sprite.h"
+#include "ext.h"
 
 /* One colour in a suit colour (coop.h). Mirrors recolor() in web/src/link/mailbox.ts;
  * harness test `suit colours` checks they agree. */
@@ -47,74 +49,20 @@ static void CopyRecolored(u16* dst, const u16* src, u32 count, u32 suit) {
     }
 }
 
-/* Where a tile of Samus's sheet (rows 0-3, 32 tiles each) is for the partner, or -1. */
-static s32 SheetTile(u32 t, u32 slotA, u32 slotB) {
-    u32 row = (t >> 5) & 3;
-    u32 slot = row < 2 ? slotA : slotB;
-    if (slot >= 8) {
-        return -1;
-    }
-    return COOP_SPRITE_GFX_TILE + slot * 64 + (row & 1) * 32 + (t & 31);
+/* One of Samus's OAM lists, as the bank's objects: her sheet's tiles are the partner's sheet's,
+ * her palettes theirs. `lowByteCount`: how the game reads that list's count. */
+static void DrawList(const u16* src, s32 x, s32 y, u32 priority, u32 lowByteCount) {
+    CoopExtList(src, x, y, lowByteCount ? COOP_EXT_LIST_LOW_BYTE_COUNT : 0,
+                COOP_EXT_LOOK(COOP_EXT_SHEET_ROW(0) * 32, priority, COOP_EXT_SAMUS_PALETTE(0),
+                              COOP_EXT_SAMUS_PALETTE(0) + 1));
 }
 
-/* Writes one Samus OAM list (count first, then 3 halfwords per entry) into hardware OAM.
- * Returns the next free slot. `lowByteCount` is how the game reads that list's count. */
-static u32 DrawList(const u16* src, u32 slot, s32 x, s32 y, u32 priority, u32 lowByteCount, u32 palBody, u32 palAlt,
-                    u32 slotA, u32 slotB) {
-    s32 tile;
-    u16* oam;
-    u32 count;
-    u16 a0, a1, a2;
-    u32 pal;
-
-    if (src == NULL) {
-        return slot;
-    }
-    count = *src++;
-    if (lowByteCount) {
-        count = LOW_BYTE(count);
-    }
-    for (; count != 0 && slot < OAM_BUFFER_DATA_SIZE; count--, slot++) {
-        a0 = *src++;
-        a1 = *src++;
-        a2 = *src++;
-        tile = SheetTile(a2 & 0x3FF, slotA, slotB);
-        if (tile < 0) {
-            slot--; /* this part's half has no room here: skip it */
-            continue;
-        }
-        oam = (u16*) OAM_BASE + slot * 4;
-        oam[0] = (a0 & 0xFF00) | ((a0 + y) & 0xFF);
-        oam[1] = (a1 & 0xFE00) | ((a1 + x) & 0x1FF);
-        pal = (a2 >> 12) == 0 ? palBody : palAlt;
-        oam[2] = tile | (priority << 10) | (pal << 12);
-    }
-    return slot;
-}
-
-/* Copies graphics meant for `offset` in Samus's sheet to the partner's slots, row by row. */
-static void CopyToSheet(const void* src, u32 offset, u32 size, u32 slotA, u32 slotB) {
-    const u8* s = src;
-    u32 row, within, n, slot;
-
-    if (src == NULL) {
+/* Copies graphics meant for `offset` in Samus's sheet to the partner's, in the bank. */
+static void CopyToSheet(const void* src, u32 offset, u32 size) {
+    if (offset + size > 0x1000) {
         return;
     }
-    while (size != 0 && offset < 0x1000) {
-        row = offset >> 10;
-        within = offset & 0x3FF;
-        n = 0x400 - within;
-        if (n > size) {
-            n = size;
-        }
-        slot = row < 2 ? slotA : slotB;
-        if (slot < 8) {
-            DMA3_COPY_16(s, COOP_SPRITE_GFX_VRAM + slot * 0x800 + (row & 1) * 0x400 + within, n / 2);
-        }
-        s += n;
-        offset += n;
-        size -= n;
-    }
+    CoopExtCopy(src, COOP_EXT_VRAM + COOP_EXT_SHEET_ROW(0) * 0x400 + offset, size);
 }
 
 void CoopDrawPartner(void) {
@@ -122,7 +70,8 @@ void CoopDrawPartner(void) {
     const struct CoopSamus* p = &l->partner;
     const struct SamusPhysics* ph = &p->physics;
     s32 x, y;
-    u32 slot, priority, palBody, palAlt, slotA, slotB;
+    u32 priority, first;
+    u16* pal;
 
     l->partnerOamCount = 0;
     if (l->magic != COOP_MAGIC || !(l->options & COOP_OPT_SHOW_PARTNER)) {
@@ -130,23 +79,6 @@ void CoopDrawPartner(void) {
     }
     if (!p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
         return;
-    }
-    slotA = l->slotA;
-    slotB = l->slotB;
-    /* A slot an enemy uses now (a boss loading more, an item banner) is never drawn over. */
-    {
-        u32 i, busy = 0;
-        for (i = 0; i < MAX_AMOUNT_OF_SPRITES; i++) {
-            if ((gSpriteData[i].status & SPRITE_STATUS_EXISTS) && gSpriteData[i].spritesetGfxSlot < 8) {
-                busy |= 1 << gSpriteData[i].spritesetGfxSlot;
-            }
-        }
-        if (slotA < 8 && (busy & (1 << slotA))) {
-            slotA = COOP_NO_SLOT;
-        }
-        if (slotB < 8 && (busy & (1 << slotB))) {
-            slotB = COOP_NO_SLOT;
-        }
     }
     if (gSubGameMode1 != SUB_GAME_MODE_PLAYING || gDisableDrawingSamusAndScrolling) {
         return;
@@ -157,46 +89,39 @@ void CoopDrawPartner(void) {
     if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
         return;
     }
-    priority = p->onTop ? 1 : 2;
-    if (slotA >= 8) {
-        /* This room's enemies use every slot: a marker over their head instead. */
-        l->partnerOamCount = CoopDrawPartnerMarker(gNextOamSlot, x, y - COOP_MARKER_ABOVE, priority) - gNextOamSlot;
-        return;
-    }
 
-    /* Graphics: the same offsets TransferSamusGraphics uses, moved to the partner's rows. */
-    CopyToSheet(ph->pShouldersGfx, 0x000, ph->shoulderGfxSize, slotA, slotB);
-    CopyToSheet(ph->pTorsoGfx, 0x400, ph->torsoGfxSize, slotA, slotB);
-    CopyToSheet(ph->pLegsGfx, 0x280, ph->legsGfxSize, slotA, slotB);
-    CopyToSheet(ph->pBodyLowerHalfGfx, 0x680, ph->bodyLowerHalfGfxSize, slotA, slotB);
-    CopyToSheet(ph->pArmCannonGfxUpper, 0x800, ph->armCannonGfxUpperSize, slotA, slotB);
-    CopyToSheet(ph->pArmCannonGfxLower, 0xC00, ph->armCannonGfxLowerSize, slotA, slotB);
-    CopyToSheet(ph->pScrewSpeedGfx, 0x840, ph->screwSpeedGfxSize, slotA, slotB);
-    CopyToSheet(ph->pScrewShinesparkGfx, 0xC40, ph->screwShinesparkGfxSize, slotA, slotB);
+    /* Graphics: the same offsets TransferSamusGraphics uses, in the partner's own sheet. */
+    CopyToSheet(ph->pShouldersGfx, 0x000, ph->shoulderGfxSize);
+    CopyToSheet(ph->pTorsoGfx, 0x400, ph->torsoGfxSize);
+    CopyToSheet(ph->pLegsGfx, 0x280, ph->legsGfxSize);
+    CopyToSheet(ph->pBodyLowerHalfGfx, 0x680, ph->bodyLowerHalfGfxSize);
+    CopyToSheet(ph->pArmCannonGfxUpper, 0x800, ph->armCannonGfxUpperSize);
+    CopyToSheet(ph->pArmCannonGfxLower, 0xC00, ph->armCannonGfxLowerSize);
+    CopyToSheet(ph->pScrewSpeedGfx, 0x840, ph->screwSpeedGfxSize);
+    CopyToSheet(ph->pScrewShinesparkGfx, 0xC40, ph->screwShinesparkGfxSize);
 
-    palBody = l->palBody & 0xF;
-    palAlt = l->palAlt & 0xF;
-    CopyRecolored((u16*) PALRAM_OBJ + palBody * 16, p->palette, 16, l->suitPartner);
-    if (p->paletteSize > 32 && palAlt != palBody) {
-        CopyRecolored((u16*) PALRAM_OBJ + palAlt * 16, p->palette + 16, 16, l->suitPartner);
-    }
+    pal = (u16*) EXT_ADDR(COOP_EXT_PALETTE + COOP_EXT_SAMUS_PALETTE(0) * 32);
+    CopyRecolored(pal, p->palette, 16, l->suitPartner);
+    CopyRecolored(pal + 16, p->paletteSize > 32 ? p->palette + 16 : p->palette, 16, l->suitPartner);
 
     /* The same order as SamusDraw, behind everything the game drew this frame. */
-    slot = gNextOamSlot;
+    priority = p->onTop ? 1 : 2;
+    first = CoopExtCount();
     if (ph->unk_36 & 0x20) {
-        slot = DrawList(ph->pScrewSpeedOam, slot, x, y, priority, FALSE, palBody, palAlt, slotA, slotB);
+        DrawList(ph->pScrewSpeedOam, x, y, priority, FALSE);
     }
     if (ph->unk_22 & ARM_CANNON_OAM_ORDER_IN_FRONT) {
-        slot = DrawList(ph->pArmCannonOam, slot, x, y, priority, TRUE, palBody, palAlt, slotA, slotB);
+        DrawList(ph->pArmCannonOam, x, y, priority, TRUE);
     }
-    slot = DrawList(ph->pBodyOam, slot, x, y, priority, FALSE, palBody, palAlt, slotA, slotB);
+    DrawList(ph->pBodyOam, x, y, priority, FALSE);
     if (ph->unk_22 & ARM_CANNON_OAM_ORDER_BEHIND) {
-        slot = DrawList(ph->pArmCannonOam, slot, x, y, priority, TRUE, palBody, palAlt, slotA, slotB);
+        DrawList(ph->pArmCannonOam, x, y, priority, TRUE);
     }
     if (ph->unk_36 & 0x10) {
-        slot = DrawList(ph->pScrewSpeedOam, slot, x, y, priority, TRUE, palBody, palAlt, slotA, slotB);
+        DrawList(ph->pScrewSpeedOam, x, y, priority, TRUE);
     }
-    l->partnerOamCount = slot - gNextOamSlot;
+    CoopExtFlush();
+    l->partnerOamCount = CoopExtCount() - first;
 }
 
 /* After the game has copied Samus's palette in: show her in her player's colour. */

@@ -29,6 +29,14 @@ Git and PRs hold the history, so don't write session logs. Replace what's out of
 - **Tucker (owner):** owns architecture, design, scope and game feel, and approves milestone designs and PRs. His time is the scarcest resource on this project. Optimize for minimal owner time, not minimal agent effort.
 - **Agent (implementer):** owns implementation, testing and evidence. Work autonomously for long stretches. Don't stop mid-task to report: checkpoint and continue until it's done or truly blocked.
 
+## How a session runs (Tucker, 2026-12-06)
+- **Build as much as you can.** Work through open issues, roadmap gaps and milestones back to back, committing and pushing at each checkpoint. Finishing one feature is not a reason to stop.
+- **Never stop to ask which feature to build next**, or whether to playtest first. Pick the next one yourself, by what matters most to the co-op experience.
+- **Stop only when** every open feature is addressed or a large milestone is finished.
+- **Tucker's decisions:** hard design choices, anything that changes how the game feels, and large, hard-to-reverse architecture. When you meet one, don't stop: make a reasonable, reversible default that fits the project and what you think Tucker would want, log it as `agent-default` in the decision log, and keep going.
+- **When you stop, report every change** at a high level, and list each reversible default you made, so Tucker can confirm or overturn them in one pass.
+- **Build for growth.** The mod will keep growing in scope. When you extend a foundation (the emulator, the module, the protocol), give it headroom for features to come, not only for today's.
+
 ## The loop
 1. **Every piece of work has an issue** (`bug`, `feature`, `test coverage`). If you find something and won't fix it now, open an issue rather than writing it in a doc.
 2. **Design bigger work.** For a new feature or anything hard to reverse, write a one-page `docs/design/<name>.md` with 2–3 options, a recommendation, risks and **testable acceptance criteria**. Bug fixes and small features need no design.
@@ -38,8 +46,8 @@ Git and PRs hold the history, so don't write session logs. Replace what's out of
 
 ## Decisions
 - **Reversible:** pick a sensible default, log it in `docs/DECISION_LOG.md` (choice, options considered, why, marked `agent-default`), and keep going. Don't block on Tucker.
-- **Expensive to reverse, or changes game feel or scope:** stop, write up the options in the issue, and work on something else that isn't blocked.
-- Batch questions. Never send Tucker one question at a time.
+- **Expensive to reverse, or changes game feel or scope:** Tucker's call. Make the most reversible sensible default, mark it `agent-default`, keep building, and list it in the end-of-session report. Stop only if no reversible default exists.
+- Batch questions into the end-of-session report. Never send Tucker one question at a time.
 
 ## Communication
 - Be brief and lead with outcomes. Tucker wants results and decisions, not narration.

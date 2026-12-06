@@ -18,6 +18,7 @@
 #include <mgba/core/config.h>
 #include <mgba/gba/core.h>
 #include <mgba/internal/gba/gba.h>
+#include <mgba/internal/gba/coop-ext.h>
 #include <mgba-util/audio-buffer.h>
 #include <mgba-util/vfs.h>
 #include <mgba/core/log.h>
@@ -73,7 +74,8 @@ int mzc_load_rom(struct Game* g, const void* data, size_t size) {
 		return 0;
 	}
 	g->core->reset(g->core);
-	g->stateSize = g->core->stateSize(g->core);
+	/* A state is the core's, then the extension bank (patches/mgba.patch), whole. */
+	g->stateSize = g->core->stateSize(g->core) + COOP_EXT_SIZE;
 	g->state = malloc(g->stateSize);
 	return 1;
 }
@@ -135,12 +137,15 @@ int16_t* mzc_audio_buffer(struct Game* g) {
 }
 
 /* Memory regions, by the GBA's address bits 24-27:
- * 2 EWRAM 256 KB, 3 IWRAM 32 KB, 5 palette 1 KB, 6 VRAM 96 KB, 7 OAM 1 KB, 8 ROM.
+ * 1 the extension bank 512 KB (patches/mgba.patch), 2 EWRAM 256 KB, 3 IWRAM 32 KB, 5 palette 1 KB, 6 VRAM 96 KB, 7 OAM 1 KB, 8 ROM.
  * Writes size to *size. Returns NULL for a region we don't expose. */
 EMSCRIPTEN_KEEPALIVE
 void* mzc_region(struct Game* g, int region, uint32_t* size) {
 	struct GBA* gba = g->core->board;
 	switch (region) {
+	case COOP_EXT_REGION:
+		*size = COOP_EXT_SIZE;
+		return gba->memory.coopExt;
 	case 2:
 		*size = 0x40000;
 		return gba->memory.wram;
@@ -190,13 +195,25 @@ size_t mzc_state_size(struct Game* g) {
 /* Saves into the scratch buffer (mzc_state_buffer) and returns 1 on success. */
 EMSCRIPTEN_KEEPALIVE
 int mzc_save_state(struct Game* g) {
-	return g->core->saveState(g->core, g->state) ? 1 : 0;
+	struct GBA* gba = g->core->board;
+	size_t core = g->stateSize - COOP_EXT_SIZE;
+	if (!g->core->saveState(g->core, g->state)) {
+		return 0;
+	}
+	memcpy((uint8_t*) g->state + core, gba->memory.coopExt, COOP_EXT_SIZE);
+	return 1;
 }
 
 /* Loads from the scratch buffer, which the host fills first. */
 EMSCRIPTEN_KEEPALIVE
 int mzc_load_state(struct Game* g) {
-	return g->core->loadState(g->core, g->state) ? 1 : 0;
+	struct GBA* gba = g->core->board;
+	size_t core = g->stateSize - COOP_EXT_SIZE;
+	if (!g->core->loadState(g->core, g->state)) {
+		return 0;
+	}
+	memcpy(gba->memory.coopExt, (uint8_t*) g->state + core, COOP_EXT_SIZE);
+	return 1;
 }
 
 EMSCRIPTEN_KEEPALIVE

@@ -4,7 +4,6 @@
 // the module changes the game (D25).
 // The game never touches the network.
 import { Progress, type ProgressMsg } from "./progress.ts";
-import { PartnerGfx } from "./partner_gfx.ts";
 import { EnemySync, type HitMsg } from "./enemies.ts";
 import { Together, type TogetherMsg } from "./together.ts";
 import { Revive } from "./revive.ts";
@@ -47,7 +46,6 @@ export class CoopHost {
   frames = 0;
   onReliable: (m: Reliable) => void = () => {};
   readonly progress = new Progress();
-  readonly partnerGfx = new PartnerGfx();
   readonly enemies = new EnemySync();
   /** Bosses and scenes together (D35): while it holds, this game isn't run. */
   readonly together = new Together();
@@ -195,7 +193,6 @@ export class CoopHost {
       const linked = this.players() > 1;
       this.mailbox.options = (this.rules.showPartner ? G.COOP_OPT_SHOW_PARTNER : 0) | (linked ? G.COOP_OPT_LINKED : 0) |
         (linked && (this.rules.saveRefill ?? 1) ? G.COOP_OPT_SAVE_REFILL : 0);
-      this.partnerGfx.step(this.game, this.mailbox);
       const [mine, theirs] = suitsFor(this.suit, this.partner?.suit ?? this.suit, this.senior);
       this.mailbox.setSuits(SUIT_COLOURS[mine].code, this.partner ? SUIT_COLOURS[theirs].code : 0);
     }

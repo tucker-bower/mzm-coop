@@ -31,7 +31,7 @@
  * authority applies our hit and runs the death in one frame). For a while after, the slot
  * is ours. */
 static void DieHere(struct SpriteData* s, struct CoopSlot* c) {
-    if (!(s->properties & SP_DESTROYED)) {
+    if (!(s->properties & SP_DESTROYED) && s->health != 0) {
         ProjectileDealDamage(s, s->health);
     }
     c->hold = DEATH_FRAMES;
@@ -137,6 +137,19 @@ static void Remember(void) {
     gCoopLink.sharedMask = mask; /* what an authority's host sends */
 }
 
+/* A boss's part at 0 because its boss is (the Acid Worm's body takes the worm's health):
+ * no hit of ours, and the game runs its death from the boss's. Sending it as a kill would
+ * kill it the generic way (ProjectileDealDamage), and the boss's death waits on it. */
+static boolu32 FollowsPrimary(const struct SpriteData* s) {
+    const struct SpriteData* p;
+
+    if (!(s->properties & SP_SECONDARY_SPRITE) || s->primarySpriteRamSlot >= COOP_SPRITES) {
+        return FALSE;
+    }
+    p = &gSpriteData[s->primarySpriteRamSlot];
+    return (p->status & SPRITE_STATUS_EXISTS) && (p->health == 0 || (p->properties & SP_DESTROYED));
+}
+
 /* Guest: what our Samus did to the shared sprites last frame. */
 static void ReportHits(void) {
     struct CoopSlot* c;
@@ -167,6 +180,10 @@ static void ReportHits(void) {
         } else if (!same && IsDrop(c->id) && !(c->flags & COOP_SLOT_SECONDARY)) {
             flags |= COOP_HIT_TAKEN;
         } else {
+            continue;
+        }
+        if ((flags & COOP_HIT_KILLED) && FollowsPrimary(s)) {
+            DieHere(&gSpriteData[i], c); /* a part dying with its boss, its own way, in both games */
             continue;
         }
         if (!CoopEmit(COOP_EV_HIT, i, c->id, damage & 0xFF, damage >> 8, flags, gCurrentArea, gCurrentRoom)) {

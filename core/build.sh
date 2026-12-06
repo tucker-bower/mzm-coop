@@ -23,13 +23,21 @@ if [ ! -d "$SRC" ]; then
   mkdir -p "$ROOT/.env/src"
   git clone -q https://github.com/mgba-emu/mgba "$SRC"
 fi
-git -C "$SRC" checkout -q "$MGBA_COMMIT"
-# Our changes to mGBA, if any, live in patches/mgba.patch (AGENTS.md: minimize upstream diffs).
-if [ -s "$ROOT/patches/mgba.patch" ] && ! git -C "$SRC" apply --reverse --check "$ROOT/patches/mgba.patch" 2>/dev/null; then
-  git -C "$SRC" apply "$ROOT/patches/mgba.patch"
+# Our changes to mGBA live in patches/mgba.patch (AGENTS.md: minimize upstream diffs). When
+# it changes, the tree goes back to the pinned commit and takes the new one.
+PATCH="$ROOT/patches/mgba.patch"
+STAMP="$SRC/.coop-patch"
+WANT="$MGBA_COMMIT $(sha1sum < "$PATCH" | cut -c1-40)"
+if [ "$(cat "$STAMP" 2>/dev/null)" != "$WANT" ]; then
+  git -C "$SRC" reset -q --hard "$MGBA_COMMIT"
+  git -C "$SRC" clean -fdq -- include src
+  git -C "$SRC" apply "$PATCH"
+  echo "$WANT" > "$STAMP"
 fi
 
-if [ ! -f "$BUILD/libmgba.a" ]; then
+if [ -f "$BUILD/libmgba.a" ]; then
+  (cd "$BUILD" && emmake make -j"$(nproc)" mgba > make.log) # only what the patch changed
+else
   mkdir -p "$BUILD"
   (cd "$BUILD" && emcmake cmake .. -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="-D_GNU_SOURCE -include limits.h -O3" \

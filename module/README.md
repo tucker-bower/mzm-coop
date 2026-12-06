@@ -7,9 +7,11 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `coop.h` | The mailbox: everything the host and module share, and the header at 0x08C00000 the host reads its layout from |
 | `module.h` | What the module's files share: its RAM (`gCoopState`), prototypes, the game's door stride |
 | `coop.c` | The header, the command and event rings, `CoopFrame` and `CoopVBlank` |
-| `partner.c` | Drawing the partner in the slots the host picked; suit colours for both Samuses |
+| `partner.c` | Drawing the partner in the extension bank; suit colours for both Samuses |
+| `ext.h`, `ext.c` | The extension bank (D49): its layout (mirroring `patches/mgba.patch`) and each vblank's drawing as commands |
+| `aim.c` | Regular enemies go for the nearer Samus (D47) |
 | `progress.c` | Reporting this file's items and abilities; adding the partner's (D26) |
-| `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's, as the game draws its own |
+| `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's in the bank, as the game draws its own |
 | `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37); Deorem's eye shown to its AI in the game's scale (D42) |
 | `damage.c` | Damage taken: rescales each drop in Samus's energy (D37) |
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |

@@ -328,4 +328,4 @@ export const WORLD_AREAS = 7;
 export const COOP_STATE = 0x203fd40;
 export const COOP_STATE_SIZE = 288;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ff40;
+export const COOP_RAM_END = 0x203ff48;

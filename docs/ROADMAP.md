@@ -16,7 +16,6 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 ## Known gaps in the prototype
 
 - **Not checked by hand** in a real browser with a person at the keys. Checked headless: menus, settings, solo and the online lobby, by screenshots.
-- **The partner is only a marker in crowded rooms**: 22 of 340 rooms (mostly bosses) leave no sprite graphics slot free (D23). There the partner is a helmet over their head (D48), not their Samus. The 32 rooms with one slot free draw the partner without the arm cannon or screw attack.
 - **Bosses:** a partner who arrives mid-fight gets the room's blocks (D42), but not the Acid Worm's acid level or palette changes made before.
 - **Revives:** while down you see a blank screen, not the fight.
 - **Saves:** kept in the browser; clearing site data loses any you haven't downloaded (Your saves).

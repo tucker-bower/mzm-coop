@@ -10,6 +10,7 @@
  * enemies.c, world.c).
  */
 #include "module.h"
+#include "ext.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
@@ -46,8 +47,6 @@ const struct CoopHeader gCoopHeader = {
     .offDataY = SOFF(data) + __builtin_offsetof(struct SamusData, yPosition),
     .offCamX = SOFF(camX),
     .offCamY = SOFF(camY),
-    .offSlotA = OFF(slotA),
-    .offPalBody = OFF(palBody),
     .offSuitSelf = OFF(suitSelf),
     .offToGame = OFF(toGame),
     .offToHost = OFF(toHost),
@@ -73,8 +72,6 @@ const struct CoopHeader gCoopHeader = {
 _Static_assert(sizeof(struct CoopLink) <= COOP_MAILBOX_MAX, "the mailbox must leave room for the module's own RAM");
 _Static_assert(sizeof(struct CoopMsg) == 8, "a ring message is 8 bytes");
 /* The host finds each pair by its first field (mailbox.ts): the second follows it. */
-_Static_assert(__builtin_offsetof(struct CoopLink, slotB) == __builtin_offsetof(struct CoopLink, slotA) + 1, "slotB follows slotA");
-_Static_assert(__builtin_offsetof(struct CoopLink, palAlt) == __builtin_offsetof(struct CoopLink, palBody) + 1, "palAlt follows palBody");
 _Static_assert(__builtin_offsetof(struct CoopLink, suitPartner) == __builtin_offsetof(struct CoopLink, suitSelf) + 1, "suitPartner follows suitSelf");
 _Static_assert(__builtin_offsetof(struct CoopRing, head) == 0 && __builtin_offsetof(struct CoopRing, tail) == 1 &&
                __builtin_offsetof(struct CoopRing, msg) == 4, "mailbox.ts reads a ring as head, tail, then messages at 4");
@@ -117,10 +114,6 @@ static void InitLink(void) {
     l->version = COOP_VERSION;
     l->size = sizeof(*l);
     l->options = COOP_OPT_SHOW_PARTNER;
-    l->slotA = COOP_NO_SLOT;
-    l->slotB = COOP_NO_SLOT;
-    l->palBody = 15;
-    l->palAlt = 15;
     l->enemyHealth = 100;
     l->damageTaken = 100;
     l->aggro = 50;
@@ -272,6 +265,8 @@ void CoopVBlank(void) {
         return;
     }
     CoopRecolorSelf();
+    CoopExtBegin();
     CoopDrawPartner();
     CoopDrawPartnerShots();
+    CoopExtEnd();
 }

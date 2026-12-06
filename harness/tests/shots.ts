@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { Test } from "../test.ts";
 import { needRom, linkedPair, warp, screenshot, OUT, G, Key, Region, type Game } from "../lib.ts";
+import { bankObjects } from "../ext.ts";
+
+const EXT_A3_GAME = 0x200;
 
 /** OAM entry `i` in hardware OAM, as "attr0,attr1,attr2". */
 function entry(g: Game, i: number): string {
@@ -12,10 +15,12 @@ function entry(g: Game, i: number): string {
 }
 const oam = (g: Game) => Array.from({ length: 128 }, (_, i) => entry(g, i));
 
-/** The entries B's module drew for A's shots: after the game's own and the partner's Samus. */
+/** The objects B's module drew for A's shots, in the extension bank (D49): after the partner's
+ * Samus, from the game's own tiles. */
 function partnerShots(b: { game: Game; mailbox: { partnerShotOam: number; partnerOamCount: number } }): string[] {
-  const from = b.game.read8(G.gNextOamSlot) + b.mailbox.partnerOamCount;
-  return Array.from({ length: b.mailbox.partnerShotOam }, (_, k) => entry(b.game, from + k));
+  const objs = bankObjects(b.game).slice(b.mailbox.partnerOamCount, b.mailbox.partnerOamCount + b.mailbox.partnerShotOam);
+  for (const o of objs) assert.equal(o[3], EXT_A3_GAME, "drawn from the game's own tiles");
+  return objs.map((o) => o.slice(0, 3).join(","));
 }
 
 /** Frames from A's presence to B's screen over localPair: sent after A's frame, drawn in B's next vblank. */
