@@ -69,5 +69,4 @@ Mutation-checked:
 
 - **Not live in the room for events.** A switch your partner flips (the ziplines) takes effect when a room that checks it loads, not in the room you're both in. sotn-coop mirrors the room's tiles live (its D63); here a late arrival in a boss room gets its blocks (D42), and hatches open live.
 - **Blocks that never reform** (shot and bombed for good) aren't shared yet. The game keeps them in a per-area list with room markers that it compacts at area changes, not a bit set.
-- **The partner on the pause map** isn't drawn yet (M1).
 - **Escapes** aren't shared yet (M6).

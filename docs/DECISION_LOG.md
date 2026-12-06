@@ -139,3 +139,8 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Live where it shows:** the HUD's minimap is rebuilt as a door into the area would, and a colour hatch opened by the partner in your room becomes plain, as the game does on a room load. Events take effect on the next room load.
 - **Not yet:** blocks that never reform (a compacted per-area list, not a bit set).
 - PROTOCOL 10, COOP_VERSION 15.
+
+**D44: Your partner is on your pause map** (M1's promise in the README, as sotn-coop's map cursor; agent, 2026-12-05; [design](design/go-to-partner.md))
+- **What.** On the map of their area, Samus's head marks your partner's tile, tinted blue, shown while yours blinks off, as sotn-coop draws the partner's cursor half a blink out of phase. Not on the world map (its icons are areas) or the status screen.
+- **How.** The module works out their tile as the game does Samus's own, from presence. Options for drawing: hook the pause screen's sprite pass (a patch in a long function), or write a hardware sprite from the map-screen hook, which runs after vblank's copy. Chosen: the second; the last sprite slot, which the pause screen never reaches, and the one palette row the map doesn't use (a test checks it).
+- COOP_VERSION 16.

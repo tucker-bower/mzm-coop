@@ -13,7 +13,7 @@ const HELP: Record<string, string> = {
     "The world is one: what either of you explores is on both maps, and hatches opened and bosses beaten are so for both.",
   "Together":
     "Walk into a boss's room and your partner is brought in: you fight one boss together.\n" +
-    "On the map, press L to go to your partner.\n" +
+    "On the map, your partner is the blue head; press L to go to them.\n" +
     "If you fall, you get up beside your partner. In a boss fight you stay down until they win it.\n" +
     "Saving at a station saves you both, there. Saves are kept in this browser as you play; Your saves, on the main menu, downloads them as files or loads one in.",
   Controls:

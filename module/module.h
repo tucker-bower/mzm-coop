@@ -45,6 +45,13 @@ struct CoopHpWindow {
 #define COOP_PAUSE_OFF_STATE 0x4
 #define COOP_PAUSE_OFF_CHANGING_MAP 0xB4
 #define COOP_PAUSE_RUNNING 2 /* PauseScreenHandler's gSubGameModeStage that runs the screens */
+#define COOP_PAUSE_OFF_ON_WORLD_MAP 0x11 /* (PauseScreenProcessOam's offsets, as above) */
+#define COOP_PAUSE_OFF_SAMUS_ICON_FRAME (0x3F8 + 9) /* samusIconOam[0].currentAnimationFrame */
+/* The partner on the map (map_partner.c): Samus's head, in the last hardware sprite, tinted. */
+#define COOP_MAP_ICON_SLOT 127
+#define COOP_MAP_ICON_TILE 0x2FA
+#define COOP_MAP_ICON_PALETTE 6
+#define COOP_MAP_PARTNER_PALETTE 15
 
 struct CoopState {
     u32 magic;
@@ -94,6 +101,10 @@ struct CoopState {
     u8 minimapStale;    /* the partner explored this area: redraw the HUD's minimap */
     u8 hatchesStale;    /* the partner opened hatches in this area: open them here */
     u8 hatchesOpened;   /* hatches here opened for the partner (tests) */
+    u8 partnerMapArea;  /* the partner's area + 1, on the pause map (0: not yet seen) */
+    u8 partnerMapX;     /* their map tile */
+    u8 partnerMapY;
+    u16 mapIcons;       /* frames the partner's icon was drawn on the map (tests) */
 };
 extern struct CoopState gCoopState;
 
@@ -141,6 +152,8 @@ boolu32 CoopGoFrame(void);
 void CoopSetBlock(const u8* arg);
 void CoopWorldBits(const u8* arg);
 void CoopWorldFrame(void);
+void CoopTrackPartnerMap(void);
+void CoopMapPartnerDraw(void);
 u32 CoopRoomDoor(u32 area, u32 room);
 
 /* save.c */

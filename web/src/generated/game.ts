@@ -2,6 +2,9 @@
 // Addresses and layouts the host may read. Writes go through the module's commands.
 
 export const gMainGameMode = 0x03000c70;
+export const gBg3HOFS_NonGameplay = 0x03000c00;
+export const gBg3VOFS_NonGameplay = 0x03000c02;
+export const gOamXOffset_NonGameplay = 0x03005806;
 export const gEffectYPosition = 0x0300006c;
 export const gInGameCutscenesTriggered = 0x03000050;
 export const gHatchData = 0x0300545c;
@@ -121,7 +124,10 @@ export const COOP_STATE_GROUND_X = 252;
 export const COOP_STATE_GROUND_Y = 254;
 export const COOP_STATE_HATCHES_OPENED = 270;
 export const COOP_STATE_JOINT_SAVES = 250;
+export const COOP_STATE_MAP_ICONS = 274;
 export const COOP_STATE_MINIMAP_REDRAWS = 266;
+export const COOP_STATE_PARTNER_MAP_X = 272;
+export const COOP_STATE_PARTNER_MAP_Y = 273;
 export const COOP_STATE_REVIVES = 240;
 export const COOP_STATE_SWITCHES = 230;
 export const COOP_STATE_WORLD_WORDS = 264;
@@ -190,10 +196,16 @@ export const ITEM_TYPE_ENERGY = 2;
 export const ITEM_TYPE_MISSILE = 1;
 export const ITEM_TYPE_POWER_BOMB = 4;
 export const ITEM_TYPE_SUPER_MISSILE = 3;
+export const MAP_ICON_PALETTE = 6;
+export const MAP_ICON_SLOT = 127;
+export const MAP_ICON_TILE = 762;
+export const MAP_PARTNER_PALETTE = 15;
 export const MINIMAP_SIZE = 32;
 export const MINIMAP_VISITED = 33767424;
 export const MUSIC_TRACK = 28;
+export const PAUSE_ON_WORLD_MAP = 17;
 export const PAUSE_RUNNING = 2;
+export const PAUSE_SAMUS_ICON_FRAME = 1025;
 export const PAUSE_STATE = 4;
 export const PAUSE_STATE_EASY_SLEEP_INIT = 16;
 export const PAUSE_STATE_MAP = 0;
@@ -261,6 +273,6 @@ export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x203fd40;
-export const COOP_STATE_SIZE = 272;
+export const COOP_STATE_SIZE = 276;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ff30;
+export const COOP_RAM_END = 0x203ff34;

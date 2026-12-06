@@ -15,6 +15,14 @@
 - **Alone** (no partner heard for 10 s), L on the map is the game's own Easy Sleep, as before.
 - **Bosses.** Going into a partner's boss fight is allowed, as in sotn-coop.
 
+## Your partner on the map (M1, D44)
+
+- **Where.** On the map of the area your partner is in, their tile has Samus's head too, tinted blue (sotn-coop's map cursor: "the player's, tinted blue and half a blink cycle out of phase").
+- **When.** It shows while yours turns away and blinks off, so you both show on a shared tile. It isn't on another area's map, the world map or the status screen.
+- **Their tile** is worked out as the game works out Samus's own (`MinimapCheckForUnexploredTile`): the room's map position plus a screen per 15 by 10 blocks, counted from 2 blocks in. It's kept while they pause or load.
+- **How it's drawn** (`module/map_partner.c`). The map-screen hook runs right after vblank has copied the pause screen's sprites to the hardware, and before the pause screen's frame. So it can't add to the game's list. It writes the icon straight into the last hardware sprite, which the next vblank's copy clears, and puts the icon's colours, with red and blue swapped, in the one sprite palette row the map doesn't use. Its place is the game's own icon's: tile × 8, less the map background's scroll, plus the screens' offset.
+- **Tests** (`harness/tests/map_partner.ts`): on a shared tile it's where the game puts yours, only while yours is off, in the swapped colours; elsewhere, its tile is the one the partner's own game has; and it isn't drawn on another area's map, the world map or the status screen, even when those open while yours is blinking off. Mutation-checked: the area, world-map and screen checks, the blink, the tint, the tile's 2-block start and the room's map position, and the screen offsets. A survivor: the check that the pause screen isn't fading (its data is the last screen's then).
+
 ## Why L
 
 Every button on the map already does something:

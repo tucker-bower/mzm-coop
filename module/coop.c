@@ -240,6 +240,7 @@ void CoopFrame(void) {
     CoopEnemiesFrame();
     CoopBossesFrame();
     CoopSaveFrame();
+    CoopTrackPartnerMap();
     CoopProgressReport();
     WritePresence(l);
 }
@@ -248,6 +249,7 @@ void CoopFrame(void) {
 void CoopMapScreenFrame(void) {
     InitLink();
     CoopMapFrame();
+    CoopMapPartnerDraw();
 }
 
 /* The title's demos run the game's own frames too, bosses included: their stats rows

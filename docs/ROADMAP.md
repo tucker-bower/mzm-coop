@@ -5,7 +5,7 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 | # | Milestone | State |
 |---|---|---|
 | M0 | Core, page and toolchain | **Done.** mGBA in wasm; ROM drop, patch and play in the browser; module runs through two hooks; determinism test |
-| M1 | Link and presence | **Done, prototype.** Online (WebRTC + room codes, two browser tabs linked in the smoke test), couch (two games, two devices), solo. The partner's Samus is drawn in your game when you share a room; the finder shows where she is otherwise. Not yet: partner on the map screen |
+| M1 | Link and presence | **Done, prototype.** Online (WebRTC + room codes, two browser tabs linked in the smoke test), couch (two games, two devices), solo. The partner's Samus is drawn in your game when you share a room; the finder shows where she is otherwise. Your partner is on your pause map too (D44, [design](design/go-to-partner.md)) |
 | M2 | Shared progression | **Mostly done.** Upgrades and tanks are shared as a union that only grows (D26): live, on a late join, on reconnect and on reloading a file, with settings to turn each off. Tested with real pickups: a tank vanishes from the partner's room, the partner really morphs with the Morph Ball. The world is shared too (D43, [design](design/shared-world.md)): the explored map (and the HUD's minimap), map stations, hatches (live in your room), the story's events and scenes seen; boss kills (D38). Not yet: blocks that never reform |
 | M3 | Warp, revives, joint saves | **Done.** Falling revives you beside your partner, except in a boss fight, where you stay down until they win it ([design](design/revive.md), D38). Saving in either game saves both, at the saver's station, and both-down Continue puts you both back there; saves live in the browser ([design](design/joint-saves.md), D39). L on the map takes you to your partner, onto their last spot standing ([design](design/go-to-partner.md), D40). Saving refills you both (a setting, on), and Your saves downloads or loads `.sav` files (D41) |
 | M4 | Shared rooms: same enemies | **Started.** Room authority ([design](design/shared-enemies.md), D29): in one room both fight the same enemies; the guest's real shots hurt and kill them, one drop; whoever came in first runs the room. Enemy health comes from the Difficulty (D37). You see the partner's shots (D32). Not yet: enemies chasing the nearer Samus |
@@ -26,6 +26,6 @@ The milestones are in the [README](../README.md#roadmap). This is where each sta
 - **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect.
 - **Couch needs a controller for player 2.** Two players on one keyboard isn't offered.
 - **Controls aren't rebindable yet.** The Controls page lists the defaults.
-- **The partner isn't drawn during door transitions or on the map.**
+- **The partner isn't drawn during door transitions.**
 - **A shared suit may keep the old colours until the next room**, since the game sets Samus's palette at pickup.
 - **Two players only** (D27).

@@ -26,6 +26,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `save.c`: joint saves: reports a station save; on the partner's, saves this file at their place with `SramSaveFile` (D39). Fills both first, with "Saving refills partner" (D41).
   - `revive.c`: a death held short of the Game Over while the host decides; a revive loads the partner's room and puts Samus at their place; boss kills shared through presence (D38).
   - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
+  - `map_partner.c`: the partner on the pause map (D44), drawn from the map-screen hook into the last hardware sprite.
   - `shared_world.c`: the shared world (D43): the partner's events, scenes seen, explored map, hatches and map stations, OR'd in from the host's `COOP_CMD_WORLD`; the HUD minimap redrawn, and opened hatches in this room made plain.
   - `world.c`: `CoopWarp` (any room, through the game's own room load: tests and the D35 pull); going to the partner from the map (L, hooked into the main loop's map-screen case), onto their last spot standing (D40).
   - `exports.c` (not linked): struct offsets and enum values for `generated/game.ts`.
