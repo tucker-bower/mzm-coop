@@ -105,7 +105,7 @@ extern void (*const gCoopAIOriginal[COOP_AI_HOOKS])(void);
 #define AGGRO_FRAMES 180 /* a re-roll every 3 s (SOTN Co-op D62) */
 
 /* The slot gCurrentSprite was copied from: SpriteUpdate's loop counter isn't ours to read. */
-static u32 CurrentSlot(void) {
+u32 CoopCurrentSlot(void) {
     const struct SpriteData* c = &gCurrentSprite;
     const struct SpriteData* s;
     u32 i;
@@ -212,7 +212,7 @@ static void RunAI(void (*ai)(void)) {
     u16 energy;
 
     if (st->rngFrom) {
-        gSpriteRng = ARRAY_ACCESS(sSpriteRandomNumberTable, st->rngFrame8 + CurrentSlot() + st->rngFrame16 / 16 +
+        gSpriteRng = ARRAY_ACCESS(sSpriteRandomNumberTable, st->rngFrame8 + CoopCurrentSlot() + st->rngFrame16 / 16 +
                                                                gCurrentSprite.xPosition + gCurrentSprite.yPosition);
     }
     if (!st->aimAtPartner || !p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {

@@ -66,6 +66,13 @@ gCoopMapCaseOriginal:
 gCoopAIOriginal:
     .space 4 * 40
 
+@ The regular enemies' AIs, wrapped by aim.c's CoopEnemyAI: what was in the game's primary AI
+@ table at each hooked sprite id is here, at that id (the rest stay 0).
+    .align 2
+    .global gCoopEnemyAIOriginal
+gCoopEnemyAIOriginal:
+    .space 4 * 256
+
 @ The boss functions' pointers to the sprite stats tables, pointed at bosses.c's rows
 @ (gCoopHpWindows) by the patcher; what was there goes here. Up to 64.
     .align 2

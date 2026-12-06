@@ -15,6 +15,7 @@
 - **Authority to guest.** After each frame the authority's host sends its 24 sprite slots: a `SNAP` fast message with the existing slots, the area, the room and the spriteset. The guest's host writes the newest snapshot into the mailbox, and the guest's module applies it at the start of the next frame, but only in the same room with the same spriteset. Shared slots take the authority's state, and shared slots that are missing from the snapshot are cleared. The guest keeps its own fields (`standingOnSprite`, `ignoreSamusCollisionTimer`, the Samus collision bits), and never touches a slot holding one of its own sprites.
 - **Guest to authority.** At the start of each frame, the guest's module compares each shared slot with how it left it. A health drop is a hit (damage, killed, frozen); a drop that vanished was taken. Each goes out as an event, then over the reliable channel to the authority's host. The authority's module applies it as a command, with `ProjectileDealDamage` or `ProjectileIceBeamDealDamage` and `ProjectileFreezeSprite`, if the slot still holds that sprite.
 - **Prediction.** A slot the guest hit is held as the guest has it, until the authority's snapshot catches up (health at or below the guest's, or the sprite gone) or 45 frames pass. So the guest's hits show at once and don't flicker back.
+- **Which Samus** (D47, `module/aim.c`). Each regular enemy (the shared list, not drops) goes for the nearer of you. The patcher points each one's AI entry at a wrapper that measures from the enemy to each Samus's feet (blocks across plus blocks up or down). When the partner is nearer by more than two blocks, the AI runs seeing the partner's Samus, as a boss's does when it goes for the partner (D41). It turns back when ours is nearer by more than two blocks, so an enemy between you doesn't flicker. The choice is kept per sprite slot. Both games make it the same way (each has the other as its partner), so the guest's own run of an enemy goes the way the authority's does. A partner who is down, dying, in another room or unlinked is nobody's target.
 - **Enemy health** (setting, default 200%): scaled once per enemy when it spawns in the authority's game while a partner is linked. Bosses are left out (M6).
 
 ## Acceptance criteria
@@ -22,12 +23,13 @@
 - Two linked games in one room: the guest's shared sprites match the authority's (id, position within a frame's movement), and a control game shows they would differ without the link.
 - A real shot from the guest damages the authority's enemy, and a kill by the guest kills it for both, with one drop.
 - An enemy the authority kills is gone for the guest.
+- A Skree dives at the guest under it, with the authority at the door, in both games. With both near, it goes for the nearer, and turns only for more than two blocks. A partner who is down, dying, unlinked or in another area's room of the same number is not its target.
 - The guest's own sprites (save station, chozo statue) are never overwritten.
 - The authority is whoever entered the room first. When it leaves, the guest keeps the enemies as they were.
 - With "Enemy health" at 200%, a linked authority's new enemies have twice the game's health. Alone, they have the game's own.
 
 ## Risks
 
-- **Enemies near the guest, far from the authority, act as the authority's game has them.** Most enemies' AI doesn't depend on being on screen, so they still move. Enemies that react to Samus react to the authority's Samus. Per-sprite ownership (option 2) is the upgrade path if that feels wrong in play.
+- **Enemies near the guest, far from the authority, act as the authority's game has them.** Most enemies' AI doesn't depend on being on screen, so they still move, and they react to the nearer Samus (D47), so a Skree dives at the guest under it. Per-sprite ownership (option 2) is still the upgrade path if lag on the guest's side feels wrong in play.
 - **Bandwidth.** About 56 bytes per shared slot (the module publishes which), every frame: typically 0.2 to 0.6 KB, up to 30 KB/s online. A delta encoding can come later.
 - **Bosses** are not shared yet: each player fights their own (M6).

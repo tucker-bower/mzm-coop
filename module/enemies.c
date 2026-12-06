@@ -40,7 +40,7 @@ static void DieHere(struct SpriteData* s, struct CoopSlot* c) {
 
 /* Shared primary sprites: regular enemies and drops (and bosses: bosses.c). Not statues,
  * items, stations, elevators, gates, event triggers or scenery. */
-static const u8 sSharedIds[] = {
+const u8 gCoopSharedIds[COOP_SHARED_IDS] = {
     PSPRITE_ZOOMER_YELLOW, PSPRITE_ZOOMER_RED, PSPRITE_ZEELA, PSPRITE_ZEELA_RED,
     PSPRITE_RIPPER_BROWN, PSPRITE_RIPPER_PURPLE, PSPRITE_ZEB, PSPRITE_ZEB_BLUE,
     PSPRITE_LARGE_ENERGY_DROP, PSPRITE_SMALL_ENERGY_DROP, PSPRITE_MISSILE_DROP,
@@ -70,8 +70,8 @@ static boolu32 SharedId(u32 id) {
     if (CoopBossId(id)) {
         return TRUE;
     }
-    for (i = 0; i < sizeof(sSharedIds); i++) {
-        if (sSharedIds[i] == id) {
+    for (i = 0; i < COOP_SHARED_IDS; i++) {
+        if (gCoopSharedIds[i] == id) {
             return TRUE;
         }
     }

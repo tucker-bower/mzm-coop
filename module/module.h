@@ -24,9 +24,11 @@ struct CoopSlot {
 #define COOP_SLOT_SECONDARY (1 << 0)
 #define COOP_SLOT_SCALED (1 << 1) /* enemy health applied (or came from the authority) */
 #define COOP_SLOT_DYING (1 << 2)  /* a boss or part dying here on its own (enemies.c DieHere) */
+#define COOP_SLOT_AIM_PARTNER (1 << 3) /* the enemy here goes for the partner's Samus (aim.c) */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 40
+#define COOP_SHARED_IDS 69 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 #define COOP_AI_SECONDARY 0x100
 #define COOP_HP_WINDOWS 13
 struct CoopHpWindow {
@@ -111,6 +113,7 @@ struct CoopState {
     u8 escapeFailed;    /* waiting in the ship, the partner's escape failed: so did ours */
     u16 escapeSyncs;    /* times this game's escape timer took the partner's (tests) */
     u16 shipWaits;      /* frames a ship waited for the partner (tests) */
+    u16 enemyAims;      /* enemy AI runs that went for the partner (aim.c, tests) */
 };
 extern struct CoopState gCoopState;
 
@@ -159,6 +162,12 @@ void CoopSetBlock(const u8* arg);
 void CoopWorldBits(const u8* arg);
 void CoopWorldFrame(void);
 void CoopNeverReform(const u8* arg);
+
+/* aim.c */
+void CoopEnemyAI(void);
+/* bosses.c */
+u32 CoopCurrentSlot(void); /* gCurrentSprite's slot in gSpriteData */
+extern const u8 gCoopSharedIds[COOP_SHARED_IDS];
 
 /* escape.c */
 u32 CoopEscapeState(void);

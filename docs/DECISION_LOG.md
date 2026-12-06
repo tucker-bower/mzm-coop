@@ -157,3 +157,11 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Out together.** The first aboard waits in the closed ship (the take-off count held, in a wrapper around the ship's AI like the bosses') until the partner has boarded theirs. If time runs out for one, both fail, the one aboard by the game's own escape-failed effect.
 - **The shared world** holds back the "escaped" events while the partner's escape runs, or boarding would end theirs with them inside.
 - PROTOCOL 12, COOP_VERSION 18.
+
+**D47: Enemies go for the nearer Samus** (the README's "either of you can be their target"; agent, 2026-12-05; [design](design/shared-enemies.md))
+- **Options:** the authority's game runs enemies seeing the partner when nearer (only the authority's view counts, the guest's prediction runs on its own Samus), or every game picks the nearer of its own and its partner's Samus. Chosen: every game, the same rule. Each has the other as its partner, so both pick the same Samus, and the guest's prediction goes the way the snapshot will.
+- **How:** a wrapper on each regular enemy's AI entry (63 of the shared list; drops left out), chained through a 256-entry table by sprite id. It swaps in the partner's Samus data and physics for the AI's run and puts ours back after, as bosses' aggro does (D41).
+- **Nearer:** blocks across plus blocks up or down, to each Samus's feet. A two-block margin each way, kept per sprite slot, so an enemy between you doesn't turn every frame.
+- **Not a target:** a partner who is down or dying (revive), in another room, or unlinked.
+- **Tested** in real games (harness/tests/aim.ts). The restores of our energy and physics after the AI are defensive (no regular enemy AI writes them): mutants that drop them survive.
+- No protocol or version change: the partner's Samus is already in the mailbox.

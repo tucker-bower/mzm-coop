@@ -123,6 +123,17 @@ for (let k = 0; k < G.COOP_AI_HOOKS; k++) {
   hooks.push({ name: `boss_ai_${secondary ? "s" : "p"}${id}`, at, value: need("CoopBossAI") | 1, chain: need("gCoopAIOriginal") + 4 * k, retail: word(at) });
 }
 
+// Regular enemies' AI entries (not drops): to CoopEnemyAI (module/aim.c), which runs each
+// seeing the nearer Samus. Chained at gCoopEnemyAIOriginal[id].
+const DROPS = new Set([G.PSPRITE_LARGE_ENERGY_DROP, G.PSPRITE_SMALL_ENERGY_DROP, G.PSPRITE_MISSILE_DROP,
+  G.PSPRITE_SUPER_MISSILE_DROP, G.PSPRITE_POWER_BOMB_DROP, G.PSPRITE_MULTIPLE_LARGE_ENERGY]);
+const enemyIds = Array.from({ length: G.COOP_SHARED_IDS }, (_, i) => mod[need("gCoopSharedIds") + i - base]).filter((id) => !DROPS.has(id));
+if (new Set(enemyIds).size !== enemyIds.length) throw new Error("make_patch: an enemy twice in gCoopSharedIds");
+for (const id of enemyIds) {
+  const at = ai.P + 4 * id;
+  hooks.push({ name: `enemy_ai_${id}`, at, value: need("CoopEnemyAI") | 1, chain: need("gCoopEnemyAIOriginal") + 4 * id, retail: word(at) });
+}
+
 // Bosses' health: the functions that look up a boss's spawn health in the stats table get
 // our rows instead (gCoopHpWindows), so the health and every comparison with it scale
 // together. Each function and the boss sprite it looks up (only ever its own).
@@ -163,7 +174,7 @@ for (const [name, f] of fns) {
   }
 }
 for (const h of hooks.slice(0, FRAME_HOOKS)) console.log(`patch: hook ${h.name} at 0x${h.at.toString(16)} (was 0x${h.retail.toString(16)})`);
-console.log(`patch: ${hooks.length - FRAME_HOOKS} boss hooks (${G.COOP_AI_HOOKS} sprite AIs, ${hp} stats lookups)`);
+console.log(`patch: ${hooks.length - FRAME_HOOKS} sprite hooks (${G.COOP_AI_HOOKS} boss AIs, ${enemyIds.length} enemy AIs, ${hp} stats lookups)`);
 
 const patch: CoopPatch = {
   format: 1,
