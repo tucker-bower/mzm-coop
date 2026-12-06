@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { Test } from "../test.ts";
 import { needRom, linkedPair, warp, screenshot, OUT, G, Key, Region, type Game } from "../lib.ts";
-import { bankObjects } from "../ext.ts";
+import { bankObjects, EXT_BASE, EXT_PALETTE, EXT_VRAM } from "../ext.ts";
+import { defaults } from "../../web/src/settings.ts";
 
 const EXT_A3_GAME = 0x200;
 
@@ -63,6 +64,43 @@ export const tests: Test[] = [
       // Drawn only: B's game has no projectiles of its own, so nothing is hit twice.
       assert.equal(projectiles(b.game), 0, "no projectiles in B's game");
       screenshot(b.game, join(OUT, "test-partner-shots.png"));
+      done();
+    },
+  },
+  {
+    name: "the partner's shots in their own beam: plasma in their game, so plasma in yours, from the bank, yours untouched",
+    async run() {
+      needRom();
+      const { a, b, step, run, done } = await linkedPair({ ...defaults(), shareAbilities: 0 });
+      const A = a.game, B = b.game;
+      A.write8(G.gEquipment + G.EQ_BEAMS, A.read8(G.gEquipment + G.EQ_BEAMS) | G.BBF_PLASMA_BEAM);
+      A.write8(G.gEquipment + G.EQ_BEAMS_ON, A.read8(G.gEquipment + G.EQ_BEAMS_ON) | G.BBF_PLASMA_BEAM);
+      // A room load is where the game loads beam graphics: both into this room by the same door.
+      const area = A.read8(G.gCurrentArea), room = A.read8(G.gCurrentRoom);
+      warp(A, area, room, 0xff, () => step());
+      warp(B, area, room, 0xff, () => step());
+      run(20);
+      const plasma = A.readBytes(G.sPlasmaBeamGfx_Top, 512);
+      assert.deepEqual(A.readBytes(0x06011000, 512), plasma, "A's game has plasma loaded");
+      assert.notDeepEqual(B.readBytes(0x06011000, 512), plasma, "B's hasn't");
+      const B_VRAM = B.region(Region.VRAM).slice(), B_PAL = B.region(Region.PALETTE).slice();
+      let seen = 0;
+      for (let i = 0; i < 40; i++) {
+        step(i % 12 < 2 ? Key.B : 0, 0);
+        const objs = bankObjects(B).slice(b.mailbox.partnerOamCount, b.mailbox.partnerOamCount + b.mailbox.partnerShotOam);
+        for (const o of objs) {
+          assert.equal(o[3] & EXT_A3_GAME, 0, "from the bank's copy");
+          const tile = (o[2] & 0x3ff) | ((o[3] & 3) << 10), palette = (o[2] >> 12) | (((o[3] >> 4) & 3) << 4);
+          assert.ok(tile >= 512 && tile < 640, `a tile of the bank's beam rows (${tile})`);
+          assert.equal(palette, 18, "the bank's copy of the beam palette");
+        }
+        if (objs.length && ++seen === 6) screenshot(B, join(OUT, "test-partner-plasma.png"));
+      }
+      assert.ok(seen >= 10, `B drew A's shots on ${seen} frames`);
+      assert.deepEqual(B.readBytes(EXT_BASE + EXT_VRAM + 16 * 32 * 32, 512), plasma, "the bank's beam rows: plasma");
+      assert.deepEqual(B.readBytes(EXT_BASE + EXT_PALETTE + 18 * 32, 12), A.readBytes(G.sBeamPal + 4 * 32, 12), "plasma's colours");
+      assert.deepEqual(B.region(Region.VRAM).subarray(0x11000, 0x12000), B_VRAM.subarray(0x11000, 0x12000), "B's own beam tiles untouched");
+      assert.deepEqual(B.region(Region.PALETTE).subarray(0x240, 0x24c), B_PAL.subarray(0x240, 0x24c), "and its beam colours");
       done();
     },
   },

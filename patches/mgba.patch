@@ -1,9 +1,9 @@
 diff --git a/include/mgba/internal/gba/coop-ext.h b/include/mgba/internal/gba/coop-ext.h
 new file mode 100644
-index 000000000..6763ffb4e
+index 000000000..dd417a8e4
 --- /dev/null
 +++ b/include/mgba/internal/gba/coop-ext.h
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,84 @@
 +/* Zero Mission Co-op: the extension bank (mzm-coop docs/design/extension-bank.md).
 + *
 + * 512 KB the GBA doesn't have, mapped at 0x01000000 (an address range the hardware leaves
@@ -29,7 +29,7 @@ index 000000000..6763ffb4e
 +#define COOP_EXT_OAM 0x02000     /* 256 objects of 8 bytes, 2 KB */
 +#define COOP_EXT_MATRIX 0x02800  /* 32 affine matrices: s16 pa, pb, pc, pd */
 +#define COOP_EXT_COMMAND 0x02900 /* 64 commands of 16 bytes: u16 op, u16 flags, u32 b, c, d */
-+#define COOP_EXT_RESERVED_END 0x03000 /* copies never write below this */
++#define COOP_EXT_RESERVED_END 0x03000 /* copies never write the header, nor the commands (0x2900 up to here) */
 +#define COOP_EXT_VRAM 0x10000    /* 4096 4bpp tiles, 128 KB */
 +#define COOP_EXT_RAM 0x40000     /* 256 KB for the mod */
 +
@@ -43,13 +43,20 @@ index 000000000..6763ffb4e
 +
 +/* The header. The core sets magic and version on reset. */
 +#define COOP_EXT_MAGIC 0x54584543 /* "CEXT" */
-+#define COOP_EXT_VERSION 1
++#define COOP_EXT_VERSION 3
 +#define COOP_EXT_H_MAGIC 0x0     /* u32 */
 +#define COOP_EXT_H_VERSION 0x4   /* u16 */
 +#define COOP_EXT_H_CONTROL 0x8   /* u16: COOP_EXT_CTL_* */
 +#define COOP_EXT_H_OBJECTS 0xA   /* u16: objects to draw, from the first (0: none) */
 +#define COOP_EXT_H_FRESH 0xC     /* u16: set by whoever writes the objects; the core clears it as each frame ends */
 +#define COOP_EXT_H_RUN 0x10      /* u16: storing n runs the first n commands at once, then reads 0 */
++#define COOP_EXT_H_REMAP_LO 0x14 /* u16 (OP_REMAP sets these): the game's tiles [lo, hi) in a GAME list */
++#define COOP_EXT_H_REMAP_HI 0x16 /*   are drawn from the bank instead: tile REMAP_TILE + (tile - lo), */
++#define COOP_EXT_H_REMAP_TILE 0x18 /*   palette REMAP_PALETTE + the part's palette. hi <= lo: off */
++#define COOP_EXT_H_REMAP_PALETTE 0x1A
++#define COOP_EXT_H_FAST_START 0x20 /* u32: cartridge addresses [start, end) whose instructions the CPU */
++#define COOP_EXT_H_FAST_END 0x24   /*   fetches with no wait states, as from IWRAM: the mod's code */
++#define COOP_EXT_H_CLOCK 0x1C        /* u32: any store here latches the CPU cycles run so far (to time the mod's code) */
 +
 +#define COOP_EXT_CTL_ENABLE 0x0001    /* draw the bank's objects */
 +#define COOP_EXT_CTL_1D 0x0002        /* tiles mapped 1D (like DISPCNT bit 6); else 2D, 32 tiles a row */
@@ -72,6 +79,8 @@ index 000000000..6763ffb4e
 +                            * c: x | y << 16 (screen, s16 each), appended as objects, d (look):
 +                            *   bits 0-11 tile added (not GAME), 12-13 priority,
 +                            *   16-21 the bank palette for the list's palette 0, 24-29 for the rest */
++#define COOP_EXT_OP_REMAP 3 /* b: lo | hi << 16, c: bank tile, d: bank palette (the header's REMAP_*): for
++                             * a copy of some of the game's graphics, changed (another player's beam) */
 +#define COOP_EXT_LIST_LOW_BYTE_COUNT 0x0001 /* the count is the low byte (Samus's arm cannon lists) */
 +#define COOP_EXT_LIST_XFLIP 0x0002          /* mirrored about x (as the game's projectiles) */
 +#define COOP_EXT_LIST_YFLIP 0x0004
@@ -80,17 +89,26 @@ index 000000000..6763ffb4e
 +
 +#endif
 diff --git a/include/mgba/internal/gba/memory.h b/include/mgba/internal/gba/memory.h
-index 0aad91261..ea4ad7857 100644
+index 0aad91261..9dbfc41a0 100644
 --- a/include/mgba/internal/gba/memory.h
 +++ b/include/mgba/internal/gba/memory.h
-@@ -100,6 +100,7 @@ struct GBAPrintContext {
+@@ -100,6 +100,8 @@ struct GBAPrintContext {
  };
  
  struct GBAMemory {
-+	uint32_t* coopExt; /* Zero Mission Co-op: the extension bank (coop-ext.h) */
++	uint32_t* coopExt;
++	bool coopFast; /* the CPU runs code from the bank's fast window (coop-ext.h) */ /* Zero Mission Co-op: the extension bank (coop-ext.h) */
  	uint32_t* bios;
  	uint32_t* wram;
  	uint32_t* iwram;
+@@ -140,6 +142,7 @@ struct GBAMemory {
+ };
+ 
+ struct GBA;
++void GBAMemoryCoopExtRefresh(struct GBA* gba);
+ void GBAMemoryInit(struct GBA* gba);
+ void GBAMemoryDeinit(struct GBA* gba);
+ 
 diff --git a/include/mgba/internal/gba/renderers/video-software.h b/include/mgba/internal/gba/renderers/video-software.h
 index ce918775a..3a2c63ca7 100644
 --- a/include/mgba/internal/gba/renderers/video-software.h
@@ -130,7 +148,7 @@ index 289689446..d50e9d528 100644
  	bool disableBG[4];
  	bool disableOBJ;
 diff --git a/src/gba/memory.c b/src/gba/memory.c
-index aa01fdcc7..b33b3f361 100644
+index aa01fdcc7..c995fa771 100644
 --- a/src/gba/memory.c
 +++ b/src/gba/memory.c
 @@ -4,6 +4,7 @@
@@ -157,12 +175,13 @@ index aa01fdcc7..b33b3f361 100644
  	if (gba->memory.rom) {
  		mappedMemoryFree(gba->memory.rom, gba->memory.romSize);
  	}
-@@ -125,6 +128,12 @@ void GBAMemoryReset(struct GBA* gba) {
+@@ -125,6 +128,13 @@ void GBAMemoryReset(struct GBA* gba) {
  		memset(gba->memory.iwram, 0, GBA_SIZE_IWRAM);
  	}
  
 +	if (gba->memory.coopExt) {
 +		memset(gba->memory.coopExt, 0, COOP_EXT_SIZE);
++		gba->memory.coopFast = false;
 +		STORE_32(COOP_EXT_MAGIC, COOP_EXT_HEADER + COOP_EXT_H_MAGIC, gba->memory.coopExt);
 +		STORE_16(COOP_EXT_VERSION, COOP_EXT_HEADER + COOP_EXT_H_VERSION, gba->memory.coopExt);
 +	}
@@ -170,7 +189,74 @@ index aa01fdcc7..b33b3f361 100644
  	memset(gba->memory.io, 0, sizeof(gba->memory.io));
  	GBAAdjustWaitstates(gba, 0);
  	GBAAdjustEWRAMWaitstates(gba, 0x0D00);
-@@ -377,6 +386,110 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+@@ -244,9 +254,45 @@ static void _analyzeForIdleLoop(struct GBA* gba, struct ARMCore* cpu, uint32_t a
+ 	}
+ }
+ 
++/* Zero Mission Co-op: whether `address` is in the cartridge window the mod made fast. */
++static bool _coopExtFast(struct GBAMemory* memory, uint32_t address) {
++	uint32_t start, end;
++	if ((address >> BASE_OFFSET) < GBA_REGION_ROM0 || (address >> BASE_OFFSET) > GBA_REGION_ROM2_EX) {
++		return false;
++	}
++	LOAD_32(start, COOP_EXT_HEADER + COOP_EXT_H_FAST_START, memory->coopExt);
++	LOAD_32(end, COOP_EXT_HEADER + COOP_EXT_H_FAST_END, memory->coopExt);
++	return address >= start && address < end;
++}
++
++static void _coopExtFetchCycles(struct ARMCore* cpu, struct GBAMemory* memory) {
++	if (memory->coopFast) {
++		cpu->memory.activeSeqCycles32 = 0;
++		cpu->memory.activeSeqCycles16 = 0;
++		cpu->memory.activeNonseqCycles32 = 0;
++		cpu->memory.activeNonseqCycles16 = 0;
++	}
++}
++
++/* After the bank is restored (a state's), as if the CPU had just jumped where it is. */
++void GBAMemoryCoopExtRefresh(struct GBA* gba) {
++	struct ARMCore* cpu = gba->cpu;
++	struct GBAMemory* memory = &gba->memory;
++	if (memory->activeRegion < 0) {
++		return;
++	}
++	memory->coopFast = _coopExtFast(memory, cpu->gprs[ARM_PC]);
++	cpu->memory.activeSeqCycles32 = memory->waitstatesSeq32[memory->activeRegion];
++	cpu->memory.activeSeqCycles16 = memory->waitstatesSeq16[memory->activeRegion];
++	cpu->memory.activeNonseqCycles32 = memory->waitstatesNonseq32[memory->activeRegion];
++	cpu->memory.activeNonseqCycles16 = memory->waitstatesNonseq16[memory->activeRegion];
++	_coopExtFetchCycles(cpu, memory);
++}
++
+ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+ 	struct GBA* gba = (struct GBA*) cpu->master;
+ 	struct GBAMemory* memory = &gba->memory;
++	bool fast = _coopExtFast(memory, address);
+ 
+ 	int newRegion = address >> BASE_OFFSET;
+ 	if (gba->idleOptimization >= IDLE_LOOP_REMOVE && memory->activeRegion != GBA_REGION_BIOS) {
+@@ -284,7 +330,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+ 
+ 	gba->lastJump = address;
+ 	memory->lastPrefetchedPc = 0;
+-	if (newRegion == memory->activeRegion) {
++	if (newRegion == memory->activeRegion && fast == memory->coopFast) {
+ 		if (cpu->cpsr.t) {
+ 			cpu->memory.activeMask |= WORD_SIZE_THUMB;
+ 		} else {
+@@ -299,6 +345,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+ 		memory->biosPrefetch = cpu->prefetch[1];
+ 	}
+ 	memory->activeRegion = newRegion;
++	memory->coopFast = fast;
+ 	switch (newRegion) {
+ 	case GBA_REGION_BIOS:
+ 		cpu->memory.accessSource = mACCESS_SYSTEM;
+@@ -374,9 +421,134 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+ 	cpu->memory.activeSeqCycles16 = memory->waitstatesSeq16[memory->activeRegion];
+ 	cpu->memory.activeNonseqCycles32 = memory->waitstatesNonseq32[memory->activeRegion];
+ 	cpu->memory.activeNonseqCycles16 = memory->waitstatesNonseq16[memory->activeRegion];
++	_coopExtFetchCycles(cpu, memory);
  	cpu->memory.activeMask &= -(cpu->cpsr.t ? WORD_SIZE_THUMB : WORD_SIZE_ARM);
  }
  
@@ -201,6 +287,11 @@ index aa01fdcc7..b33b3f361 100644
 +	unsigned count = cpu->memory.load16(cpu, list, NULL);
 +	unsigned priority = (look >> 12) & 3;
 +	unsigned k;
++	uint16_t remapLo, remapHi, remapTile, remapPalette;
++	LOAD_16(remapLo, COOP_EXT_HEADER + COOP_EXT_H_REMAP_LO, bank);
++	LOAD_16(remapHi, COOP_EXT_HEADER + COOP_EXT_H_REMAP_HI, bank);
++	LOAD_16(remapTile, COOP_EXT_HEADER + COOP_EXT_H_REMAP_TILE, bank);
++	LOAD_16(remapPalette, COOP_EXT_HEADER + COOP_EXT_H_REMAP_PALETTE, bank);
 +	if (flags & COOP_EXT_LIST_LOW_BYTE_COUNT) {
 +		count &= 0xFF;
 +	}
@@ -219,7 +310,12 @@ index aa01fdcc7..b33b3f361 100644
 +			a1 ^= 0x2000;
 +			a0 = (p0 & 0xFF00) | ((y - (p0 + sizes[shape][size][1])) & 0xFF);
 +		}
-+		if (flags & COOP_EXT_LIST_GAME) {
++		if ((flags & COOP_EXT_LIST_GAME) && (p2 & 0x3FF) >= remapLo && (p2 & 0x3FF) < remapHi) {
++			unsigned tile = (remapTile + (p2 & 0x3FF) - remapLo) & (COOP_EXT_TILES - 1);
++			unsigned palette = (remapPalette + (p2 >> 12)) & 0x3F;
++			a2 = (tile & 0x3FF) | (priority << 10) | ((palette & 0xF) << 12);
++			a3 |= (tile >> 10) | ((palette >> 4) << COOP_EXT_A3_PAL_HI_SHIFT);
++		} else if (flags & COOP_EXT_LIST_GAME) {
 +			a2 = (p2 & ~(3 << 10)) | (priority << 10);
 +			a3 |= COOP_EXT_A3_GAME;
 +		} else {
@@ -237,6 +333,10 @@ index aa01fdcc7..b33b3f361 100644
 +	uint32_t* bank = gba->memory.coopExt;
 +	uint16_t n;
 +	unsigned i;
++	if ((address & (COOP_EXT_SIZE - 1) & ~3) == (COOP_EXT_HEADER + COOP_EXT_H_CLOCK)) {
++		STORE_32((uint32_t) mTimingCurrentTime(&gba->timing), COOP_EXT_HEADER + COOP_EXT_H_CLOCK, bank);
++		return;
++	}
 +	if ((address & (COOP_EXT_SIZE - 1) & ~3) != (COOP_EXT_HEADER + COOP_EXT_H_RUN)) {
 +		return;
 +	}
@@ -258,8 +358,8 @@ index aa01fdcc7..b33b3f361 100644
 +		case COOP_EXT_OP_COPY: /* b: source address, c: bank offset, d: bytes */
 +			c &= COOP_EXT_SIZE - 2;
 +			b &= ~1;
-+			if (c < COOP_EXT_RESERVED_END) {
-+				break; /* never over the header, objects or commands */
++			if (c < COOP_EXT_PALETTE || (c < COOP_EXT_RESERVED_END && c + d > COOP_EXT_COMMAND)) {
++				break; /* never over the header or the commands */
 +			}
 +			if (d > COOP_EXT_SIZE - c) {
 +				d = COOP_EXT_SIZE - c;
@@ -272,6 +372,12 @@ index aa01fdcc7..b33b3f361 100644
 +		case COOP_EXT_OP_LIST: /* b: the list, c: x | y << 16, d: look */
 +			_coopExtList(cpu, bank, flags, b, c, d);
 +			break;
++		case COOP_EXT_OP_REMAP: /* b: lo | hi << 16, c: bank tile, d: bank palette */
++			STORE_16(b, COOP_EXT_HEADER + COOP_EXT_H_REMAP_LO, bank);
++			STORE_16(b >> 16, COOP_EXT_HEADER + COOP_EXT_H_REMAP_HI, bank);
++			STORE_16(c, COOP_EXT_HEADER + COOP_EXT_H_REMAP_TILE, bank);
++			STORE_16(d, COOP_EXT_HEADER + COOP_EXT_H_REMAP_PALETTE, bank);
++			break;
 +		default:
 +			break;
 +		}
@@ -281,7 +387,7 @@ index aa01fdcc7..b33b3f361 100644
  #define LOAD_BAD \
  	value = GBALoadBad(cpu);
  
-@@ -398,6 +511,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+@@ -398,6 +570,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
  	wait += waitstatesRegion[GBA_REGION_EWRAM];
  
  #define LOAD_IWRAM LOAD_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
@@ -289,7 +395,7 @@ index aa01fdcc7..b33b3f361 100644
  #define LOAD_IO value = GBAIORead(gba, address & OFFSET_MASK & ~3) | (GBAIORead(gba, (address & OFFSET_MASK & ~1) | 2) << 16);
  
  #define LOAD_PALETTE_RAM \
-@@ -484,6 +598,9 @@ uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -484,6 +657,9 @@ uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  	case GBA_REGION_BIOS:
  		LOAD_BIOS;
  		break;
@@ -299,7 +405,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		LOAD_EWRAM;
  		break;
-@@ -552,6 +669,9 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -552,6 +728,9 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  			value = (GBALoadBad(cpu) >> ((address & 2) * 8)) & 0xFFFF;
  		}
  		break;
@@ -309,7 +415,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		LOAD_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -667,6 +787,9 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -667,6 +846,9 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  			value = (GBALoadBad(cpu) >> ((address & 3) * 8)) & 0xFF;
  		}
  		break;
@@ -319,7 +425,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		value = ((uint8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)];
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -763,6 +886,10 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -763,6 +945,10 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  #define STORE_IWRAM \
  	STORE_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
  
@@ -330,7 +436,7 @@ index aa01fdcc7..b33b3f361 100644
  #define STORE_IO \
  	GBAIOWrite32(gba, address & (OFFSET_MASK - 3), value);
  
-@@ -830,6 +957,9 @@ void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycle
+@@ -830,6 +1016,9 @@ void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycle
  	char* waitstatesRegion = memory->waitstatesNonseq32;
  
  	switch (address >> BASE_OFFSET) {
@@ -340,7 +446,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		STORE_EWRAM;
  		break;
-@@ -881,6 +1011,10 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
+@@ -881,6 +1070,10 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
  	int16_t oldValue;
  
  	switch (address >> BASE_OFFSET) {
@@ -351,7 +457,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		STORE_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -1026,6 +1160,10 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
+@@ -1026,6 +1219,10 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
  	uint16_t oldValue;
  
  	switch (address >> BASE_OFFSET) {
@@ -362,7 +468,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		((int8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)] = value;
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -1511,6 +1649,9 @@ uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum L
+@@ -1511,6 +1708,9 @@ uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum L
  	case GBA_REGION_BIOS:
  		LDM_LOOP(LOAD_BIOS);
  		break;
@@ -372,7 +478,7 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		LDM_LOOP(LOAD_EWRAM);
  		break;
-@@ -1630,6 +1771,9 @@ uint32_t GBAStoreMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum
+@@ -1630,6 +1830,9 @@ uint32_t GBAStoreMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum
  	int wait = memory->waitstatesSeq32[region] - memory->waitstatesNonseq32[region];
  
  	switch (region) {
@@ -382,6 +488,14 @@ index aa01fdcc7..b33b3f361 100644
  	case GBA_REGION_EWRAM:
  		STM_LOOP(STORE_EWRAM);
  		break;
+@@ -1723,6 +1926,7 @@ void GBAAdjustWaitstates(struct GBA* gba, uint16_t parameters) {
+ 
+ 	cpu->memory.activeNonseqCycles32 = memory->waitstatesNonseq32[memory->activeRegion];
+ 	cpu->memory.activeNonseqCycles16 = memory->waitstatesNonseq16[memory->activeRegion];
++	_coopExtFetchCycles(cpu, memory);
+ 
+ 	if (memory->agbPrintBufferBackup) {
+ 		_pristineCow(gba);
 diff --git a/src/gba/renderers/software-obj.c b/src/gba/renderers/software-obj.c
 index 186db388d..5e2e8b1bf 100644
 --- a/src/gba/renderers/software-obj.c

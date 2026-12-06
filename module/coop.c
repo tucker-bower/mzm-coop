@@ -215,6 +215,7 @@ static void WritePresence(struct CoopLink* l) {
     CoopWriteShots(s);
     s->flags = (CoopBossHere() ? COOP_SELF_BOSS : 0) | CoopDeathFlags();
     s->bossEvents = CoopBossEvents();
+    s->beamLook = CoopBeamLook();
 }
 
 /* Main loop, before InGameMainLoop. */
@@ -222,6 +223,7 @@ void CoopFrame(void) {
     struct CoopLink* l = &gCoopLink;
 
     InitLink();
+    CoopExtFastCode();
     l->frame++;
     if (CoopGoFrame()) {
         WritePresence(l);

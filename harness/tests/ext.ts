@@ -59,7 +59,7 @@ export const tests: Test[] = [
       needRom();
       const g = await gameAt();
       assert.equal(g.read32(EXT_BASE), 0x54584543, "magic");
-      assert.equal(g.read16(EXT_BASE + 4), 1, "version");
+      assert.equal(g.read16(EXT_BASE + 4), 3, "version");
       g.write32(EXT_BASE + EXT_RAM + 0x3fffc, 0xdeadbeef);
       const st = g.saveState();
       g.write32(EXT_BASE + EXT_RAM + 0x3fffc, 0);
@@ -195,6 +195,32 @@ export const tests: Test[] = [
       assert.deepEqual(g.readBytes(EXT_BASE + EXT_VRAM + 0x40, 64), g.readBytes(0x08000100, 64), "copied");
       assert.equal(g.read32(EXT_BASE), 0x54584543, "the header untouched");
       assert.equal(g.read16(EXT_BASE + 0x10), 0, "the count reads 0 after");
+      // CLOCK: a store latches the CPU's cycles so far.
+      g.busWrite8(EXT_BASE + 0x1c, 0);
+      const t0 = g.read32(EXT_BASE + 0x1c);
+      g.runFrame(0);
+      g.busWrite8(EXT_BASE + 0x1c, 0);
+      const dt = (g.read32(EXT_BASE + 0x1c) - t0) >>> 0;
+      assert.ok(Math.abs(dt - 280896) < 2000, `a frame's cycles (${dt})`);
+      // Into its palettes, yes; over its commands, no.
+      cmd(0, 1, 0, 0x05000200, EXT_PALETTE + 32, 32);
+      cmd(1, 1, 0, 0x08000100, 0x2800, 0x200); // from the matrices into the commands
+      g.busWrite8(EXT_BASE + 0x10, 2);
+      assert.deepEqual(g.readBytes(EXT_BASE + EXT_PALETTE + 32, 32), g.readBytes(0x05000200, 32), "the game's palette 0, copied");
+      assert.equal(g.read16(EXT_BASE + 0x2900 + 16), 1, "the commands untouched");
+      // REMAP: a GAME list's tiles in [lo, hi) come from the bank's copy, in its palettes.
+      const list = EXT_BASE + EXT_RAM; // one part: 8 × 8 at (0, 0), tile 130, palette 2; one tile 300
+      [2, 0, 0, 130 | (2 << 12), 0, 0, 300 | (2 << 12)].forEach((v, k) => g.write16(list + k * 2, v));
+      cmd(0, 3, 0, 128 | (256 << 16), 512, 16);
+      cmd(1, 2, 0x8, list, 40 | (60 << 16), 0);
+      cmd(2, 3, 0, 0, 0, 0);
+      cmd(3, 2, 0x8, list, 40 | (60 << 16), 0);
+      count(g, 0);
+      g.busWrite8(EXT_BASE + 0x10, 4);
+      const objs = Array.from({ length: 4 }, (_, i) => [2, 4, 6].map((k) => g.read16(EXT_BASE + EXT_OAM + i * 8 + k)));
+      assert.deepEqual([objs[0][1] & 0x3ff, objs[0][1] >> 12, objs[0][2]], [514 & 0x3ff, 18 & 15, (514 >> 10) | (1 << 4)], "remapped: bank tile 514, palette 18");
+      assert.deepEqual([objs[1][1], objs[1][2] & GAME], [300 | (2 << 12), GAME], "outside the range: the game's");
+      assert.deepEqual([objs[2][1], objs[2][2] & GAME], [130 | (2 << 12), GAME], "remap off: the game's");
       g.destroy();
     },
   },

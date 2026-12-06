@@ -180,3 +180,12 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Sized for what's to come** (agent-default): room for four partners' sheets and palettes, the partner's own beams, explosions, names, and the mod's state in the bank's RAM instead of the 3 KB of free EWRAM.
 - **Gone:** the host's slot picking (D23), the marker (D48), and the partner's use of the game's OAM and palettes. COOP_VERSION 19.
 
+**D50: The partner's shots in their own beam** (agent-default, 2026-12-06)
+- **What:** each game publishes the beam graphics it has loaded (`beamLook`: the pistol, or the beam bits that show). When the partner's isn't yours (a beam switched off, upgrades not shared, the Zero Suit's pistol), your game's bank gets a copy of your beam rows and sprite palettes with theirs loaded, from the ROM as `ProjectileLoadGraphics` loads it, and their shots draw from it (the core's new `REMAP`, bank version 2). Your own game's VRAM and palettes are never touched. COOP_VERSION 20.
+- **Why a copy, not just their tiles:** the beam rows also hold the charge gauge, which the pistol leaves as it was, so the copy starts from yours as the game would.
+
+**D51: The mod's code runs with no wait states** (agent-default, 2026-12-06)
+- **Why:** the mod's work is the game's CPU time, and some rooms are already at the frame's edge. In Kraid's fight the guest's game lagged on 184 of 600 frames (the authority's on 24); 12,000 cycles more a frame (4%) took the authority from 8 to 85. Measured with the bank's new CLOCK: the guest's enemy sync was ~17,800 cycles a frame, mostly instruction fetches from the cartridge (the game runs with prefetch off: 2-4 cycles an instruction).
+- **What:** the module tells the core its code's window (bank header FAST_START/END); the core fetches instructions there at 0 wait states. The game's own code is untouched, so its own slowdown stays as it was. Kraid: 1 and 3 lag frames of 600. Also: the enemy sync's id lookups are bitmaps, not list searches.
+- **Rejected:** copying the module into the bank and running it from there (stale code in states across builds, a boot-order hazard); overclocking the CPU (changes the game's own feel).
+

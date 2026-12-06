@@ -60,6 +60,9 @@ export const gCurrentCutscene = 0x0300007d;
 export const gFrameCounter16Bit = 0x03000002;
 export const gFrameCounter8Bit = 0x03000c77;
 export const sPrimarySpriteStats = 0x082b0d68;
+export const sBeamPal = 0x083270e8;
+export const sPlasmaBeamGfx_Top = 0x08329ed4;
+export const sPlasmaBeamGfx_Charged_Bottom = 0x0832a4d4;
 
 /** Sizes of game objects in bytes, as the game was built (agbcc). */
 export const GAME_SIZES: Record<string, number> = {
@@ -77,6 +80,7 @@ export const GAME_SIZES: Record<string, number> = {
 };
 
 export const ACID_WORM_POSE_SPAWN_EXTEND = 67;
+export const BBF_PLASMA_BEAM = 8;
 export const BG_CLIP_DECOMP = 24;
 export const BG_CLIP_HEIGHT = 30;
 export const BG_CLIP_WIDTH = 28;
@@ -124,6 +128,8 @@ export const COOP_OPT_SHOW_PARTNER = 1;
 export const COOP_ROLE_ALONE = 0;
 export const COOP_ROLE_AUTHORITY = 1;
 export const COOP_ROLE_GUEST = 2;
+export const COOP_SAMUS_BEAM_LOOK = 232;
+export const COOP_SAMUS_SHOT_COUNT = 228;
 export const COOP_SELF_BOSS = 1;
 export const COOP_SELF_DYING = 2;
 export const COOP_SELF_FALLEN = 4;
@@ -182,6 +188,7 @@ export const EQ_MAX_PBS = 5;
 export const EQ_MAX_SUPERS = 4;
 export const EQ_SUIT = 14;
 export const EQ_SUIT_ON = 15;
+export const EQ_SUIT_TYPE = 18;
 export const ESCAPE_STATUS_FAILED = 2;
 export const ESCAPE_STATUS_HAPPENING = 1;
 export const EVENT_ACID_WORM_KILLED = 28;
@@ -318,6 +325,7 @@ export const SSPRITE_SAVE_YES_NO_CURSOR = 14;
 export const SUB_GAME_MODE_DYING = 5;
 export const SUB_GAME_MODE_PLAYING = 2;
 export const SUB_SPRITE_SIZE = 20;
+export const SUIT_SUITLESS = 2;
 export const TANK_LIST_SIZE = 4;
 export const TC_CLIP_BEHAVIORS = 8;
 export const TILEMAP_CLIP_SIZE = 12;

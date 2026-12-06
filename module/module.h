@@ -29,6 +29,38 @@ struct CoopSlot {
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 40
 #define COOP_SHARED_IDS 69 /* enemies.c's gCoopSharedIds: regular enemies and drops */
+/* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
+ * elevators, gates, event triggers or scenery. */
+#define COOP_SHARED_LIST(X, a) \
+    X(PSPRITE_ZOOMER_YELLOW, a) X(PSPRITE_ZOOMER_RED, a) X(PSPRITE_ZEELA, a) X(PSPRITE_ZEELA_RED, a) \
+    X(PSPRITE_RIPPER_BROWN, a) X(PSPRITE_RIPPER_PURPLE, a) X(PSPRITE_ZEB, a) X(PSPRITE_ZEB_BLUE, a) \
+    X(PSPRITE_LARGE_ENERGY_DROP, a) X(PSPRITE_SMALL_ENERGY_DROP, a) X(PSPRITE_MISSILE_DROP, a) \
+    X(PSPRITE_SUPER_MISSILE_DROP, a) X(PSPRITE_POWER_BOMB_DROP, a) X(PSPRITE_MULTIPLE_LARGE_ENERGY, a) \
+    X(PSPRITE_SKREE_GREEN, a) X(PSPRITE_SKREE_BLUE, a) X(PSPRITE_SOVA_PURPLE, a) X(PSPRITE_SOVA_ORANGE, a) \
+    X(PSPRITE_MULTIVIOLA, a) X(PSPRITE_GERUTA_RED, a) X(PSPRITE_GERUTA_GREEN, a) X(PSPRITE_SQUEEPT, a) \
+    X(PSPRITE_DRAGON, a) X(PSPRITE_REO_GREEN_WINGS, a) X(PSPRITE_REO_PURPLE_WINGS, a) X(PSPRITE_SKULTERA, a) \
+    X(PSPRITE_DESSGEEGA, a) X(PSPRITE_DESSGEEGA_AFTER_LONG_BEAM, a) X(PSPRITE_WAVER, a) X(PSPRITE_MELLOW, a) \
+    X(PSPRITE_HIVE, a) X(PSPRITE_SPACE_PIRATE, a) X(PSPRITE_SPACE_PIRATE2, a) X(PSPRITE_GAMET_BLUE_SINGLE, a) \
+    X(PSPRITE_GAMET_RED_SINGLE, a) X(PSPRITE_ZEBBO_GREEN, a) X(PSPRITE_ZEBBO_YELLOW, a) \
+    X(PSPRITE_PARASITE_MULTIPLE, a) X(PSPRITE_PARASITE, a) X(PSPRITE_RINKA_ORANGE, a) X(PSPRITE_RINKA_GREEN, a) \
+    X(PSPRITE_POLYP, a) X(PSPRITE_VIOLA_BLUE, a) X(PSPRITE_VIOLA_ORANGE, a) X(PSPRITE_GERON_NORFAIR, a) \
+    X(PSPRITE_HOLTZ, a) X(PSPRITE_RIPPERII, a) X(PSPRITE_MELLA, a) X(PSPRITE_ATOMIC, a) X(PSPRITE_SIDEHOPPER, a) \
+    X(PSPRITE_GEEGA, a) X(PSPRITE_GEEGA_WHITE, a) X(PSPRITE_MELLOW_SWARM, a) \
+    X(PSPRITE_MELLOW_SWARM_HEALTH_BASED, a) X(PSPRITE_GERON_BRINSTAR_ROOM_15, a) \
+    X(PSPRITE_GERON_BRINSTAR_ROOM_1C, a) X(PSPRITE_GERON_VARIA1, a) X(PSPRITE_GERON_VARIA2, a) \
+    X(PSPRITE_GERON_VARIA3, a) X(PSPRITE_BARISTUTE, a) X(PSPRITE_GAMET_BLUE_LEADER, a) \
+    X(PSPRITE_GAMET_BLUE_FOLLOWER, a) X(PSPRITE_GEEGA_LEADER, a) X(PSPRITE_GEEGA_FOLLOWER, a) \
+    X(PSPRITE_ZEBBO_GREEN_LEADER, a) X(PSPRITE_ZEBBO_GREEN_FOLLOWER, a) X(PSPRITE_BARISTUTE_KRAID_UPPER, a) \
+    X(PSPRITE_BARISTUTE_KRAID_LOWER, a) X(PSPRITE_WORKER_ROBOT, a)
+/* Bosses (bosses.c), Mother Brain's barriers included. */
+#define COOP_BOSS_LIST(X, a) \
+    X(PSPRITE_KRAID, a) X(PSPRITE_RIDLEY, a) X(PSPRITE_MOTHER_BRAIN, a) X(PSPRITE_MECHA_RIDLEY, a) \
+    X(PSPRITE_IMAGO, a) X(PSPRITE_IMAGO_COCOON, a) X(PSPRITE_DEOREM_FIRST_LOCATION, a) \
+    X(PSPRITE_DEOREM_SECOND_LOCATION, a) X(PSPRITE_ACID_WORM, a) X(PSPRITE_ZEBETITE_ONE_AND_THREE, a) \
+    X(PSPRITE_ZEBETITE_TWO_AND_FOUR, a)
+/* Bitmaps of the lists, by sprite id: one ROM read where a list search was (the enemy sync
+ * asks for every slot, every frame). */
+#define COOP_ID_IN(bits, id) (((bits)[((id) & 0xFF) >> 3] >> ((id) & 7)) & 1)
 #define COOP_AI_SECONDARY 0x100
 #define COOP_HP_WINDOWS 13
 struct CoopHpWindow {
@@ -127,6 +159,7 @@ void CoopRecolorSelf(void);
 /* shots.c */
 void CoopWriteShots(struct CoopSamus* s);
 void CoopDrawPartnerShots(void);
+u32 CoopBeamLook(void);
 
 /* progress.c */
 void CoopProgressReset(void);
@@ -168,6 +201,8 @@ void CoopEnemyAI(void);
 /* bosses.c */
 u32 CoopCurrentSlot(void); /* gCurrentSprite's slot in gSpriteData */
 extern const u8 gCoopSharedIds[COOP_SHARED_IDS];
+extern const u8 gCoopSharedBits[32];
+extern const u8 gCoopBossBits[32];
 
 /* escape.c */
 u32 CoopEscapeState(void);

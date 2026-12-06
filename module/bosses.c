@@ -31,20 +31,9 @@
 #include "projectile_util.h"
 
 /* The bosses (and minibosses). Their secondary sprites (parts, projectiles) come with them. */
-static const u8 sBossIds[] = {
-    PSPRITE_KRAID, PSPRITE_RIDLEY, PSPRITE_MOTHER_BRAIN, PSPRITE_MECHA_RIDLEY, PSPRITE_IMAGO,
-    PSPRITE_IMAGO_COCOON, PSPRITE_DEOREM_FIRST_LOCATION, PSPRITE_DEOREM_SECOND_LOCATION, PSPRITE_ACID_WORM,
-    PSPRITE_ZEBETITE_ONE_AND_THREE, PSPRITE_ZEBETITE_TWO_AND_FOUR, /* Mother Brain's barriers */
-};
 
 boolu32 CoopBossId(u32 id) {
-    u32 i;
-    for (i = 0; i < sizeof(sBossIds); i++) {
-        if (sBossIds[i] == id) {
-            return TRUE;
-        }
-    }
-    return FALSE;
+    return COOP_ID_IN(gCoopBossBits, id);
 }
 
 /* Whether slot n of `all` (one game's sprites) holds a boss or one of its sprites. */

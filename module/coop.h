@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 19
+#define COOP_VERSION 20
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -141,6 +141,8 @@ struct CoopSamus {
     u8 shotCount;     /* shot[0..shotCount) are this player's projectiles */
     u8 flags;         /* COOP_SELF_* */
     u16 bossEvents;   /* the bosses this file has killed (revive.c sBossEvents, bit n) */
+    u8 beamLook;      /* the beam graphics this game has loaded (shots.c CoopBeamLook) */
+    u8 pad[3];
     struct CoopShot shot[COOP_SHOTS];
 };
 

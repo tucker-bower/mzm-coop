@@ -75,6 +75,25 @@ export const tests: Test[] = [
     },
   },
   {
+    name: "neither game lags in Kraid's fight for the mod's work (its code runs fast: the bank's FAST window)",
+    async run() {
+      needRom();
+      const { auth, guest, step, done } = await inFight(FIGHTS[0]);
+      const games = [auth.game, guest.game];
+      const lag = [0, 0];
+      let last = games.map((g) => g.read16(G.gFrameCounter16Bit));
+      for (let i = 0; i < 600; i++) {
+        step();
+        const now = games.map((g) => g.read16(G.gFrameCounter16Bit));
+        now.forEach((f, k) => { if (f === last[k]) lag[k]++; });
+        last = now;
+      }
+      // The game itself lags a little here; the mod used to add a third of all frames.
+      assert.ok(lag[0] <= 12 && lag[1] <= 12, `lag frames of 600: the authority's ${lag[0]}, the guest's ${lag[1]}`);
+      done();
+    },
+  },
+  {
     name: "the boss turns on each of you in turn (Boss aggro), and never at 0%",
     async run() {
       needRom();

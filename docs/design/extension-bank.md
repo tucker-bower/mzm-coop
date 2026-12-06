@@ -10,7 +10,7 @@ The GBA has 128 objects, 32 KB of sprite tiles and 16 sprite palettes, and a roo
 
 | Offset | What | Size |
 |---|---|---|
-| 0x00000 | Header: magic `CEXT`, version 1, control, object count, FRESH, RUN | 0x20 |
+| 0x00000 | Header: magic `CEXT`, version 3, control, object count, FRESH, RUN, REMAP, CLOCK, FAST window | 0x28 |
 | 0x01000 | 64 palettes of 16 colours | 2 KB |
 | 0x02000 | 256 objects: the GBA's attr0-2, then attr3 (tile bits 10-11, palette bits 4-5, FRONT, GAME) | 2 KB |
 | 0x02800 | 32 affine matrices (pa, pb, pc, pd) | 256 B |
@@ -18,13 +18,18 @@ The GBA has 128 objects, 32 KB of sprite tiles and 16 sprite palettes, and a roo
 | 0x10000 | 4096 4bpp tiles (mapped 2D, 32 to a row, unless control says 1D) | 128 KB |
 | 0x40000 | RAM for the mod | 256 KB |
 
-What the mod keeps where (`module/ext.h`): tile rows 0-15 hold four Samus sheets (4 rows each, laid out as Samus's own in OBJ VRAM), palettes 0-7 two per partner. Rows 16-127, palettes 8-63 and all the RAM are free for features to come.
+What the mod keeps where (`module/ext.h`): tile rows 0-15 hold four Samus sheets (4 rows each, laid out as Samus's own in OBJ VRAM), palettes 0-7 two per partner. Rows 16-19 hold a copy of the game's beam rows with the partner's beam loaded, and palettes 16-31 a copy of the game's sprite palettes with the partner's beam colours (D50). Rows 20-127, palettes 8-15 and 32-63, and all the RAM are free for features to come.
 
 ## Drawing
 
 - **Objects** are drawn in the same pass as the game's, so layers, priorities, windows, blending and mosaic all apply. At equal priority they're behind the game's objects, as the partner always was; FRONT puts one in front. GAME draws from the game's own tiles and palettes (the partner's shots, in the beams' graphics). There's no per-line object budget, so they never flicker or crowd out the game's.
 - **Lifetime** (control PER_FRAME): whoever writes objects sets FRESH; a frame ending without FRESH drops them. The module writes them each vblank, for the next frame, so a feature that stops drawing, or a game mode without our vblank (the pause screen, scenes), leaves nothing behind.
-- **Commands** (store n at RUN): `COPY` copies from any address into the bank (graphics from ROM, in no game time); `LIST` draws a sprite frame in the game's own OAM-list format (a count, then attr0-2 per part, relative) at a screen position, with flips, priority, and the tiles and palettes moved into the bank (or GAME). The module's whole partner is about ten commands a frame.
+- **Commands** (store n at RUN): `COPY` copies from any address into the bank (graphics from ROM, in no game time); `LIST` draws a sprite frame in the game's own OAM-list format (a count, then attr0-2 per part, relative) at a screen position, with flips, priority, and the tiles and palettes moved into the bank (or GAME); `REMAP` makes GAME lists draw a range of the game's tiles from a copy in the bank instead (the partner's beam, D50). Copies may write anywhere but the header and the commands. The module's whole partner is about ten commands a frame.
+
+## Speed
+
+- **The mod's code runs fast** (FAST_START, FAST_END; D51). The module names its code's cartridge window each frame, and the core fetches instructions there with no wait states, as from IWRAM; the game's own code keeps its cartridge timing. The game runs with the cartridge's prefetch off, so this halves the mod's cost or better: in Kraid's fight the guest's game lagged on a third of its frames for the mod's work, and now lags as little as the game alone (test `bosses`).
+- **A clock** (CLOCK): a store there latches the CPU's cycles so far, so the module can time its own code (a frame is 280,896 cycles).
 
 ## Everything else
 

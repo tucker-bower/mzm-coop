@@ -9,7 +9,10 @@ MEMORY {
 SECTIONS {
     .text : {
         KEEP(*(.coop_header))
-        *(.text*) *(.rodata*) *(.glue_7*) *(.vfp11_veneer) *(.v4_bx)
+        gCoopCodeStart = .;
+        *(.text*) *(.glue_7*) *(.vfp11_veneer) *(.v4_bx)
+        gCoopCodeEnd = .;
+        *(.rodata*)
     } > rom
     .bss (NOLOAD) : { *(.bss*) *(COMMON) gCoopRamEnd = .; } > ram
     .data : { *(.data*) } > ram AT > rom

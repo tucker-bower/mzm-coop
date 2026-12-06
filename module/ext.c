@@ -16,6 +16,14 @@ boolu32 CoopExtPresent(void) {
     return EXT32(COOP_EXT_HEADER + COOP_EXT_H_MAGIC) == COOP_EXT_MAGIC;
 }
 
+/* The module's code runs with no wait states, as from IWRAM: the core fetches it fast once
+ * it knows where it is. The game's own code keeps its cartridge timing. */
+extern const u8 gCoopCodeStart[], gCoopCodeEnd[];
+void CoopExtFastCode(void) {
+    EXT32(COOP_EXT_HEADER + COOP_EXT_H_FAST_START) = (u32) gCoopCodeStart;
+    EXT32(COOP_EXT_HEADER + COOP_EXT_H_FAST_END) = (u32) gCoopCodeEnd;
+}
+
 void CoopExtBegin(void) {
     sCommands = 0;
     sStarted = FALSE;
@@ -48,6 +56,12 @@ void CoopExtList(const void* list, s32 x, s32 y, u32 flags, u32 look) {
     if (list != NULL) {
         Queue(COOP_EXT_OP_LIST, flags, (u32) list, (u16) x | ((u32) (u16) y << 16), look);
     }
+}
+
+/* From here on, the game's tiles [lo, hi) in GAME lists come from the bank's copy at
+ * bankTile, in its palettes from bankPalette (OP_REMAP). hi 0: off. */
+void CoopExtRemap(u32 lo, u32 hi, u32 bankTile, u32 bankPalette) {
+    Queue(COOP_EXT_OP_REMAP, 0, lo | (hi << 16), bankTile, bankPalette);
 }
 
 /* Runs what's queued now. */

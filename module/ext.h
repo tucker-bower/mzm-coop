@@ -24,13 +24,20 @@
 #define COOP_EXT_VRAM_SIZE 0x20000
 #define COOP_EXT_RAM_SIZE 0x40000
 #define COOP_EXT_MAGIC 0x54584543
-#define COOP_EXT_VERSION 1
+#define COOP_EXT_VERSION 3
 #define COOP_EXT_H_MAGIC 0x0
 #define COOP_EXT_H_VERSION 0x4
 #define COOP_EXT_H_CONTROL 0x8
 #define COOP_EXT_H_OBJECTS 0xA
 #define COOP_EXT_H_FRESH 0xC
 #define COOP_EXT_H_RUN 0x10
+#define COOP_EXT_H_REMAP_LO 0x14
+#define COOP_EXT_H_REMAP_HI 0x16
+#define COOP_EXT_H_REMAP_TILE 0x18
+#define COOP_EXT_H_REMAP_PALETTE 0x1A
+#define COOP_EXT_H_FAST_START 0x20
+#define COOP_EXT_H_FAST_END 0x24
+#define COOP_EXT_H_CLOCK 0x1C
 #define COOP_EXT_CTL_ENABLE 0x0001
 #define COOP_EXT_CTL_1D 0x0002
 #define COOP_EXT_CTL_PER_FRAME 0x0004
@@ -41,6 +48,7 @@
 #define COOP_EXT_A3_GAME 0x0200
 #define COOP_EXT_OP_COPY 1
 #define COOP_EXT_OP_LIST 2
+#define COOP_EXT_OP_REMAP 3
 #define COOP_EXT_LIST_LOW_BYTE_COUNT 0x0001
 #define COOP_EXT_LIST_XFLIP 0x0002
 #define COOP_EXT_LIST_YFLIP 0x0004
@@ -57,6 +65,8 @@
 #define COOP_EXT_PLAYERS 4              /* sheets and palettes for up to 4 partners */
 #define COOP_EXT_SHEET_ROW(p) ((p) * COOP_EXT_SAMUS_ROWS) /* rows 0-15 */
 #define COOP_EXT_SAMUS_PALETTE(p) ((p) * 2) /* her two: body, and the rest of a 32-colour one */
+#define COOP_EXT_BEAM_ROW 16      /* rows 16-19: the game's beam rows (OBJ VRAM 0x11000), with the partner's beam */
+#define COOP_EXT_GAME_PALETTES 16 /* palettes 16-31: the game's OBJ palettes, with the partner's beam colours */
 /* Rows 16-127 and palettes 8-63 are free for features to come. */
 
 #define EXT_ADDR(off) (COOP_EXT_BASE + (off))
@@ -66,9 +76,11 @@
 /* ext.c: this vblank's drawing, as bank commands (run at once by the core, costing the game
  * no time). Begin; queue copies and lists; Flush runs what's queued (so a feature can count
  * its objects); End publishes them for the next frame. Objects last one frame. */
+void CoopExtFastCode(void);
 void CoopExtBegin(void);
 void CoopExtCopy(const void* source, u32 bankOffset, u32 bytes);
 void CoopExtList(const void* list, s32 x, s32 y, u32 flags, u32 look);
+void CoopExtRemap(u32 lo, u32 hi, u32 bankTile, u32 bankPalette);
 void CoopExtFlush(void);
 u32 CoopExtCount(void);
 void CoopExtEnd(void);

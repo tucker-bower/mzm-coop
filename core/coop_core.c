@@ -213,6 +213,7 @@ int mzc_load_state(struct Game* g) {
 		return 0;
 	}
 	memcpy(gba->memory.coopExt, (uint8_t*) g->state + core, COOP_EXT_SIZE);
+	GBAMemoryCoopExtRefresh(gba); /* the fast window is the state's */
 	return 1;
 }
 

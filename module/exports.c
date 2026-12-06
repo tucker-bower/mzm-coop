@@ -62,6 +62,9 @@ void Exports(void) {
     OFFSET(EQ_BEAMS_ON, struct Equipment, beamBombsActivation);
     OFFSET(EQ_SUIT, struct Equipment, suitMisc);
     OFFSET(EQ_SUIT_ON, struct Equipment, suitMiscActivation);
+    OFFSET(EQ_SUIT_TYPE, struct Equipment, suitType);
+    EXPORT(BBF_PLASMA_BEAM, BBF_PLASMA_BEAM);
+    EXPORT(SUIT_SUITLESS, SUIT_SUITLESS);
     OFFSET(SD_POSE, struct SamusData, pose);
     OFFSET(SD_X, struct SamusData, xPosition);
     OFFSET(SD_Y, struct SamusData, yPosition);
@@ -179,6 +182,8 @@ void Exports(void) {
     OFFSET(COOP_STATE_SLOTS, struct CoopState, slot);
     EXPORT(COOP_SLOT_SIZE, sizeof(struct CoopSlot));
     OFFSET(COOP_SLOT_FLAGS, struct CoopSlot, flags);
+    OFFSET(COOP_SAMUS_BEAM_LOOK, struct CoopSamus, beamLook);
+    OFFSET(COOP_SAMUS_SHOT_COUNT, struct CoopSamus, shotCount);
     EXPORT(COOP_SLOT_AIM_PARTNER, COOP_SLOT_AIM_PARTNER);
     EXPORT(COOP_ESCAPE_RUNNING, COOP_ESCAPE_RUNNING);
     EXPORT(COOP_ESCAPE_FAILED, COOP_ESCAPE_FAILED);
