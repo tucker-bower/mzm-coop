@@ -82,7 +82,8 @@ _Static_assert(__builtin_offsetof(struct CoopBossState, work) == 8 &&
                __builtin_offsetof(struct CoopBossState, sub2) == 8 + sizeof(struct BossWork) + sizeof(struct SubSpriteData) &&
                sizeof(struct CoopBossState) == 8 + sizeof(struct BossWork) + 2 * sizeof(struct SubSpriteData),
                "enemies.ts sends a boss fight as 8 bytes of head, gBossWork, gSubSpriteData1 and 2");
-_Static_assert(__builtin_offsetof(struct CoopBossState, frame16) == 4, "enemies.ts: present, target, frame8, pad, frame16");
+_Static_assert(__builtin_offsetof(struct CoopBossState, frame16) == 4 && __builtin_offsetof(struct CoopBossState, effectYOffset) == 6,
+               "enemies.ts: present, target, frame8, pad, frame16, effectYOffset");
 _Static_assert(__builtin_offsetof(struct CoopSnapshot, mask) == 8 && __builtin_offsetof(struct CoopSnapshot, sprite) == 12,
                "mailbox.ts and enemies.ts write a snapshot as seq, area, room, spriteset, pad, mask, sprites");
 

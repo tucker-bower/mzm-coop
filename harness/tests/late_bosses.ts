@@ -66,6 +66,21 @@ function differ(a: Game, b: Game): number {
 export const tests: Test[] = [
   ...FIGHTS.map(fightTest),
   {
+    name: "the Acid Worm's acid is where the authority's fight has it, in the guest's game too",
+    async run() {
+      needRom();
+      const { auth, guest, step, done } = await inFight(FIGHTS[1]);
+      const offset = (g: Game) => (g.read16(G.gEffectYPositionOffset) << 16) >> 16;
+      // The acid as the fight moved it before the guest came in: three blocks off what the guest's game has.
+      auth.game.write16(G.gEffectYPositionOffset, (offset(auth.game) - 3 * 64) & 0xffff);
+      for (let i = 0; i < 10; i++) step();
+      assert.ok(Math.abs(offset(guest.game) - offset(auth.game)) <= 4, `the guest's acid (${offset(guest.game)}) is the authority's (${offset(auth.game)})`);
+      for (let i = 0; i < 2; i++) step();
+      assert.ok(Math.abs(guest.game.read16(G.gEffectYPosition) - auth.game.read16(G.gEffectYPosition)) <= 4, "and so is its surface");
+      done();
+    },
+  },
+  {
     name: "a partner who comes back mid-fight gets the room as the fight has made it (Ridley's)",
     async run() {
       needRom();

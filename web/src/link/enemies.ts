@@ -146,9 +146,10 @@ export class EnemySync {
       at += size;
     }
     if (boss) {
-      // present, target, frame8, pad, frame16, pad, then the game's boss work and sub-sprites, as after this frame.
-      const f16 = game.read16(G.gFrameCounter16Bit);
-      d.set([1, fight.target, game.read8(G.gFrameCounter8Bit), 0, f16 & 0xff, f16 >> 8, 0, 0], at);
+      // present, target, frame8, pad, frame16, the liquid's offset (the Acid Worm's acid), then the game's
+      // boss work and sub-sprites, as after this frame.
+      const f16 = game.read16(G.gFrameCounter16Bit), liquid = game.read16(G.gEffectYPositionOffset);
+      d.set([1, fight.target, game.read8(G.gFrameCounter8Bit), 0, f16 & 0xff, f16 >> 8, liquid & 0xff, liquid >> 8], at);
       d.set(game.readBytes(G.gBossWork, G.BOSS_WORK_SIZE), at + 8);
       d.set(game.readBytes(G.gSubSpriteData1, G.SUB_SPRITE_SIZE), at + 8 + G.BOSS_WORK_SIZE);
       d.set(game.readBytes(G.gSubSpriteData2, G.SUB_SPRITE_SIZE), at + 8 + G.BOSS_WORK_SIZE + G.SUB_SPRITE_SIZE);

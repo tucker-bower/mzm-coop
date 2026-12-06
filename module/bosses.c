@@ -27,6 +27,7 @@
 #include "structs/game_state.h"
 #include "structs/samus.h"
 #include "structs/sprite.h"
+#include "structs/clipdata.h"
 #include "data/sprite_data.h"
 #include "projectile_util.h"
 
@@ -292,6 +293,7 @@ void CoopApplyBossState(const struct CoopBossState* b) {
     gCoopState.target = b->target;
     gCoopState.rngFrame8 = b->frame8;
     gCoopState.rngFrame16 = b->frame16;
+    gEffectYPositionOffset = b->effectYOffset;
 }
 
 /* Each frame, after the snapshot: who the boss goes for, and the frame its numbers use. */

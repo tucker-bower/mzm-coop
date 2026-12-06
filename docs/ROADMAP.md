@@ -41,12 +41,11 @@ The goal: *Metroid: Zero Mission* played together in the browser, feeling as if 
 ## Known gaps in the prototype
 
 - **Not checked by hand** in a real browser with a person at the keys. Checked headless: menus, settings, solo and the online lobby, by screenshots.
-- **Bosses:** a partner who arrives mid-fight gets the room's blocks (D42), but not the Acid Worm's acid level or palette changes made before.
+- **Bosses:** a partner who arrives mid-fight gets the room's blocks (D42), and the Acid Worm's acid level (D55), but not palette changes made before.
 - **Revives:** while down you see a blank screen, not the fight.
 - **Saves:** kept in the browser; clearing site data loses any you haven't downloaded (Your saves).
 - **Not yet played by hand** since enemies became shared.
 - **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect.
 - **Couch needs a controller for player 2.** Two players on one keyboard isn't offered.
 - **Controls aren't rebindable yet.** The Controls page lists the defaults.
-- **A shared suit may keep the old colours until the next room**, since the game sets Samus's palette at pickup.
 - **Two players only** (D27).

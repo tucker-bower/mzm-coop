@@ -203,3 +203,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **What:** each game counts the blasts it starts and publishes the last one's centre. When the partner's count changes and they're in your room, your game starts the same blast there with the game's own `PowerBombExplosionStart`: the flash, the haze, the screen shake and the sound, as theirs.
 - **Seen only:** the blast is marked the partner's (the game's leftover "owner" byte, which also stops it revealing hidden blocks), and its hitbox is kept outside the room each frame, so your game hits no enemy with it (the partner's game does, and shared enemies carry that over). It breaks the blocks it would break there (never-reform ones are shared anyway).
 - **Defaults:** the screen shake and sound play for you too (it's in your room); while it plays you can't lay your own, as alone (the game has one blast at a time); a blast that started before you came in isn't played. COOP_VERSION 22.
+
+**D55: The Acid Worm's acid, in the guest's game** (agent, 2026-12-06)
+- **What:** the boss block the authority sends each frame carries the room's liquid offset (`gEffectYPositionOffset`, which the Acid Worm raises and lowers), and the guest takes it with the boss's state. A partner who arrives mid-fight gets the acid where it is, and the two games' acid can't drift. COOP_VERSION 23.
+- **Also checked:** a shared suit recolours Samus at once (the game picks her palette every frame), so that known gap was stale and is gone.

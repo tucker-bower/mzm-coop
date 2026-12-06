@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 22
+#define COOP_VERSION 23
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -164,7 +164,7 @@ struct CoopBossState {
     u8 frame8;       /* the authority's gFrameCounter8Bit and 16Bit after its frame: the */
     u8 pad;          /* sprites' random numbers come from them */
     u16 frame16;
-    u16 pad2;
+    s16 effectYOffset; /* gEffectYPositionOffset: the room's liquid, as the fight has moved it (the Acid Worm's acid) */
     struct BossWork work;
     struct SubSpriteData sub1;
     struct SubSpriteData sub2;

@@ -2,6 +2,7 @@
 // Addresses and layouts the host may read. Writes go through the module's commands.
 
 export const gMainGameMode = 0x03000c70;
+export const gEffectYPositionOffset = 0x0300006e;
 export const gCurrentPowerBomb = 0x03000130;
 export const gCurrentEscapeStatus = 0x0300095c;
 export const gEscapeTimerDigits = 0x0300095e;
