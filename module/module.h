@@ -26,7 +26,7 @@ struct CoopSlot {
 #define COOP_SLOT_DYING (1 << 2)  /* a boss or part dying here on its own (enemies.c DieHere) */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
-#define COOP_AI_HOOKS 38
+#define COOP_AI_HOOKS 40
 #define COOP_AI_SECONDARY 0x100
 #define COOP_HP_WINDOWS 13
 struct CoopHpWindow {
@@ -107,6 +107,10 @@ struct CoopState {
     u16 mapIcons;       /* frames the partner's icon was drawn on the map (tests) */
     u16 neverReform;    /* the partner's never-reform blocks put in this game's lists (tests) */
     u16 blocksBrokenHere; /* of those, broken in the room Samus is in (tests) */
+    u8 partnerEscape;   /* the partner's COOP_ESCAPE_* bits, as their host last sent (escape.c) */
+    u8 escapeFailed;    /* waiting in the ship, the partner's escape failed: so did ours */
+    u16 escapeSyncs;    /* times this game's escape timer took the partner's (tests) */
+    u16 shipWaits;      /* frames a ship waited for the partner (tests) */
 };
 extern struct CoopState gCoopState;
 
@@ -155,6 +159,11 @@ void CoopSetBlock(const u8* arg);
 void CoopWorldBits(const u8* arg);
 void CoopWorldFrame(void);
 void CoopNeverReform(const u8* arg);
+
+/* escape.c */
+u32 CoopEscapeState(void);
+void CoopEscapeCommand(const u8* arg);
+void CoopShipAI(u32 primary);
 void CoopTrackPartnerMap(void);
 void CoopMapPartnerDraw(void);
 u32 CoopRoomDoor(u32 area, u32 room);

@@ -38,6 +38,7 @@
   - **The HUD's minimap.** When the partner explored tiles in the current area, or that area's map was downloaded, it rebuilds the minimap once the commands are done, as a door into the area would (`PauseScreenGetMinimapData`, `MinimapSetDownloadedTiles`, `MinimapDraw`).
   - **Hatches in this room.** When the current area's hatches changed, any closed colour hatch in the room whose door is now opened becomes plain (`ConnectionOverrideOpenedHatch`, the game's own).
   - **The private events.** The module masks them off, as does the host.
+- **Escapes** (D46): while the partner's escape runs, the two "escaped" events are held back, so boarding your ship doesn't end their escape with them inside ([escapes](escapes.md)).
 - **Boss kills** were already shared through presence (D38); that stays. Deorem's position pair is now out of that list too.
 - **Test set-up.** A boss test now sets its story events in both files (`harness/fight.ts`), as the world would. With Ridley's event shared, the partner pulled into his room sees his scene, as a player would.
 

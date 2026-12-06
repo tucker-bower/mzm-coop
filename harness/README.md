@@ -18,6 +18,7 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `fight.ts` | Not a test: both players into a boss room on the same frame of the fight, and the test every boss gets (`bosses.ts`, `late_bosses.ts`) |
 | `tests/world.ts` | The shared world (D43): exploring shows on the other's map and HUD minimap; events, map stations and hatches both ways, not a file's difficulty or Deorem's place; a file loaded later gets it all; a hatch opened in your room opens live |
 | `tests/save.ts` | Joint saves (D39): a station save saves both, at the station, each with their own things; a downed partner saves once up; both down, Continue puts both there; "Saving refills partner" on and off (D41) |
+| `tests/escape.ts` | Escapes (D46): one timer, the ship waits for the partner, both fail together, a pause, a partner gone, Chozodia's ship, alone |
 | `tests/blocks.ts` | Blocks (D45): never-reform blocks into the other's list and room; a shared room's blocks break and reform in both; the module's list insertion |
 | `tests/map_partner.ts` | The partner on the pause map (D44): on their tile as their game has it, where the game puts yours on a shared tile, tinted, while yours blinks off; not on another area's map, the world map or the status screen |
 | `tests/go.ts` | Going to the partner (D40): L on the map, onto their last spot standing, with the new area's music and the HUD intact; refused when they can't be reached; not during the map's fades or on the status screen; Easy Sleep when alone |

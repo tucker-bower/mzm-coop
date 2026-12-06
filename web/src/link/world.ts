@@ -55,6 +55,8 @@ export class SharedWorld {
   private lastMode = -1;
   private t = 0;
   stats = { sent: 0, taken: 0 };
+  /** Bits not to give the partner yet (an escape's "escaped" events, D46). */
+  withheld: (kind: number, word: number) => number = () => 0;
 
   /** A new link: tell the partner everything, as they may have nothing (or a different file). */
   newLink(): void {
@@ -80,6 +82,7 @@ export class SharedWorld {
       for (let i = 0; i < k.words; i++) {
         let bits = k.read(game, k.at + 4 * i);
         if (k.kind === G.COOP_WORLD_EVENTS && i === 0) bits = (bits & ~PRIVATE_EVENTS) >>> 0;
+        bits = (bits & ~this.withheld(k.kind, i)) >>> 0;
         const key = `${k.kind}:${i}`;
         const fresh = (bits & ~(this.theirs.get(key) ?? 0)) >>> 0;
         if (!fresh) continue;

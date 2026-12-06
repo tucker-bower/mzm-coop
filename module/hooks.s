@@ -64,7 +64,7 @@ gCoopMapCaseOriginal:
     .align 2
     .global gCoopAIOriginal
 gCoopAIOriginal:
-    .space 4 * 38
+    .space 4 * 40
 
 @ The boss functions' pointers to the sprite stats tables, pointed at bosses.c's rows
 @ (gCoopHpWindows) by the patcher; what was there goes here. Up to 64.

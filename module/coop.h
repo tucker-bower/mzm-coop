@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 17
+#define COOP_VERSION 18
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -73,7 +73,15 @@ enum CoopCommand {
     COOP_CMD_BLOCK,     /* x, y, bg1 lo, hi, clipdata lo, hi, room: a block as the room's authority has it (world.c) */
     COOP_CMD_WORLD,     /* kind (COOP_WORLD_*), word, bits (4, little-endian): the partner's world, OR'd in (shared_world.c) */
     COOP_CMD_BROKEN,    /* area, room, x, y: a block that never reforms, broken in the partner's game (broken_blocks.c) */
+    COOP_CMD_ESCAPE,    /* time left (3 bytes, hundredths), the partner's COOP_ESCAPE_* bits (escape.c) */
 };
+/* An escape, as each host tells the other (COOP_CMD_ESCAPE, CoopEscapeState). */
+#define COOP_ESCAPE_RUNNING 0x01          /* the timer is running */
+#define COOP_ESCAPE_FAILED 0x02           /* it ran out */
+#define COOP_ESCAPE_OUT_OF_ZEBES 0x04     /* aboard the gunship (EVENT_ESCAPED_ZEBES) */
+#define COOP_ESCAPE_OUT_OF_CHOZODIA 0x08  /* aboard the escape ship (EVENT_ESCAPED_CHOZODIA) */
+#define COOP_ESCAPE_HEARD 0x80            /* (the module's: a partner's bits have come) */
+
 /* The shared world's bit sets (COOP_CMD_WORLD, D43), and their words. */
 enum CoopWorldKind {
     COOP_WORLD_EVENTS,       /* gEventsTriggered: 8 */

@@ -151,3 +151,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Arriving** in the partner's room now gets its blocks in every room, not only boss rooms (D42).
 - **Found on the way:** our warps (revives, pulls, going to the partner) skipped the door fade's merge of the room's broken blocks, so they were filed under the next room; `CoopWarp` merges first now.
 - PROTOCOL 11, COOP_VERSION 17.
+
+**D46: Escapes together: one timer, and out together** (the README's goal; agent, 2026-12-05; [design](design/escapes.md))
+- **One timer.** Options: one game's timer drives both (an authority, but each game's own HUD and failure still run on its own), or each runs its own and a game behind takes the other's time. Chosen: the second, with a second's slack for latency, so a pause gives nobody time and nothing races.
+- **Out together.** The first aboard waits in the closed ship (the take-off count held, in a wrapper around the ship's AI like the bosses') until the partner has boarded theirs. If time runs out for one, both fail, the one aboard by the game's own escape-failed effect.
+- **The shared world** holds back the "escaped" events while the partner's escape runs, or boarding would end theirs with them inside.
+- PROTOCOL 12, COOP_VERSION 18.

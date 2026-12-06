@@ -15,6 +15,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |
 | `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
+| `escape.c` | Escapes together (D46): the partner's escape time and state (`COOP_CMD_ESCAPE`), and the gunship and escape ship held until both are aboard |
 | `broken_blocks.c` | Blocks that never reform (D45): the partner's put in this game's per-area lists the game's way (`COOP_CMD_BROKEN`), and out of the room Samus is in |
 | `map_partner.c` | The partner on the pause map (D44): their map tile, worked out as the game's minimap does, and Samus's head tinted blue in the last hardware sprite |
 | `shared_world.c` | The shared world (D43): the partner's events, scenes seen, explored map, hatches and map stations OR'd in (`COOP_CMD_WORLD`); the HUD minimap redrawn and this room's opened hatches made plain |

@@ -86,6 +86,7 @@ const u16 gCoopAIHooked[COOP_AI_HOOKS] = {
     PSPRITE_KRAID, PSPRITE_RIDLEY, PSPRITE_MOTHER_BRAIN, PSPRITE_MECHA_RIDLEY, PSPRITE_IMAGO,
     PSPRITE_IMAGO_COCOON, PSPRITE_DEOREM_FIRST_LOCATION, PSPRITE_DEOREM_SECOND_LOCATION, PSPRITE_ACID_WORM,
     PSPRITE_ZEBETITE_ONE_AND_THREE, PSPRITE_ZEBETITE_TWO_AND_FOUR,
+    PSPRITE_GUNSHIP, PSPRITE_ESCAPE_SHIP, /* not bosses: the escapes' ships wait for both (escape.c) */
 #define S(id) ((id) | COOP_AI_SECONDARY)
     S(SSPRITE_KRAID_PART), S(SSPRITE_KRAID_SPIKE), S(SSPRITE_KRAID_NAIL),
     S(SSPRITE_RIDLEY_PART), S(SSPRITE_RIDLEY_TAIL), S(SSPRITE_RIDLEY_FIREBALL), S(SSPRITE_RIDLEY_BIG_FIREBALL),
@@ -183,6 +184,11 @@ void CoopBossAI(void) {
         return; /* can't happen: only these entries point here */
     }
     if (gCoopLink.magic != COOP_MAGIC) {
+        ai();
+        return;
+    }
+    if (key == PSPRITE_GUNSHIP || key == PSPRITE_ESCAPE_SHIP) {
+        CoopShipAI(key);
         ai();
         return;
     }

@@ -24,6 +24,10 @@
 #include "constants/menus/pause_screen.h"
 #include "sprites_ai/acid_worm.h"
 #include "structs/minimap.h"
+#include "structs/particle.h"
+#include "structs/escape.h"
+#include "constants/particle.h"
+#include "constants/escape.h"
 
 #define EXPORT(name, value) __asm__(".global " #name "\n.equ " #name ", %c0" :: "i"(value))
 #define OFFSET(name, type, member) EXPORT(name, __builtin_offsetof(type, member))
@@ -158,6 +162,28 @@ void Exports(void) {
     EXPORT(COOP_CMD_BLOCK, COOP_CMD_BLOCK);
     EXPORT(COOP_CMD_WORLD, COOP_CMD_WORLD);
     EXPORT(COOP_CMD_BROKEN, COOP_CMD_BROKEN);
+    EXPORT(COOP_CMD_ESCAPE, COOP_CMD_ESCAPE);
+    EXPORT(COOP_ESCAPE_RUNNING, COOP_ESCAPE_RUNNING);
+    EXPORT(COOP_ESCAPE_FAILED, COOP_ESCAPE_FAILED);
+    EXPORT(COOP_ESCAPE_OUT_OF_ZEBES, COOP_ESCAPE_OUT_OF_ZEBES);
+    EXPORT(COOP_ESCAPE_OUT_OF_CHOZODIA, COOP_ESCAPE_OUT_OF_CHOZODIA);
+    OFFSET(COOP_STATE_ESCAPE_SYNCS, struct CoopState, escapeSyncs);
+    OFFSET(COOP_STATE_SHIP_WAITS, struct CoopState, shipWaits);
+    OFFSET(COOP_STATE_ESCAPE_FAILED, struct CoopState, escapeFailed);
+    EXPORT(EVENT_MOTHER_BRAIN_KILLED, EVENT_MOTHER_BRAIN_KILLED);
+    EXPORT(EVENT_MECHA_RIDLEY_KILLED, EVENT_MECHA_RIDLEY_KILLED);
+    EXPORT(EVENT_ESCAPED_ZEBES, EVENT_ESCAPED_ZEBES);
+    EXPORT(EVENT_ESCAPED_CHOZODIA, EVENT_ESCAPED_CHOZODIA);
+    EXPORT(PSPRITE_GUNSHIP, PSPRITE_GUNSHIP);
+    EXPORT(PSPRITE_ESCAPE_SHIP, PSPRITE_ESCAPE_SHIP);
+    EXPORT(PE_ESCAPE, PE_ESCAPE);
+    EXPORT(PARTICLE_SIZE, sizeof(struct ParticleEffect));
+    EXPORT(PARTICLE_SLOTS, MAX_AMOUNT_OF_PARTICLES);
+    OFFSET(PARTICLE_STATUS, struct ParticleEffect, status);
+    OFFSET(PARTICLE_EFFECT, struct ParticleEffect, effect);
+    OFFSET(PARTICLE_STAGE, struct ParticleEffect, stage);
+    EXPORT(ESCAPE_STATUS_HAPPENING, ESCAPE_STATUS_HAPPENNING);
+    EXPORT(ESCAPE_STATUS_FAILED, ESCAPE_STATUS_FAILED);
     OFFSET(COOP_STATE_NEVER_REFORM, struct CoopState, neverReform);
     OFFSET(COOP_STATE_BLOCKS_BROKEN_HERE, struct CoopState, blocksBrokenHere);
     EXPORT(NEVER_REFORM_SIZE, NEVER_REFORM_BLOCKS_SIZE);
@@ -200,6 +226,8 @@ void Exports(void) {
     EXPORT(COOP_DEATH_REVIVE, COOP_DEATH_REVIVE);
     EXPORT(SUB_GAME_MODE_DYING, SUB_GAME_MODE_DYING);
     EXPORT(GM_GAMEOVER, GM_GAMEOVER);
+    EXPORT(GM_TOURIAN_ESCAPE, GM_TOURIAN_ESCAPE);
+    EXPORT(GM_CHOZODIA_ESCAPE, GM_CHOZODIA_ESCAPE);
     OFFSET(COOP_STATE_REVIVES, struct CoopState, revives);
     OFFSET(SD_INVINCIBLE, struct SamusData, invincibilityTimer);
     OFFSET(MUSIC_TRACK, struct MusicInfo, musicTrack);
@@ -218,6 +246,8 @@ void Exports(void) {
     OFFSET(SP_POSE, struct SpriteData, pose);
     OFFSET(SP_PROPS, struct SpriteData, properties);
     OFFSET(SP_FREEZE, struct SpriteData, freezeTimer);
+    OFFSET(SP_SAMUS_COLLISION, struct SpriteData, samusCollision);
+    EXPORT(SSC_CAN_STAND_ON_TOP, SSC_CAN_STAND_ON_TOP);
     EXPORT(SP_PROPS_DESTROYED, SP_DESTROYED);
     EXPORT(SP_PROPS_SECONDARY, SP_SECONDARY_SPRITE);
     EXPORT(SPRITE_POSE_DESTROYED, SPRITE_POSE_DESTROYED);

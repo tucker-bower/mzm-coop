@@ -15,6 +15,8 @@ import { Together, WAIT, type TogetherMsg, type Now } from "../../web/src/link/t
 import { handshake } from "../../web/src/play/lobby.ts";
 import { RoomBlocks, BLOCKS_PER_MSG, CELLS_PER_MSG, type BlocksMsg, type BlocksMessage, type CellsMsg } from "../../web/src/link/room_blocks.ts";
 import { readBroken, NeverReform, BROKEN_PER_MSG, type BrokenMsg } from "../../web/src/link/never_reform.ts";
+import { EscapeSync, readEscape, MAX_LEFT, type EscapeMsg } from "../../web/src/link/escape.ts";
+import { SharedWorld } from "../../web/src/link/world.ts";
 import { KINDS, PRIVATE_EVENTS } from "../../web/src/link/world.ts";
 import type { Game } from "../../web/src/core.ts";
 import type { Mailbox } from "../../web/src/link/mailbox.ts";
@@ -701,6 +703,81 @@ export const tests: Test[] = [
       assert.ok(ok([[6, 255, 1, 1]]));
       assert.ok(!ok([[7, 0, 1, 1]]) && !ok([[0, 0, 0, 1]]) && !ok([[0, 0, 1, 256]]) && !ok([[0, 0, 1]]));
       assert.ok(JSON.stringify({ t: "broken", b: Array.from({ length: BROKEN_PER_MSG }, () => [6, 255, 255, 255]) }).length < 16 * 1024);
+    },
+  },
+  {
+    name: "escapes (D46): the time and bits read, sent while it matters, and 'escaped' held back while the partner's runs",
+    async run() {
+      const mem = new Map<number, number>();
+      const r8 = (a: number) => mem.get(a) ?? 0;
+      const game = {
+        read8: r8,
+        read32: (a: number) => (r8(a) | (r8(a + 1) << 8) | (r8(a + 2) << 16) | (r8(a + 3) << 24)) >>> 0,
+      } as unknown as Game;
+      const setEv = (e: number, on = true) => {
+        const at = G.gEventsTriggered + (e >> 5) * 4 + ((e & 31) >> 3);
+        mem.set(at, on ? r8(at) | (1 << (e & 7)) : r8(at) & ~(1 << (e & 7)));
+      };
+      // 1:23.45 left, Mother Brain dead, the escape on.
+      // (hundredths, tenths, seconds, ten seconds, minutes, ten minutes)
+      [5, 4, 3, 2, 1, 0].forEach((v, i) => mem.set(G.gEscapeTimerDigits + i, v));
+      setEv(G.EVENT_MOTHER_BRAIN_KILLED);
+      mem.set(G.gCurrentEscapeStatus, G.ESCAPE_STATUS_HAPPENING);
+      assert.deepEqual(readEscape(game), { left: ((1 * 60) + 23) * 100 + 45, bits: G.COOP_ESCAPE_RUNNING });
+      setEv(G.EVENT_ESCAPED_ZEBES);
+      assert.equal(readEscape(game).bits, G.COOP_ESCAPE_OUT_OF_ZEBES, "aboard: not Zebes's timer any more");
+      setEv(G.EVENT_MECHA_RIDLEY_KILLED);
+      assert.equal(readEscape(game).bits, G.COOP_ESCAPE_RUNNING | G.COOP_ESCAPE_OUT_OF_ZEBES, "Chozodia's");
+      mem.set(G.gCurrentEscapeStatus, G.ESCAPE_STATUS_FAILED);
+      assert.equal(readEscape(game).bits, G.COOP_ESCAPE_FAILED | G.COOP_ESCAPE_OUT_OF_ZEBES);
+      // Sending: nothing without an escape; on a change; four times a second while either runs.
+      const e = new EscapeSync();
+      const sent: EscapeMsg[] = [];
+      e.send = (m) => sent.push(m);
+      e.newLink();
+      for (const ev of [G.EVENT_MOTHER_BRAIN_KILLED, G.EVENT_ESCAPED_ZEBES, G.EVENT_MECHA_RIDLEY_KILLED]) setEv(ev, false);
+      mem.set(G.gCurrentEscapeStatus, 0);
+      for (let i = 0; i < 60; i++) e.step(game, true);
+      assert.equal(sent.length, 0, "no escape: nothing");
+      setEv(G.EVENT_MOTHER_BRAIN_KILLED);
+      mem.set(G.gCurrentEscapeStatus, G.ESCAPE_STATUS_HAPPENING);
+      e.step(game, true);
+      assert.equal(sent.length, 1, "it starts: at once");
+      for (let i = 0; i < 60; i++) e.step(game, true);
+      assert.equal(sent.length, 5, "four a second while it runs");
+      e.step(game, false);
+      assert.equal(sent.length, 5, "not linked: nothing");
+      setEv(G.EVENT_ESCAPED_ZEBES);
+      e.step(game, true);
+      assert.equal(sent.at(-1)!.s, G.COOP_ESCAPE_OUT_OF_ZEBES, "aboard: at once");
+      const n = sent.length;
+      for (let i = 0; i < 60; i++) e.step(game, true);
+      assert.equal(sent.length, n, "aboard, the partner's done too: quiet");
+      const cmds: number[][] = [];
+      const mailbox = { command: (...a: number[]) => cmds.push(a) } as unknown as Mailbox;
+      e.receive({ t: "escape", l: 0x012345, s: G.COOP_ESCAPE_RUNNING }, mailbox);
+      assert.deepEqual(cmds, [[G.COOP_CMD_ESCAPE, 0x45, 0x23, 0x01, G.COOP_ESCAPE_RUNNING]]);
+      for (let i = 0; i < 15; i++) e.step(game, true);
+      assert.equal(sent.length, n + 1, "the partner's runs: ours keeps going to them");
+      // The world holds our "escaped" back while theirs runs, and only that.
+      const w = G.EVENT_ESCAPED_ZEBES >> 5;
+      assert.equal(e.withheld(w), (1 << (G.EVENT_ESCAPED_ZEBES & 31)) | (G.EVENT_ESCAPED_CHOZODIA >> 5 === w ? 1 << (G.EVENT_ESCAPED_CHOZODIA & 31) : 0));
+      const world = new SharedWorld();
+      const out: number[][] = [];
+      world.send = (m) => out.push(...m.w);
+      world.withheld = (kind, word) => (kind === G.COOP_WORLD_EVENTS ? e.withheld(word) : 0);
+      const wgame = { read8: () => 0, read32: (a: number) => (a === G.gEventsTriggered + 4 * w ? (1 << (G.EVENT_ESCAPED_ZEBES & 31)) | 1 : 0) } as unknown as Game;
+      world.newLink();
+      world.step(wgame, mailbox, G.GM_INGAME, true);
+      world.step(wgame, mailbox, G.GM_INGAME, true);
+      assert.deepEqual(out.filter((x) => x[0] === G.COOP_WORLD_EVENTS), [[G.COOP_WORLD_EVENTS, w, 1]], "the rest of the word goes, not 'escaped'");
+      e.receive({ t: "escape", l: 0, s: G.COOP_ESCAPE_OUT_OF_ZEBES }, mailbox);
+      for (let i = 0; i < 30; i++) world.step(wgame, mailbox, G.GM_INGAME, true);
+      assert.deepEqual(out.filter((x) => x[0] === G.COOP_WORLD_EVENTS).at(-1), [G.COOP_WORLD_EVENTS, w, 1 << (G.EVENT_ESCAPED_ZEBES & 31)], "and once they're out, it goes");
+      // From the wire.
+      const ok = (m: unknown) => parseReliable(JSON.stringify(m)) !== null;
+      assert.ok(ok({ t: "escape", l: MAX_LEFT, s: 0x0f }));
+      assert.ok(!ok({ t: "escape", l: MAX_LEFT + 1, s: 0 }) && !ok({ t: "escape", l: 1, s: 0x80 }) && !ok({ t: "escape", l: -1, s: 0 }) && !ok({ t: "escape", s: 1 }));
     },
   },
 ];
