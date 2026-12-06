@@ -3,34 +3,13 @@
 // and runs the same fight. The guest's hits come off the one boss; a kill kills it in both
 // games, and each plays its death and sets its event. The boss goes for one Samus at a
 // time and switches ("Boss aggro"); its health is "Enemy health" times the players.
-//
-// Hits are made by lowering a boss's health in memory: that's all the module sees of a
-// hit (a drop the snapshot didn't make), and boss rooms need set-up we can't script yet.
+// The fights themselves are in ../fight.ts; Ridley, the Acid Worm and Deorem in late_bosses.ts.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, warp, placeSamus, core, coopRom, G, Key, sprites, type Game } from "../lib.ts";
+import { needRom, linkedPair, warp, core, coopRom, G, Key, sprites, type Game } from "../lib.ts";
 import { CoopHost } from "../../web/src/link/host.ts";
-import { defaults, applyLevel, type Values } from "../../web/src/settings.ts";
-
-interface Fight {
-  name: string;
-  area: number;
-  room: number;
-  /** The sprite whose health a real shot lowers. */
-  id: number;
-  secondary: boolean;
-  /** The event its death sets, if it sets one by itself. */
-  event?: number;
-  /** Samus beside it first (block columns from it): sprites off screen don't run. */
-  near?: number;
-  /** Starting the fight: keys held for some frames (it ignores shots before). */
-  start?: { keys: number; frames: number };
-  /** Whether a game's boss is dead or dying, when it sets no event of its own. By default:
-   *  the game has removed the sprite. */
-  dead?: (g: Game) => boolean;
-}
-
-const pose = (g: Game, id: number) => sprites(g).find((s) => s.id === id && !s.secondary)?.pose ?? -1;
+import { defaults, applyLevel } from "../../web/src/settings.ts";
+import { type Fight, pose, event, kill, energy, tableHealth, state32, inFight, fightTest } from "../fight.ts";
 
 const FIGHTS: Fight[] = [
   { name: "Kraid", area: 1, room: 30, id: G.PSPRITE_KRAID, secondary: false, event: G.EVENT_KRAID_KILLED },
@@ -49,87 +28,6 @@ const FIGHTS: Fight[] = [
   { name: "a Zebetite", area: 4, room: 4, id: G.PSPRITE_ZEBETITE_ONE_AND_THREE, secondary: false, near: -3,
     event: G.EVENT_ZEBETITE_ONE_DESTROYED },
 ];
-
-/** The one a shot lowers: of the fight's sprites, the one with the most health. */
-const target = (g: Game, f: Fight) =>
-  sprites(g).filter((s) => s.id === f.id && s.secondary === f.secondary && s.health > 1).sort((x, y) => y.health - x.health)[0];
-const healthAt = (g: Game, slot: number) => g.read16(G.gSpriteData + slot * G.SPRITE_SIZE + G.SP_HEALTH);
-const exists = (g: Game, slot: number) => (g.read16(G.gSpriteData + slot * G.SPRITE_SIZE + G.SP_STATUS) & 1) === 1;
-const event = (g: Game, e: number) => ((g.read32(G.gEventsTriggered + (e >> 5) * 4) >>> (e & 31)) & 1) === 1;
-/** A hit, as the module sees one: the health drops by `n` in a frame. */
-const hit = (g: Game, slot: number, n: number) => g.write16(G.gSpriteData + slot * G.SPRITE_SIZE + G.SP_HEALTH, Math.max(0, healthAt(g, slot) - n));
-/** A kill, as the game's own ProjectileDealDamage makes one. */
-function kill(g: Game, slot: number): void {
-  const at = G.gSpriteData + slot * G.SPRITE_SIZE;
-  g.write16(at + G.SP_HEALTH, 0);
-  g.write8(at + G.SP_PROPS, g.read8(at + G.SP_PROPS) | G.SP_PROPS_DESTROYED);
-  g.write8(at + G.SP_POSE, G.SPRITE_POSE_DESTROYED);
-  g.write8(at + G.SP_FREEZE, 0);
-}
-const energy = (g: Game) => g.read16(G.gEquipment + G.EQ_CUR_ENERGY);
-const tableHealth = (g: Game, id: number) => g.read16(G.sPrimarySpriteStats + id * G.SPRITE_STATS_ROW);
-const state32 = (g: Game, off: number) => g.read32(G.COOP_STATE + off);
-
-/** Both players in the fight's room, on the same frame of it (B takes A's state). */
-async function inFight(f: Fight, rules: Values = defaults()) {
-  const p = await linkedPair(rules);
-  p.run(5); // the link settles: enemy health is for two from here
-  warp(p.a.game, f.area, f.room, 0xff, () => p.step());
-  p.run(90);
-  if (f.near !== undefined) {
-    const it = sprites(p.a.game).find((s) => s.id === f.id && s.secondary === f.secondary)!;
-    placeSamus(p.a.game, Math.floor(it.x) + f.near);
-    p.run(60);
-  }
-  if (f.start) p.run(f.start.frames, f.start.keys);
-  p.b.game.loadState(p.a.game.saveState());
-  p.run(10);
-  const t = target(p.a.game, f);
-  assert.ok(t, `${f.name} is in ${f.area}:${f.room}`);
-  const [auth, guest] = p.a.enemies.role === G.COOP_ROLE_AUTHORITY ? [p.a, p.b] : [p.b, p.a];
-  assert.equal(auth.enemies.role, G.COOP_ROLE_AUTHORITY, "one runs the fight");
-  assert.equal(guest.enemies.role, G.COOP_ROLE_GUEST, "the other takes it");
-  return { ...p, auth, guest, slot: t.slot };
-}
-
-function fightTest(f: Fight): Test {
-  return {
-    name: `${f.name}: one boss; the guest's hits come off it, and a kill kills it in both games`,
-    async run() {
-      needRom();
-      const { auth, guest, step, run, done, slot } = await inFight(f);
-      const A = auth.game, B = guest.game;
-      const start = healthAt(A, slot);
-      assert.equal(healthAt(B, slot), start, "the guest's is the authority's");
-      // The guest hits it: it comes off the one boss, once.
-      hit(B, slot, 3);
-      run(6);
-      assert.equal(healthAt(A, slot), start - 3, "the guest's hit came off the boss");
-      assert.equal(healthAt(B, slot), start - 3, "and the guest's game shows it, once");
-      // The authority hits it, and both in the same frame.
-      hit(A, slot, 2);
-      run(6);
-      hit(A, slot, 1);
-      hit(B, slot, 1);
-      run(6);
-      assert.equal(healthAt(A, slot), start - 7, "every hit, once");
-      assert.equal(healthAt(B, slot), start - 7, "the guest's follows");
-      // The guest finishes it: it dies in both games, each its own way.
-      hit(B, slot, 0xffff);
-      const dead = (g: Game) => f.event !== undefined ? event(g, f.event) : f.dead ? f.dead(g) : !exists(g, slot);
-      let a = false, b = false;
-      for (let i = 0; i < 2400 && !(a && b); i++) {
-        step();
-        a ||= dead(A);
-        b ||= dead(B);
-      }
-      const poses = (g: Game) => sprites(g).filter((x) => !x.secondary).map((x) => `${x.id}:${x.pose.toString(16)}`).join(" ");
-      assert.ok(a, `the authority's ${f.name} died (${poses(A)})`);
-      assert.ok(b, `the guest's ${f.name} died too, in its own game (${poses(B)})`);
-      done();
-    },
-  };
-}
 
 export const tests: Test[] = [
   ...FIGHTS.map(fightTest),

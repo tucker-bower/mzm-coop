@@ -88,7 +88,7 @@ struct CoopState {
     u8 groundKnown;
     u8 goPending;       /* L on the map: go to the partner once the map has closed */
     u16 goes;           /* times gone to the partner from the map (tests) */
-    u16 pad5;
+    u16 blocks;         /* blocks set to the room authority's (COOP_CMD_BLOCK, tests) */
 };
 extern struct CoopState gCoopState;
 
@@ -133,6 +133,7 @@ void CoopTrackPartner(void);
 boolu32 CoopGoTo(const struct CoopSamus* p);
 void CoopMapFrame(void);
 boolu32 CoopGoFrame(void);
+void CoopSetBlock(const u8* arg);
 u32 CoopRoomDoor(u32 area, u32 room);
 
 /* save.c */

@@ -174,6 +174,9 @@ static void RunCommands(void) {
             case COOP_CMD_HIT:
                 CoopApplyHit(m->arg);
                 break;
+            case COOP_CMD_BLOCK:
+                CoopSetBlock(m->arg);
+                break;
             case COOP_CMD_SAVE:
                 if (!CoopJointSave(m->arg)) {
                     return; /* our own save is under way: next frame */

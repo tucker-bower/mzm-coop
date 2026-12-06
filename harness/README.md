@@ -14,6 +14,8 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/progress.ts` | Shared progression with real pickups: tanks, upgrades, late join, pause, sharing off |
 | `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only |
 | `tests/bosses.ts` | One boss (D36): hits from both, at the same moment, a kill by either killing it in both its own way, the guest's fight a frame behind; aggro switching; health and damage taken by Difficulty (D37) |
+| `tests/late_bosses.ts` | The bosses behind story events, each set in the file first (D42): Ridley, the Acid Worm and Deorem (both places) fought together as in `bosses.ts`; Deorem's health check with two players; a partner who comes back mid-fight gets the room's blocks |
+| `fight.ts` | Not a test: both players into a boss room on the same frame of the fight, and the test every boss gets (`bosses.ts`, `late_bosses.ts`) |
 | `tests/save.ts` | Joint saves (D39): a station save saves both, at the station, each with their own things; a downed partner saves once up; both down, Continue puts both there; "Saving refills partner" on and off (D41) |
 | `tests/go.ts` | Going to the partner (D40): L on the map, onto their last spot standing, with the new area's music and the HUD intact; refused when they can't be reached; not during the map's fades or on the status screen; Easy Sleep when alone |
 | `tests/revive.ts` | Falling (D38): up beside the partner after the death plays; down in Kraid's fight until the partner kills him, who then stays dead; both down; revives off; alone |

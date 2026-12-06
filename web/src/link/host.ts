@@ -10,6 +10,7 @@ import { Together, type TogetherMsg } from "./together.ts";
 import { Revive } from "./revive.ts";
 import { JointSave, type SavedMsg } from "./joint_save.ts";
 import { GoToPartner } from "./go.ts";
+import { RoomBlocks, type BlocksMessage } from "./room_blocks.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -52,6 +53,8 @@ export class CoopHost {
   /** Joint saves (D39): saving in either game saves both. */
   readonly jointSave = new JointSave();
   readonly go = new GoToPartner();
+  /** A boss room's blocks, for a partner who arrives mid-fight (D42). */
+  readonly blocks = new RoomBlocks();
   /** What came with the partner's latest presence: frames in their room, and the senior's verdict. */
   private partnerRoomAge = 0;
   private partnerVerdict = 0;
@@ -89,6 +92,9 @@ export class CoopHost {
     this.jointSave.send = (m) => {
       if (this.link?.open) this.link.sendReliable(m);
     };
+    this.blocks.send = (m) => {
+      if (this.link?.open) this.link.sendReliable(m);
+    };
   }
 
   attach(link: Link): void {
@@ -97,6 +103,7 @@ export class CoopHost {
     this.enemies.newLink();
     this.together.newLink();
     this.jointSave.newLink();
+    this.blocks.newLink();
     link.onFast = (d) => this.receiveFast(d);
     link.onReliable = (m) => {
       if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
@@ -105,6 +112,7 @@ export class CoopHost {
       if (m.t === "hit") this.enemies.receiveHit(m as HitMsg, this.mailbox);
       if (m.t === "pull" || m.t === "pulled") this.together.receive(m as TogetherMsg);
       if (m.t === "saved") this.jointSave.receive(m as SavedMsg);
+      if (m.t === "blocks?" || m.t === "blocks") this.blocks.receive(m as BlocksMessage, this.game, this.mailbox, this.self());
       this.onReliable(m);
     };
     // Catch the partner up on everything this game has (idempotent on their side).
@@ -192,6 +200,7 @@ export class CoopHost {
       this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
         enemyHealth(this.rules, this.players()));
       this.mailbox.setChallenge(this.rules.damageTaken ?? 100, this.rules.aggro ?? 50);
+      this.blocks.step(me, partner, this.enemies.role);
     }
   }
 

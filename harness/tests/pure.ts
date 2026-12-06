@@ -13,6 +13,9 @@ import type { Presence } from "../../web/src/link/mailbox.ts";
 import { EnemySync, Verdict } from "../../web/src/link/enemies.ts";
 import { Together, WAIT, type TogetherMsg, type Now } from "../../web/src/link/together.ts";
 import { handshake } from "../../web/src/play/lobby.ts";
+import { RoomBlocks, BLOCKS_PER_MSG, type BlocksMsg } from "../../web/src/link/room_blocks.ts";
+import type { Game } from "../../web/src/core.ts";
+import type { Mailbox } from "../../web/src/link/mailbox.ts";
 import * as G from "../../web/src/generated/game.ts";
 import { normalizeCode, newRoomCode, inviteLink, codeFromHash } from "../../web/src/link/rtc.ts";
 import { moduleSourceHash } from "../../tools/module_source.ts";
@@ -512,6 +515,51 @@ export const tests: Test[] = [
       assert.equal(d(fallen, null, true, SILENCE), G.COOP_DEATH_GAME_OVER, "a partner ten seconds gone: over");
       const solo = new Revive();
       assert.equal(solo.step({ me: fallen, partner: null, partnerAge: Infinity, revive: true }), G.COOP_DEATH_GAME_OVER, "alone: over");
+    },
+  },
+  {
+    name: "boss room blocks (D42): the guest sends its game only the blocks that differ, and only in that room",
+    async run() {
+      // A room 3 × 2 blocks: background 1 and clipdata maps in a fake game's memory.
+      const room = (bg1: number[], clip: number[]) => {
+        const mem = new Map<number, number>();
+        const w16 = (a: number, v: number) => { mem.set(a, v & 0xff); mem.set(a + 1, v >> 8); };
+        const w32 = (a: number, v: number) => { w16(a, v & 0xffff); w16(a + 2, v >>> 16); };
+        const P = G.gBgPointersAndDimensions;
+        w32(P + 8, 0x02010000); w16(P + 12, 3); w16(P + 14, 2);
+        w32(P + 24, 0x02020000); w16(P + 28, 3); w16(P + 30, 2);
+        bg1.forEach((v, i) => w16(0x02010000 + 2 * i, v));
+        clip.forEach((v, i) => w16(0x02020000 + 2 * i, v));
+        const r8 = (a: number) => mem.get(a) ?? 0;
+        return {
+          read16: (a: number) => r8(a) | (r8(a + 1) << 8),
+          read32: (a: number) => (r8(a) | (r8(a + 1) << 8) | (r8(a + 2) << 16) | (r8(a + 3) << 24)) >>> 0,
+          readBytes: (a: number, n: number) => Uint8Array.from({ length: n }, (_, i) => r8(a + i)),
+        } as unknown as Game;
+      };
+      const me = { valid: true, area: 3, room: 12, boss: true } as Presence;
+      const sent: unknown[] = [];
+      const authority = new RoomBlocks();
+      authority.send = (m) => sent.push(JSON.parse(JSON.stringify(m)));
+      // The authority's room: the fight broke block 1's floor (both maps) and changed block 4's clipdata only.
+      authority.receive({ t: "blocks?", a: [3, 12] }, room([5, 0, 7, 8, 9, 10], [0x10, 0, 0x10, 0x10, 0x8000, 0x10]), null as unknown as Mailbox, me);
+      assert.equal(sent.length, 1, "one part for a small room");
+      const msg = sent[0] as BlocksMsg;
+      assert.ok(parseReliable(JSON.stringify(msg)), "a valid message");
+      assert.ok(BLOCKS_PER_MSG * 4 * 4 / 3 < 16 * 1024, "a full part fits a reliable message");
+      const cmds: number[][] = [];
+      const mailbox = { command: (...a: number[]) => cmds.push(a) } as unknown as Mailbox;
+      const guest = new RoomBlocks();
+      guest.receive(msg, room([5, 6, 7, 8, 9, 10], [0x10, 0x10, 0x10, 0x10, 0x10, 0x10]), mailbox, me);
+      assert.deepEqual(cmds, [[G.COOP_CMD_BLOCK, 1, 0, 0, 0, 0, 0, 12], [G.COOP_CMD_BLOCK, 1, 1, 9, 0, 0, 0x80, 12]],
+        "block 1 (both maps) and block 4 (its clipdata), as x, y, bg1, clipdata, room");
+      cmds.length = 0;
+      guest.receive(msg, room([5, 6, 7, 8, 9, 10], [0x10, 0x10, 0x10, 0x10, 0x10, 0x10]), mailbox, { ...me, room: 13 });
+      assert.equal(cmds.length, 0, "not in that room any more: nothing");
+      // Checked from the wire.
+      for (const bad of [{ ...msg, a: [3] }, { ...msg, w: 0 }, { ...msg, w: 300 }, { ...msg, bg1: 5 }, { t: "blocks?", a: [1, 999] }]) {
+        assert.equal(parseReliable(JSON.stringify(bad)), null, JSON.stringify(bad).slice(0, 60));
+      }
     },
   },
 ];

@@ -32,6 +32,17 @@
 - **How it's applied.** Boss AIs compare health with the spawn figure in the game's stats table (Kraid's palette stages, Mecha Ridley's phases), so scaling the sprite alone would bring their phases early. Instead, each boss function's literal pointer to that table is pointed at a row of ours (`gCoopHpWindows`, patched in by `tools/make_patch.ts`, which also checks that no unlisted boss function reads the table). Phases then come at the same share of the health.
 - **When it changes.** Never mid-fight: the rows change only when no boss is alive in the room.
 
+- **Deorem** (D42) judges its eye's health against a constant, the game's full health (three missiles), not against the table: "still at full health" (it attacks straight down, and the fight's 30 s don't run), and its thirds. So while Deorem's or its eye's AI runs, `CoopBossAI` shows it the eye's health in the game's scale, by the same share: full is full, anything less is less, and alive stays above 0. Afterwards the real health goes back, unless the AI changed it. No other boss judges health by a constant.
+
+### A boss room's blocks (D42)
+
+A fight changes its room: Ridley's doors and floor, the Acid Worm's pit, Deorem's walls. A partner who comes in after the fight started (going to their partner from the map, D40, or back after stepping out) loads the room as it was.
+- **Who asks.** On their first frame in a boss room as its guest, a player's host asks the room's authority for its blocks (`blocks?`).
+- **The answer.** The authority's host reads its game's background 1 and clipdata maps and sends them (`blocks`, 2048 cells a message).
+- **Only what differs.** The guest's host compares them with its own game's maps, and sends its game each block that differs (`COOP_CMD_BLOCK`). The module sets it with the game's own setters, which redraw it if it's on screen (`module/world.c`).
+- **Players who came in together** (D35) have the same room, so nothing differs.
+- The host only reads game memory and writes the mailbox (D25).
+
 ### Difficulty (SOTN Co-op D193, D213)
 
 One setting on the Challenge page: Easy, Medium (default), Hard, Nightmare, or Custom.
@@ -50,9 +61,9 @@ One setting on the Challenge page: Easy, Medium (default), Hard, Nightmare, or C
 
 ## Acceptance criteria
 
-Tested in `harness/tests/bosses.ts`, with real games:
+Tested in `harness/tests/bosses.ts` and `late_bosses.ts`, with real games:
 
-- In the rooms of Kraid, Imago, the cocoon's vine, Mecha Ridley's cover and a Zebetite:
+- In the rooms of Kraid, Imago, the cocoon's vine, Mecha Ridley's cover, a Zebetite, Ridley, the Acid Worm and Deorem (both places). The last three wait on story events, which the tests set in the file first. The Acid Worm comes up for a Samus on its zipline, and Deorem for one under its middle.
   - the guest's hits come off the one boss;
   - so do the authority's, and hits in the same frame each count once;
   - a kill by either side kills it in both games, which play their own deaths.
@@ -67,13 +78,14 @@ Tested in `harness/tests/bosses.ts`, with real games:
 - **Damage taken:**
   - Nightmare's hits take twice the energy and Easy's half;
   - Easy spares a hit that would have killed you on Medium.
+- **Deorem** with two players: twice its health, in both games. Untouched, it's still at full health (its timer holds); hit once, the timer runs.
+- **Coming back mid-fight:** A fights Ridley while B steps out; B comes back to the room as it loads. Within half a second B's room matches A's, set by B's module. A, there first, never asks. A unit test covers the comparison (a block whose clipdata alone differs is sent; another room's answer isn't) and the message checks.
 - Unit tests in `pure.ts` cover the levels, Custom, the per-player curve, and preset codes.
-- Each of these was mutation-checked: aim, roll, state copy, rows, scaling, guest kill.
+- Each of these was mutation-checked: aim, roll, state copy, rows, scaling, guest kill; Deorem's view and putting its health back; the blocks' setters (each map), who asks, asking again in a new room, and the comparison.
 
 ## Known gaps
 
-- **Deorem** checks its "still at full health" with a constant (`DEOREM_MAX_HEALTH`) as well as the table, so it isn't scaled consistently.
-- **Ridley, Acid Worm and Deorem aren't tested.** They only appear after story events the tests can't set up yet. They use the same path.
-- **A partner arriving mid-fight** gets the fight's sprites and state, but not background changes made before they arrived. Usually they're pulled in at the door (D35), so this is rare.
+- **A partner arriving mid-fight** gets the fight's sprites, its state and the room's blocks (D42), but not other room effects made before: the Acid Worm's acid level (`gEffectYPosition`), palettes. The Acid Worm restores its pit blocks often, so its room is the hardest to catch differing, and the test uses Ridley's.
+- **A block mid-break** (one shot away, waiting to reform) comes over as it is, without its timer.
 - **Kraid's palette** stage changes a frame late on the guest when the guest's hit causes it.
 - **Dying in a boss fight:** you stay down until your partner wins it, then get up beside them ([revive.md](revive.md), D38).

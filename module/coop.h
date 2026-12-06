@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 13
+#define COOP_VERSION 14
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -70,6 +70,7 @@ enum CoopCommand {
     COOP_CMD_WARP,      /* area, room (0xFF: the door's), door (0xFF: the room's first), cutscene to play on the way (0: none) */
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
     COOP_CMD_SAVE,      /* refill (1: fill energy and ammo first): the partner saved: save this file at their place (the partner slot) (save.c) */
+    COOP_CMD_BLOCK,     /* x, y, bg1 lo, hi, clipdata lo, hi, room: a block as the room's authority has it (world.c) */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
 #define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */

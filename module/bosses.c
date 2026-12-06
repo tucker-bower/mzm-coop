@@ -21,6 +21,7 @@
 #include "gba.h"
 #include "globals.h"
 #include "constants/game_state.h"
+#include "constants/projectile.h"
 #include "constants/sprite.h"
 #include "structs/connection.h"
 #include "structs/game_state.h"
@@ -119,18 +120,58 @@ static u32 CurrentSlot(void) {
     return 0;
 }
 
+/* Deorem's AI judges its eye's health against a constant, the game's full health
+ * (DEOREM_MAX_HEALTH, three missiles), not the stats table we scale: "still at full health"
+ * (straight down, the fight's timer held) and its thirds. So while Deorem's or its eye's AI
+ * runs, the eye shows it our health in the game's scale; what's left of it, by the same
+ * share. Full is full, and anything short of full is short of it. */
+#define DEOREM_FULL (MISSILE_DAMAGE * 3)
+extern u16 sHpDeoremEye[1];
+
+static struct SpriteData* DeoremEye(u32 key) {
+    struct SpriteData* eye;
+
+    if (key == (SSPRITE_DEOREM_EYE | COOP_AI_SECONDARY)) {
+        return &gCurrentSprite;
+    }
+    if (key != PSPRITE_DEOREM_FIRST_LOCATION && key != PSPRITE_DEOREM_SECOND_LOCATION) {
+        return 0;
+    }
+    if (gCurrentSprite.work3 >= COOP_SPRITES) {
+        return 0;
+    }
+    eye = &gSpriteData[gCurrentSprite.work3]; /* Deorem keeps its eye's slot there */
+    if (!(eye->status & SPRITE_STATUS_EXISTS) || !(eye->properties & SP_SECONDARY_SPRITE) ||
+        eye->spriteId != SSPRITE_DEOREM_EYE) {
+        return 0; /* not spawned yet */
+    }
+    return eye;
+}
+
+static u16 DeoremView(u32 health) {
+    u32 full = sHpDeoremEye[0], v;
+
+    if (full == 0 || full == DEOREM_FULL || health == 0) {
+        return health;
+    }
+    if (health >= full) {
+        return DEOREM_FULL;
+    }
+    v = (health * DEOREM_FULL + full - 1) / full; /* rounded up: alive stays alive */
+    return v >= DEOREM_FULL ? DEOREM_FULL - 1 : v;
+}
+
+static void RunAI(void (*ai)(void));
+
 /* In place of a boss sprite's AI. A guest takes its random number from the authority's
  * frame (as SpriteUpdate makes it), so both make the same choices. While the boss goes
  * for the partner, the AI sees the partner's Samus; what it does to "Samus" then (a grab, a
  * drain) is undone afterwards: it's the partner's game that does that, to them. */
 void CoopBossAI(void) {
-    struct CoopState* st = &gCoopState;
-    const struct CoopSamus* p = &gCoopLink.partner;
     void (*ai)(void) = 0;
-    struct SamusData samus;
-    struct SamusPhysics physics;
+    struct SpriteData* eye;
     u32 i, key = gCurrentSprite.spriteId | ((gCurrentSprite.properties & SP_SECONDARY_SPRITE) ? COOP_AI_SECONDARY : 0);
-    u16 energy;
+    u16 real = 0, view = 0;
 
     for (i = 0; i < COOP_AI_HOOKS; i++) {
         if (gCoopAIHooked[i] == key) {
@@ -145,6 +186,25 @@ void CoopBossAI(void) {
         ai();
         return;
     }
+    eye = DeoremEye(key);
+    if (eye != 0) {
+        real = eye->health;
+        eye->health = view = DeoremView(real);
+    }
+    RunAI(ai);
+    if (eye != 0 && eye->health == view) {
+        eye->health = real; /* the AI left it alone: our health again */
+    }
+}
+
+/* A boss's AI, aimed at whichever Samus it goes for. */
+static void RunAI(void (*ai)(void)) {
+    struct CoopState* st = &gCoopState;
+    const struct CoopSamus* p = &gCoopLink.partner;
+    struct SamusData samus;
+    struct SamusPhysics physics;
+    u16 energy;
+
     if (st->rngFrom) {
         gSpriteRng = ARRAY_ACCESS(sSpriteRandomNumberTable, st->rngFrame8 + CurrentSlot() + st->rngFrame16 / 16 +
                                                                gCurrentSprite.xPosition + gCurrentSprite.yPosition);
@@ -176,10 +236,11 @@ static u32 Random(void) {
  * health column is ours: those functions read no other. A window spans the ids that one
  * function looks up (Deorem's two places, the Zebetites' two sprites). */
 #define ROW SPRITE_STATS_COUNT /* u16s in a stats table row */
+u16 sHpDeoremEye[1]; /* read by DeoremView */
 static u16 sHpKraid[1], sHpDeorem[(PSPRITE_DEOREM_SECOND_LOCATION - PSPRITE_DEOREM_FIRST_LOCATION) * ROW + 1],
     sHpCocoon[1], sHpRidley[1], sHpMotherBrain[1], sHpAcidWorm[1],
     sHpZebetite[(PSPRITE_ZEBETITE_TWO_AND_FOUR - PSPRITE_ZEBETITE_ONE_AND_THREE) * ROW + 1], sHpImago[1],
-    sHpMechaRidley[1], sHpDeoremEye[1], sHpMotherBrainPart[1], sHpMechaRidleyPart[1], sHpCocoonVine[1];
+    sHpMechaRidley[1], sHpMotherBrainPart[1], sHpMechaRidleyPart[1], sHpCocoonVine[1];
 
 #define WINDOW(sec, first, last, rows) {sec, first, last, 0, (u32) (rows) - (first) * ROW * 2, rows}
 const struct CoopHpWindow gCoopHpWindows[COOP_HP_WINDOWS] = {

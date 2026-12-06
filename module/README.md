@@ -10,12 +10,12 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `partner.c` | Drawing the partner in the slots the host picked; suit colours for both Samuses |
 | `progress.c` | Reporting this file's items and abilities; adding the partner's (D26) |
 | `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's, as the game draws its own |
-| `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37) |
+| `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37); Deorem's eye shown to its AI in the game's scale (D42) |
 | `damage.c` | Damage taken: rescales each drop in Samus's energy (D37) |
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |
 | `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
-| `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35). Going to the partner: L on the map, onto their last spot standing (D40) |
+| `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35). Going to the partner: L on the map, onto their last spot standing (D40). A boss room's blocks set to its authority's (`COOP_CMD_BLOCK`, D42) |
 | `hooks.s` | The two hook stubs and their chain slots |
 | `exports.c` | Not linked: struct offsets and enum values for `generated/game.ts` |
 | `module.ld` | Where code and RAM go |

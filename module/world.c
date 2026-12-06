@@ -8,7 +8,11 @@
  * in place of Easy Sleep. The map closes the game's own way; on the first in-game frame
  * after it, the partner's room loads by a door instead of ours coming back, and Samus is
  * put on the partner's last spot standing on the ground (revive.c's Place). A partner who
- * can't be reached (loading, paused, down) gets the menu's refusal sound, and the map stays. */
+ * can't be reached (loading, paused, down) gets the menu's refusal sound, and the map stays.
+ *
+ * A boss room's blocks: a fight changes its room (the Acid Worm's pit floor, Deorem's walls).
+ * A partner who arrives mid-fight loaded the room as it was, so their host asks the room's
+ * authority for its blocks and sends those that differ here (COOP_CMD_BLOCK). */
 #include "module.h"
 #include "macros.h"
 #include "gba.h"
@@ -29,6 +33,8 @@
 #include "audio_wrappers.h"
 #include "menus/pause_screen_map.h"
 #include "dma.h"
+#include "bg_clip.h"
+#include "structs/bg_clip.h"
 extern const struct Door* sAreaDoorsPointers[]; /* declared in connection.c only */
 
 #define AREAS MAX_AMOUNT_OF_AREAS
@@ -210,4 +216,24 @@ boolu32 CoopGoFrame(void) {
     }
     s->goes++;
     return TRUE;
+}
+
+/* A block (its background tile and its clipdata) as the room's authority has it. Through the
+ * game's own setters, which redraw it if it's on screen. */
+void CoopSetBlock(const u8* a) {
+    u32 x = a[0], y = a[1];
+    u16 bg1 = a[2] | (a[3] << 8), clip = a[4] | (a[5] << 8);
+
+    if (a[6] != gCurrentRoom || x >= gBgPointersAndDimensions.clipdataWidth ||
+        y >= gBgPointersAndDimensions.clipdataHeight || x >= gBgPointersAndDimensions.backgrounds[1].width ||
+        y >= gBgPointersAndDimensions.backgrounds[1].height) {
+        return; /* another room's, by now */
+    }
+    if (GET_BG_BLOCK(1, x, y) != bg1) {
+        BgClipSetBg1BlockValue(bg1, y, x);
+    }
+    if (GET_CLIP_BLOCK(x, y) != clip) {
+        BgClipSetClipdataBlockValue(clip, y, x);
+    }
+    gCoopState.blocks++;
 }

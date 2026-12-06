@@ -7,8 +7,9 @@ import type { ProgressMsg } from "./progress.ts";
 import type { HitMsg } from "./enemies.ts";
 import type { TogetherMsg } from "./together.ts";
 import type { SavedMsg } from "./joint_save.ts";
+import type { BlocksMessage } from "./room_blocks.ts";
 
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;
@@ -37,7 +38,8 @@ export type Reliable =
   | ProgressMsg
   | HitMsg
   | TogetherMsg
-  | SavedMsg;
+  | SavedMsg
+  | BlocksMessage;
 
 /** A link to one partner, whatever carries it. */
 export interface Link {
@@ -52,7 +54,7 @@ export interface Link {
 
 const MAX_RELIABLE = 16 * 1024;
 
-const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit", "pull", "pulled", "saved"]);
+const KNOWN = new Set(["helo", "start", "rules", "chat", "bye", "item", "abil", "sync", "hit", "pull", "pulled", "saved", "blocks?", "blocks"]);
 const ITEM_FIELDS = ["area", "room", "type", "x", "y"] as const;
 const isInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
@@ -69,6 +71,9 @@ export function parseReliable(text: string): Reliable | null {
     if (m.t === "pull" && !bytes(m.a, 3)) return null;
     if (m.t === "pulled" && typeof m.ok !== "boolean") return null;
     if (m.t === "saved" && (!bytes(m.a, 2) || !isInt(m.r, 0, 1) || !Array.isArray(m.bg) || m.bg.length !== 8 || !m.bg.every((v) => isInt(v, 0, 0xffff)))) return null;
+    if (m.t === "blocks?" && !bytes(m.a, 2)) return null;
+    if (m.t === "blocks" && (!bytes(m.a, 2) || !isInt(m.w, 1, 255) || !isInt(m.h, 1, 255) || !isInt(m.at, 0, 255 * 255) ||
+      typeof m.bg1 !== "string" || typeof m.clip !== "string")) return null;
     if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;
     if (m.t === "helo") {
       if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;
