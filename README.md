@@ -37,7 +37,7 @@ We looked for a game whose community has no co-op yet, that would be fun with tw
 - **Power each other up, live.** When either of you gets an item, both of you have it within a moment. That covers every suit, beam, missile type, bomb and movement upgrade, and every tank (energy, missile, super missile, power bomb). It includes the unknown items, which come alive for both of you together.
 - **The world is shared:** the explored map, opened hatches, destroyed blocks that stay destroyed, bosses beaten, statue hints and story events are the same in both games.
 - **What stays your own:** your current energy and ammo, and where you are. Picking up a tank still refills the one who found it, and the other player gets its capacity.
-- **Shared saves.** Saving at a save station saves both games, and it can refill your partner too (an adventure setting). Either of you can pick up the adventure later, host it or play it solo.
+- **Shared saves.** Saving at a save station saves both games, and fills you both up (an adventure setting). Either of you can pick up the adventure later, host it or play it solo.
 
 **Fight together**
 - **Your partner is a real second Samus in your game.** On the same screen you see them run, jump, shinespark and shoot, and their shots hit your enemies.
@@ -113,7 +113,7 @@ This is SOTN Co-op's architecture, moved into the browser. A small **co-op modul
 - **Rollback for the partner's body,** as SOTN Co-op does (D226). The body runs on a guess of the partner's buttons and corrects itself when the real ones arrive, so a fast-moving Samus is shown where she is now.
 
 ### Saves
-Adventures are kept in the browser (IndexedDB), written as soon as you save, with nothing to manage; exporting and importing them as files is planned. A **joint save** holds both games' saves, so either partner can continue, host or play solo.
+Adventures are kept in the browser (IndexedDB), written as soon as you save, with nothing to manage. **Your saves**, on the main menu, downloads any of them as a `.sav` file (which other emulators read too) or loads one in. A **joint save** holds both games' saves, so either partner can continue, host or play solo.
 
 ### Testing
 Co-op features count as working only when a test proves it, using two real games:

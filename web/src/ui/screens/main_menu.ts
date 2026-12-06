@@ -5,7 +5,7 @@ import type { Action } from "../input.ts";
 import { List, type Item } from "../widgets.ts";
 import { VERSION } from "./common.ts";
 
-export type MainChoice = "host" | "join" | "couch" | "solo" | "adventure" | "you" | "help" | "rom";
+export type MainChoice = "host" | "join" | "couch" | "solo" | "saves" | "adventure" | "you" | "help" | "rom";
 
 export class MainMenu implements Screen<MainChoice> {
   private list: List;
@@ -18,6 +18,7 @@ export class MainMenu implements Screen<MainChoice> {
       { label: "Join online", id: "join", help: "Type in your partner's room code." },
       { label: "Couch co-op", id: "couch", help: "Two players on this computer: two controllers, or keys and one." },
       { label: "Play solo", id: "solo", help: "Just you. Your saves are kept in this browser." },
+      { label: "Your saves", id: "saves", help: "Download your saves as files, or load one in." },
       { label: "Adventure settings", id: "adventure", help: "What is shared and how tough it is. Make and share presets." },
       { label: "Your settings", id: "you", help: "Your name, suit colour, picture and sound." },
       { label: "Help", id: "help", help: "How to play, the controls, and connection trouble." },

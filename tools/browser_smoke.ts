@@ -5,7 +5,8 @@
 // instead of dist/.
 import { chromium, type Page } from "playwright";
 import { createServer } from "node:http";
-import { readFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { core, coopRom, ready, loadCheckpoint } from "../harness/lib.ts";
 import { join, dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,8 +58,62 @@ async function keys(page: Page, ...codes: string[]): Promise<void> {
 
 const page = await open();
 await shot(page, "01-main-menu");
-// Adventure settings: four down, ok.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+// Your saves, fifth (D41): a file that isn't a save is refused; a real one loads into Solo,
+// and downloads back the same.
+{
+  const g = (await core()).newGame(coopRom());
+  loadCheckpoint(g, await ready());
+  const sav = g.saveData();
+  g.destroy();
+  writeFileSync(join(OUT, "test.sav"), sav);
+  writeFileSync(join(OUT, "not-a-save.sav"), new Uint8Array(0x8000));
+  const load = async (file: string) => {
+    const chooser = page.waitForEvent("filechooser");
+    await keys(page, "Enter");
+    await (await chooser).setFiles(join(OUT, file));
+    await page.waitForTimeout(400);
+  };
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+  await page.waitForTimeout(300);
+  await shot(page, "01b-your-saves");
+  await keys(page, "ArrowDown", "Enter"); // Solo
+  await page.waitForTimeout(300);
+  const kept = await page.evaluate(() => new Promise<boolean>((ok) => {
+    const r = indexedDB.open("mzm-coop");
+    r.onsuccess = () => { try { const q = r.result.transaction("kv").objectStore("kv").get("sram:solo"); q.onsuccess = () => ok(!!q.result); } catch { ok(false); } };
+    r.onerror = () => ok(false);
+  }));
+  if (kept) await keys(page, "ArrowDown"); // Download is first when there's a save
+  await load("not-a-save.sav");
+  await shot(page, "01c-not-a-save");
+  await keys(page, "Enter"); // OK: back to the saves
+  await page.waitForTimeout(300);
+  await keys(page, "ArrowDown", "Enter");
+  await page.waitForTimeout(300);
+  if (kept) await keys(page, "ArrowDown");
+  await load("test.sav");
+  if (kept) {
+    await keys(page, "Enter"); // Replace
+    await page.waitForTimeout(400);
+  }
+  await shot(page, "01d-save-loaded");
+  await keys(page, "Enter");
+  await page.waitForTimeout(300);
+  await shot(page, "01e-saves-after");
+  await keys(page, "ArrowDown", "Enter"); // Solo: Download
+  await page.waitForTimeout(300);
+  const dl = page.waitForEvent("download");
+  await keys(page, "Enter");
+  const got = readFileSync(await (await dl).path());
+  if (!Buffer.from(sav).equals(got)) throw new Error(`the downloaded save differs from the one loaded (${got.length} bytes)`);
+  console.log("saves: a bad file refused, a .sav loaded into Solo and downloaded back the same");
+  await keys(page, "Escape");
+  await page.waitForTimeout(300);
+  await keys(page, "Escape");
+  await page.waitForTimeout(300);
+}
+// Adventure settings: five down, ok.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(300);
 await shot(page, "02-adventure-presets");
 await keys(page, "KeyS");
@@ -67,17 +122,19 @@ await keys(page, "KeyS");
 await shot(page, "04-adventure-challenge");
 await keys(page, "Escape", "Escape");
 await page.waitForTimeout(300);
-// The main menu opens at the top each time. Your settings is sixth.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+// The main menu opens at the top each time. Your settings is seventh.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(300);
 await shot(page, "05-your-settings");
 await keys(page, "KeyS");
 await shot(page, "05b-your-picture");
 await keys(page, "Escape", "Escape");
-// Help, seventh.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+// Help, eighth.
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
 await page.waitForTimeout(300);
 await shot(page, "06-help");
+await keys(page, "ArrowRight");
+await shot(page, "06b-help-together");
 await keys(page, "Escape", "Escape");
 // Play solo, fourth.
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");

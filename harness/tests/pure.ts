@@ -1,6 +1,7 @@
 // Tests that need no ROM and no emulator: settings, presets, the protocol's input checks,
 // suit colours, the progress union and the handshake.
 import assert from "node:assert/strict";
+import { checkSave, SAVE_SIZE, SAVE_SLOTS } from "../../web/src/play/saves.ts";
 import type { Test } from "../test.ts";
 import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp, applyLevel, enemyHealth, LEVELS, CUSTOM } from "../../web/src/settings.ts";
 import { parseReliable, localPair, pump, Fast, PROTOCOL } from "../../web/src/link/protocol.ts";
@@ -465,10 +466,29 @@ export const tests: Test[] = [
   {
     name: "joint saves: a save is a small, checked message",
     run() {
-      const ok = { t: "saved", a: [0, 34], bg: [1, 2, 3, 4, 5, 6, 7, 8] };
+      const ok = { t: "saved", a: [0, 34], bg: [1, 2, 3, 4, 5, 6, 7, 8], r: 1 };
       assert.deepEqual(parseReliable(JSON.stringify(ok)), ok);
-      for (const bad of [{ ...ok, a: [0] }, { ...ok, bg: [1, 2] }, { ...ok, bg: [1, 2, 3, 4, 5, 6, 7, 70000] }, { t: "saved", a: [0, 34] }])
+      for (const bad of [{ ...ok, a: [0] }, { ...ok, bg: [1, 2] }, { ...ok, bg: [1, 2, 3, 4, 5, 6, 7, 70000] }, { ...ok, r: 2 }, { ...ok, r: undefined }, { t: "saved", a: [0, 34] }])
         assert.equal(parseReliable(JSON.stringify(bad)), null, JSON.stringify(bad));
+    },
+  },
+  {
+    name: "save files (D41): a .sav is checked before it replaces a save",
+    run() {
+      const save = new Uint8Array(SAVE_SIZE);
+      save.set(new TextEncoder().encode("ZERO_MISSION_010"), 0x1000);
+      const ok = checkSave(save);
+      assert.ok("save" in ok && ok.save.length === SAVE_SIZE, "a save");
+      const big = new Uint8Array(2 * SAVE_SIZE);
+      big.set(save);
+      const bigOk = checkSave(big);
+      assert.ok("save" in bigOk && bigOk.save.length === SAVE_SIZE, "a bigger file: its first 32 KB");
+      assert.ok("error" in checkSave(save.slice(0, SAVE_SIZE - 1)), "too small");
+      assert.ok("error" in checkSave(new Uint8Array(SAVE_SIZE)), "no save files in it");
+      const late = new Uint8Array(2 * SAVE_SIZE);
+      late.set(new TextEncoder().encode("ZERO_MISSION_010"), SAVE_SIZE + 4);
+      assert.ok("error" in checkSave(late), "the mark only past the save");
+      assert.deepEqual(new Set(SAVE_SLOTS.map((s) => s.key)).size, SAVE_SLOTS.length, "one key a slot");
     },
   },
   {

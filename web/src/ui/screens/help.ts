@@ -9,7 +9,12 @@ const HELP: Record<string, string> = {
   "How to play":
     "Each of you explores Zebes on your own screen. When you're in the same room, you see each other.\n" +
     "The finder in the corner says where your partner is when they're out of sight.\n" +
-    "Upgrades and tanks either of you finds are both of yours, and a tank one of you takes is gone for the other (Adventure settings, Co-op page). Coming next: bosses together and warping to your partner.",
+    "Upgrades and tanks either of you finds are both of yours, and a tank one of you takes is gone for the other (Adventure settings, Co-op page).",
+  "Together":
+    "Walk into a boss's room and your partner is brought in: you fight one boss together.\n" +
+    "On the map, press L to go to your partner.\n" +
+    "If you fall, you get up beside your partner. In a boss fight you stay down until they win it.\n" +
+    "Saving at a station saves you both, there. Saves are kept in this browser as you play; Your saves, on the main menu, downloads them as files or loads one in.",
   Controls:
     "Keyboard: arrows to move, X jump (A), Z shoot (B), A and S for L and R, Enter is Start, Backspace is Select.\n" +
     "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.",

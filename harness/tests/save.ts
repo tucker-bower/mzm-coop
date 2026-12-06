@@ -2,12 +2,24 @@
 // one game saves both, and loading either file puts you both in that save room.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
+import { defaults } from "../../web/src/settings.ts";
 import { needRom, linkedPair, warp, playing, placeSamus, sprites, press, toInGame, core, coopRom, G, Key, type Game } from "../lib.ts";
 
 /** Brinstar's first save room: Samus comes in at x 4.5; the station is at 10.5. */
 const SAVE_ROOM = { area: 0, room: 34, station: 10 };
 const room = (g: Game) => `${g.read8(G.gCurrentArea)}:${g.read8(G.gCurrentRoom)}`;
 const missiles = (g: Game) => g.read16(G.gEquipment + G.EQ_MAX_MISSILES);
+const EQ = (g: Game) => ({
+  energy: g.read16(G.gEquipment + G.EQ_CUR_ENERGY), maxEnergy: g.read16(G.gEquipment + G.EQ_MAX_ENERGY),
+  missiles: g.read16(G.gEquipment + G.EQ_CUR_MISSILES), maxMissiles: g.read16(G.gEquipment + G.EQ_MAX_MISSILES),
+});
+/** Low on energy, with 20 missiles of which 2 left. */
+function drain(g: Game): void {
+  g.write16(G.gEquipment + G.EQ_MAX_MISSILES, 20);
+  g.write16(G.gEquipment + G.EQ_CUR_MISSILES, 2);
+  g.write16(G.gEquipment + G.EQ_CUR_ENERGY, 9);
+}
+const full = (e: ReturnType<typeof EQ>) => e.energy === e.maxEnergy && e.missiles === e.maxMissiles;
 const cursor = (g: Game) => sprites(g).find((s) => s.secondary && s.id === G.SSPRITE_SAVE_YES_NO_CURSOR);
 const samusX = (g: Game) => g.read16(G.gSamusData + G.SD_X) / 64;
 const state16 = (g: Game, off: number) => g.read16(G.COOP_STATE + off);
@@ -34,7 +46,49 @@ async function load(save: Uint8Array): Promise<Game> {
   return g;
 }
 
+/** A saves while both are low; B is elsewhere. Returns both games' equipment after, and fresh loads of both files. */
+async function refillRun(saveRefill: number) {
+  const p = await linkedPair({ ...defaults(), saveRefill });
+  p.run(5);
+  warp(p.b.game, 2, 5, 0xff, () => p.step());
+  drain(p.a.game);
+  drain(p.b.game);
+  aSaves(p);
+  for (let i = 0; i < 300 && state16(p.b.game, G.COOP_STATE_JOINT_SAVES) === 0; i++) p.step();
+  assert.equal(state16(p.b.game, G.COOP_STATE_JOINT_SAVES), 1, "B saved too");
+  const now = { a: EQ(p.a.game), b: EQ(p.b.game) };
+  const notes = p.b.notes.join(" ");
+  const [a, b] = [await load(p.a.game.saveData()), await load(p.b.game.saveData())];
+  p.done();
+  const files = { a: EQ(a), b: EQ(b) };
+  a.destroy();
+  b.destroy();
+  return { now, files, notes };
+}
+
 export const tests: Test[] = [
+  {
+    name: "Saving refills partner: a station save fills both of you, in play and in both files",
+    async run() {
+      needRom();
+      const r = await refillRun(1);
+      assert.ok(full(r.now.a), `A filled (${JSON.stringify(r.now.a)})`);
+      assert.ok(full(r.now.b), `B filled, elsewhere (${JSON.stringify(r.now.b)})`);
+      assert.ok(full(r.files.a), `A's file filled (${JSON.stringify(r.files.a)})`);
+      assert.ok(full(r.files.b), `B's file filled (${JSON.stringify(r.files.b)})`);
+      assert.match(r.notes, /you're both refilled/);
+    },
+  },
+  {
+    name: "Saving refills partner off: a save fills nobody, as the game's own station",
+    async run() {
+      needRom();
+      const r = await refillRun(0);
+      for (const [who, e] of Object.entries({ ...r.now, aFile: r.files.a, bFile: r.files.b }))
+        assert.ok(e.energy === 9 && e.missiles === 2, `${who} as they were (${JSON.stringify(e)})`);
+      assert.doesNotMatch(r.notes, /refilled/);
+    },
+  },
   {
     name: "a save at a station saves both games, there, and play goes on",
     async run() {

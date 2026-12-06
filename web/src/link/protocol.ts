@@ -8,7 +8,7 @@ import type { HitMsg } from "./enemies.ts";
 import type { TogetherMsg } from "./together.ts";
 import type { SavedMsg } from "./joint_save.ts";
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;
@@ -68,7 +68,7 @@ export function parseReliable(text: string): Reliable | null {
     if (m.t === "hit" && !bytes(m.a, 7)) return null;
     if (m.t === "pull" && !bytes(m.a, 3)) return null;
     if (m.t === "pulled" && typeof m.ok !== "boolean") return null;
-    if (m.t === "saved" && (!bytes(m.a, 2) || !Array.isArray(m.bg) || m.bg.length !== 8 || !m.bg.every((v) => isInt(v, 0, 0xffff)))) return null;
+    if (m.t === "saved" && (!bytes(m.a, 2) || !isInt(m.r, 0, 1) || !Array.isArray(m.bg) || m.bg.length !== 8 || !m.bg.every((v) => isInt(v, 0, 0xffff)))) return null;
     if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;
     if (m.t === "helo") {
       if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;

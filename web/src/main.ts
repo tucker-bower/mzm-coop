@@ -6,7 +6,8 @@ import { kvDelete, sha1 } from "./rom.ts";
 import { makeArt, TitleBackdrop } from "./art.ts";
 import { App } from "./ui/app.ts";
 import { getRom } from "./ui/rom_drop.ts";
-import { MainMenu, SettingsScreen, HelpScreen, MessageScreen } from "./ui/screens/index.ts";
+import { MainMenu, SettingsScreen, HelpScreen, MessageScreen, SavesScreen } from "./ui/screens/index.ts";
+import { SAVE_SLOTS, checkSave, readSlot, writeSlot, download, pickFile } from "./play/saves.ts";
 import { load as loadSettings } from "./settings.ts";
 import { Lobby } from "./play/lobby.ts";
 import { codeFromHash } from "./link/rtc.ts";
@@ -52,6 +53,7 @@ async function main(): Promise<void> {
     else if (choice === "couch") await lobby.couch();
     else if (choice === "host") await lobby.online(true);
     else if (choice === "join") await lobby.online(false);
+    else if (choice === "saves") await saves(app);
     else if (choice === "adventure") await app.run(new SettingsScreen(app, "adventure"));
     else if (choice === "you") {
       await app.run(new SettingsScreen(app, "you"));
@@ -64,6 +66,37 @@ async function main(): Promise<void> {
         location.reload();
         return;
       }
+    }
+  }
+}
+
+/** Your saves (D41): each one downloaded as a .sav, or replaced by one. */
+async function saves(app: App): Promise<void> {
+  for (;;) {
+    const kept = await Promise.all(SAVE_SLOTS.map(async (s) => !!(await readSlot(s))));
+    const i = await app.run(new SavesScreen(SAVE_SLOTS.map((s) => s.label), kept));
+    if (i < 0) return;
+    const slot = SAVE_SLOTS[i];
+    const heading = `${slot.label.toUpperCase()} SAVE`;
+    const choices = kept[i] ? ["Download", "Load from a file", "Back"] : ["Load from a file", "Back"];
+    const pick = choices[await app.run(new MessageScreen(heading, kept[i] ? "Download this save as a file, or replace it with one?" : "Nothing is saved here yet.", choices))];
+    if (pick === "Download") {
+      const data = await readSlot(slot);
+      if (data) download(slot.file, data);
+    } else if (pick === "Load from a file") {
+      const file = await pickFile();
+      if (!file) continue;
+      const checked = checkSave(file.data);
+      if ("error" in checked) {
+        await app.run(new MessageScreen(heading, checked.error));
+        continue;
+      }
+      if (kept[i]) {
+        const sure = await app.run(new MessageScreen(heading, `Replace this save with ${file.name}? Download it first if you might want it back.`, ["Replace", "Back"]));
+        if (sure !== 0) continue;
+      }
+      await writeSlot(slot, checked.save);
+      await app.run(new MessageScreen(heading, `Loaded ${file.name}. It's your ${slot.label.toLowerCase()} save now.`));
     }
   }
 }

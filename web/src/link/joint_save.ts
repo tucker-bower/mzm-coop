@@ -15,6 +15,8 @@ export interface SavedMsg {
   a: [number, number];
   /** The saver's background layers then: gBg0-3 X and Y (module/save.c). */
   bg: number[];
+  /** 1: the saver was filled first ("Saving refills partner"): fill this game too. */
+  r: number;
 }
 
 export class JointSave {
@@ -25,7 +27,7 @@ export class JointSave {
   saveNow = false;
   stats = { saved: 0, joint: 0 };
   /** The partner's save waiting for this game to be in play, and their presence there. */
-  private pending: { area: number; room: number; bg: number[]; place: Uint8Array | null } | null = null;
+  private pending: { area: number; room: number; bg: number[]; refill: number; place: Uint8Array | null } | null = null;
   /** Reads this game's background positions (set by the host). */
   readBg: () => number[] = () => [0, 0, 0, 0, 0, 0, 0, 0];
 
@@ -37,16 +39,16 @@ export class JointSave {
     if (ev.type === G.COOP_EV_SAVED) {
       this.stats.saved++;
       this.saveNow = true;
-      this.send({ t: "saved", a: [ev.args[0], ev.args[1]], bg: this.readBg() });
+      this.send({ t: "saved", a: [ev.args[0], ev.args[1]], bg: this.readBg(), r: ev.args[2] ? 1 : 0 });
     } else if (ev.type === G.COOP_EV_JOINT_SAVED) {
       this.stats.joint++;
       this.saveNow = true;
-      this.notes.push(`${cap(this.name)} saved: so did you, there with them.`);
+      this.notes.push(`${cap(this.name)} saved: so did you, there with them${ev.args[2] ? ", and you're both refilled" : ""}.`);
     }
   }
 
   receive(m: SavedMsg): void {
-    this.pending = { area: m.a[0], room: m.a[1], bg: m.bg, place: null };
+    this.pending = { area: m.a[0], room: m.a[1], bg: m.bg, refill: m.r, place: null };
   }
 
   /** Each frame, after the partner's presence is in. `raw`: its bytes, when one came. */
@@ -59,7 +61,7 @@ export class JointSave {
     if (!p.place || !me.valid) return;
     mailbox.writePartner(p.place);
     mailbox.saveBg = p.bg;
-    mailbox.command(G.COOP_CMD_SAVE);
+    mailbox.command(G.COOP_CMD_SAVE, p.refill);
     this.pending = null;
   }
 }

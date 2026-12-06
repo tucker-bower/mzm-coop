@@ -11,3 +11,4 @@ The menus, one file per screen; each `Screen` returns what the player chose. `in
 | `message.ts` | A message with a choice of buttons |
 | `wait.ts` | Waiting for a partner, with a status line |
 | `help.ts` | The help pages |
+| `saves.ts` | Your saves: each to download as a `.sav` or replace from one (D41) |

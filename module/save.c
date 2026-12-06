@@ -59,19 +59,34 @@ static boolu32 StationSaving(void) {
     return FALSE;
 }
 
-/* Each frame: a station save that just finished is reported. */
+/* Energy and every ammo to full ("Saving refills partner"). */
+static void Refill(void) {
+    gEquipment.currentEnergy = gEquipment.maxEnergy;
+    gEquipment.currentMissiles = gEquipment.maxMissiles;
+    gEquipment.currentSuperMissiles = gEquipment.maxSuperMissiles;
+    gEquipment.currentPowerBombs = gEquipment.maxPowerBombs;
+}
+
+/* Each frame, before the game's: a station save starting is filled first, if the host says
+ * so (its first SramSaveFile call, later this frame, copies the equipment); one that just
+ * finished is reported. */
 void CoopSaveFrame(void) {
     boolu32 saving = StationSaving();
 
+    if (saving && !gCoopState.stationSaving && (gCoopLink.options & COOP_OPT_SAVE_REFILL)) {
+        Refill();
+        gCoopState.saveRefilled = TRUE;
+    }
     if (gCoopState.stationSaving && !saving && !gDisableSoftReset) {
-        CoopEmit(COOP_EV_SAVED, gCurrentArea, gCurrentRoom, 0, 0, 0, 0, 0);
+        CoopEmit(COOP_EV_SAVED, gCurrentArea, gCurrentRoom, gCoopState.saveRefilled, 0, 0, 0, 0);
+        gCoopState.saveRefilled = FALSE;
     }
     gCoopState.stationSaving = saving;
 }
 
 /* The partner saved: write ours, at their place. FALSE: not now (a save of our own is
  * under way), try again next frame. */
-boolu32 CoopJointSave(void) {
+boolu32 CoopJointSave(const u8* arg) {
     const struct CoopLink* l = &gCoopLink;
     const struct CoopSamus* p = &l->partner;
     struct SamusData data;
@@ -86,6 +101,9 @@ boolu32 CoopJointSave(void) {
     at = CoopRoomDoor(p->area, p->room);
     if (!p->valid || p->area >= MAX_AMOUNT_OF_AREAS - 1 || at == UCHAR_MAX) {
         return TRUE; /* no place to save at: drop it */
+    }
+    if (arg[0]) {
+        Refill(); /* the saver was filled: so are we, in play and in the file */
     }
     data = gSamusData;
     camera = gCamera;
@@ -128,6 +146,6 @@ boolu32 CoopJointSave(void) {
     gLastDoorUsed = door;
     gMusicInfo.musicTrack = track;
     gCoopState.jointSaves++;
-    CoopEmit(COOP_EV_JOINT_SAVED, p->area, p->room, 0, 0, 0, 0, 0);
+    CoopEmit(COOP_EV_JOINT_SAVED, p->area, p->room, arg[0], 0, 0, 0, 0);
     return TRUE;
 }

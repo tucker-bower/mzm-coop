@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 12
+#define COOP_VERSION 13
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
@@ -49,6 +49,7 @@ enum CoopRole {
 /* Option bits the host sets each frame. */
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
 #define COOP_OPT_LINKED (1 << 1)       /* a partner heard lately: L on the map goes to them (world.c) */
+#define COOP_OPT_SAVE_REFILL (1 << 2)  /* "Saving refills partner", with a partner linked: a station save fills both (save.c) */
 #define COOP_SELF_BOSS (1 << 0)   /* a living boss is in this player's room (bosses.c) */
 #define COOP_SELF_DYING (1 << 1)  /* Samus is dying, or dead: from her last hit to the Game Over (revive.c) */
 #define COOP_SELF_FALLEN (1 << 2) /* her death has played out, and the host holds it (revive.c) */
@@ -68,7 +69,7 @@ enum CoopCommand {
     COOP_CMD_ITEM,      /* area, room, type, x, y, flags: an item the partner took (COOP_ITEM_*) */
     COOP_CMD_WARP,      /* area, room (0xFF: the door's), door (0xFF: the room's first), cutscene to play on the way (0: none) */
     COOP_CMD_HIT,       /* slot, spriteId, damage lo, damage hi, COOP_HIT_*, area, room: the partner's hit */
-    COOP_CMD_SAVE,      /* the partner saved: save this file at their place (the partner slot) (save.c) */
+    COOP_CMD_SAVE,      /* refill (1: fill energy and ammo first): the partner saved: save this file at their place (the partner slot) (save.c) */
 };
 #define COOP_ITEM_REFILL (1 << 0) /* a tank refills what it adds, as it does for its finder */
 #define COOP_HIT_KILLED (1 << 0)    /* the sprite died of it */
@@ -83,8 +84,8 @@ enum CoopEvent {
     COOP_EV_ABILITIES, /* beams, beamsOn, suit, suitOn: what this player has now */
     COOP_EV_GRANTED,   /* kind (1 item: type; 2 abilities: new beams, new suit): a command changed something */
     COOP_EV_HIT,       /* as COOP_CMD_HIT: a guest's hit on one of the authority's sprites */
-    COOP_EV_SAVED,       /* area, room: this player saved at a station */
-    COOP_EV_JOINT_SAVED, /* area, room: this file was saved at the partner's place (COOP_CMD_SAVE) */
+    COOP_EV_SAVED,       /* area, room, refilled: this player saved at a station (refilled: and was filled first) */
+    COOP_EV_JOINT_SAVED, /* area, room, refilled: this file was saved at the partner's place (COOP_CMD_SAVE) */
     COOP_EV_GO,          /* ok (1: on the way; 0: the partner can't be reached): L on the map (world.c) */
 };
 

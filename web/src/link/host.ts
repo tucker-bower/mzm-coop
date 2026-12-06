@@ -156,7 +156,9 @@ export class CoopHost {
         this.jointSave.event(ev);
         this.go.event(ev);
       }
-      this.mailbox.options = (this.rules.showPartner ? G.COOP_OPT_SHOW_PARTNER : 0) | (this.players() > 1 ? G.COOP_OPT_LINKED : 0);
+      const linked = this.players() > 1;
+      this.mailbox.options = (this.rules.showPartner ? G.COOP_OPT_SHOW_PARTNER : 0) | (linked ? G.COOP_OPT_LINKED : 0) |
+        (linked && (this.rules.saveRefill ?? 1) ? G.COOP_OPT_SAVE_REFILL : 0);
       this.partnerGfx.step(this.game, this.mailbox);
       const [mine, theirs] = suitsFor(this.suit, this.partner?.suit ?? this.suit, this.senior);
       this.mailbox.setSuits(SUIT_COLOURS[mine].code, this.partner ? SUIT_COLOURS[theirs].code : 0);

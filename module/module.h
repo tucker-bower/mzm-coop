@@ -76,6 +76,7 @@ struct CoopState {
     u8 place;           /* put Samus at placeX, placeY once the room has loaded */
     /* save.c */
     u8 stationSaving;   /* a station's cursor was saving last frame */
+    u8 saveRefilled;    /* this station save was filled at its start */
     u16 placeX;
     u16 placeY;
     u16 jointSaves;     /* saves written at the partner's place (tests) */
@@ -136,7 +137,7 @@ u32 CoopRoomDoor(u32 area, u32 room);
 
 /* save.c */
 void CoopSaveFrame(void);
-boolu32 CoopJointSave(void);
+boolu32 CoopJointSave(const u8* arg);
 
 /* revive.c */
 boolu32 CoopReviveFrame(void);

@@ -9,6 +9,7 @@ import { hostRoom, joinRoom, newRoomCode, normalizeCode, inviteLink } from "../l
 import { Session, type Seat } from "./session.ts";
 import type { Device } from "../ui/input.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
+import { SLOT } from "./saves.ts";
 
 /** Runs the game's own intro and title by itself, to the file select (adventure setting). */
 export function skipToFileSelect(host: CoopHost): void {
@@ -76,7 +77,7 @@ export class Lobby {
   }
 
   solo(): Promise<void> {
-    return this.play([{ host: this.newHost(true), device: { kind: "keyboard" }, saveKey: "sram:solo", label: "You" }], [], null);
+    return this.play([{ host: this.newHost(true), device: { kind: "keyboard" }, saveKey: SLOT.solo.key, label: "You" }], [], null);
   }
 
   async couch(): Promise<void> {
@@ -100,8 +101,8 @@ export class Lobby {
     a.attach(la);
     b.attach(lb);
     await this.play([
-      { host: a, device: devices[0], saveKey: "sram:couch1", label: "Player 1" },
-      { host: b, device: devices[1], saveKey: "sram:couch2", label: "Player 2" },
+      { host: a, device: devices[0], saveKey: SLOT.couch1.key, label: "Player 1" },
+      { host: b, device: devices[1], saveKey: SLOT.couch2.key, label: "Player 2" },
     ], [la, lb], null);
   }
 
@@ -179,7 +180,7 @@ export class Lobby {
     }
     document.title = `With ${partner!.name} · Zero Mission Co-op`;
     // One save online, hosting or joining: your adventure is yours, whoever hosts (D39).
-    await this.play([{ host, device: { kind: "keyboard" }, saveKey: "sram:online", oldKeys: hosting ? ["sram:host", "sram:guest"] : ["sram:guest", "sram:host"], label: "You" }],
+    await this.play([{ host, device: { kind: "keyboard" }, saveKey: SLOT.online.key, oldKeys: hosting ? ["sram:host", "sram:guest"] : ["sram:guest", "sram:host"], label: "You" }],
       [link!], hosting ? code : null);
     document.title = "Zero Mission Co-op";
   }

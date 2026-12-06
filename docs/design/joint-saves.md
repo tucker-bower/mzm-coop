@@ -14,6 +14,16 @@
   - **Online:** you have one save whether you host or join, so your adventure is yours whoever hosts. Old saves (`sram:host`, `sram:guest`) are picked up the first time.
   - **Couch:** each player keeps their own save. Solo has its own too.
 
+- **"Saving refills partner"** (on by default, D41). With a partner linked, a station save fills both of you: energy, missiles, super missiles, power bombs. That happens in play and in both files. The game's own stations fill nobody (only Chozodia's do), so with it off, a save is the game's own.
+- **Your saves, on the main menu** (D41). Each save this browser keeps can be downloaded as a `.sav` file or replaced from one:
+  - online;
+  - solo;
+  - couch player 1 and player 2.
+
+  A `.sav` is the cartridge's save memory as it is, the format other emulators use.
+  - A file is checked before it replaces a save. It must hold 32 KB with a Zero Mission save file in it. A bigger file from another emulator is cut to its first 32 KB.
+  - Replacing a save asks first.
+
 ## Design
 
 - **Seeing a save** (`module/save.c`). At a station, the game saves through its yes/no cursor sprite, which sits in a saving pose while `SramSaveFile` works. When that pose ends, the module reports `COOP_EV_SAVED` (area, room).
@@ -24,6 +34,10 @@
   - The module swaps in the saver's place (room, door, Samus's data in the saving pose, camera, background layers, the room's music). It runs the game's own `SramSaveFile` to the end in one frame, then swaps its own state back.
   - The game writes a save in 512-byte chunks, one per frame at a station, but needs nothing between them. Writing it all at once means no room load can come in the middle.
 - **The background layers matter.** A file's load draws each layer where the file says, so the save must hold the saver's positions. With the partner's own positions, from another room, `RoomSetInitialTilemap` gets a size below zero and never returns. That was also why loading as a save file hung the first revive attempt (D38).
+- **The refill** (`save.c`). The host sets `COOP_OPT_SAVE_REFILL` while the setting is on and a partner is linked.
+  - On the first frame a station's cursor is saving, before the game's first `SramSaveFile` call copies the equipment, the module fills Samus.
+  - `COOP_EV_SAVED` says it did. The `saved` message carries `r: 1`, and the partner's `COOP_CMD_SAVE` fills that game before it writes its file.
+- **Save files** (`web/src/play/saves.ts`, `ui/screens/saves.ts`): the slots, the check, the download and the file picker. The lobby takes its save keys from the same list.
 - **Our code walks the eight layer positions as one block.** Naming them one by one put a copy of the game's literal pool in our patch, which the no-retail-bytes check (D7) refused.
 
 ## Acceptance criteria
@@ -36,6 +50,12 @@ Tested in `harness/tests/save.ts` with real games. Each player presses Yes at th
   - The partner's loaded screen matches the saver's (checked by screenshot).
 - **A save while B is down:** B saves once they're up.
 - **Both down after a joint save:** Continue puts both back in the save room.
+- **Saving refills partner:**
+  - on: both players are filled, in play and in both files, B elsewhere;
+  - off: nobody is.
+- **Save files:**
+  - unit tests (`pure.ts`): a save passes the check, a bigger file is cut, and a short file, one without a save, or one with the mark only past 32 KB is refused;
+  - the browser smoke test (`tools/browser_smoke.ts`): on the page, a file that isn't a save is refused; a real `.sav` loads into Solo and downloads back byte for byte.
 - **Unit tests** (`pure.ts`): the `saved` message is checked, and the background positions are one block.
 
 Mutation-checked:
@@ -45,10 +65,11 @@ Mutation-checked:
 - restoring the partner's state
 - the saver's Samus data
 - writing to the browser at once
+- the refill: the saver's, its timing (before the save's copy), the partner's, the setting, the host's option and the message flag
+- the save-file check: its size, its mark, and where the mark is
 
 ## Known gaps
 
 - **Your own Game Over Continue,** with your partner still standing, also loads the joint save. But with a partner standing, revives (D38) mean you rarely see it.
-- **"Saving refills partner"** is still only a setting. A station save doesn't refill anyone yet.
-- **The browser is the only copy.** Clearing site data loses the saves. Exporting and importing a save as a file is planned.
+- **The browser is the only automatic copy.** Clearing site data loses the saves, unless you've downloaded them (Your saves, D41).
 - **No warp to the partner from the map yet** (the rest of M3).

@@ -60,7 +60,7 @@ export const ADVENTURE: SettingDef[] = [
   { id: "revive", page: "Challenge", label: "Revive at partner", kind: toggle, default: 1, live: true,
     help: "If you fall while your partner stands, you get up at their side. In a boss fight you stay down until they win it. Off: you stay down until they fall too." },
   { id: "saveRefill", page: "Challenge", label: "Saving refills partner", kind: toggle, default: 1, live: false,
-    help: "A save station refills both of you." },
+    help: "Saving at a station fills both of you up: energy and all your ammo. Off: the game's own stations, which fill nobody." },
   { id: "pvp", page: "Challenge", label: "Friendly fire", kind: toggle, default: 0, live: false,
     help: "Your shots can hurt your partner. Off by default." },
   // Game
