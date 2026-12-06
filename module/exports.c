@@ -71,6 +71,7 @@ void Exports(void) {
     EXPORT(BBF_BOMBS, BBF_BOMBS);
     EXPORT(SUIT_SUITLESS, SUIT_SUITLESS);
     OFFSET(SD_POSE, struct SamusData, pose);
+    OFFSET(SD_LAST_WALL_MID_AIR, struct SamusData, lastWallTouchedMidAir);
     OFFSET(SD_X, struct SamusData, xPosition);
     OFFSET(SD_Y, struct SamusData, yPosition);
     EXPORT(SPRITE_SIZE, sizeof(struct SpriteData));
@@ -313,6 +314,12 @@ void Exports(void) {
     OFFSET(SP_POSE, struct SpriteData, pose);
     OFFSET(SP_PROPS, struct SpriteData, properties);
     OFFSET(SP_FREEZE, struct SpriteData, freezeTimer);
+    OFFSET(SP_ISFT, struct SpriteData, invincibilityStunFlashTimer);
+    OFFSET(SSD_HEALTH, struct SubSpriteData, health);
+    EXPORT(PSPRITE_RUINS_TEST, PSPRITE_RUINS_TEST);
+    EXPORT(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END, SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END);
+    EXPORT(SPOSE_FACING_THE_BACKGROUND_SUITLESS, SPOSE_FACING_THE_BACKGROUND_SUITLESS);
+    EXPORT(SUIT_FULLY_POWERED, SUIT_FULLY_POWERED);
     OFFSET(SP_SAMUS_COLLISION, struct SpriteData, samusCollision);
     EXPORT(SSC_CAN_STAND_ON_TOP, SSC_CAN_STAND_ON_TOP);
     EXPORT(SP_PROPS_DESTROYED, SP_DESTROYED);

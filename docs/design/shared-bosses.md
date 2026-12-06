@@ -12,7 +12,7 @@
 
 ### One boss: room authority, re-simulated
 
-- **Which sprites.** `module/bosses.c` lists the bosses and minibosses: Kraid, Ridley, Mother Brain, Mecha Ridley, Imago, Imago's cocoon, Deorem (both places), Acid Worm, and the Zebetites. They're shared slots like any enemy (enemies.c `SharedId`), along with their secondary sprites (parts, spikes, fireballs, eggs, vines…).
+- **Which sprites.** `module/bosses.c` lists the bosses and minibosses: Kraid, Ridley, Mother Brain, Mecha Ridley, Imago, Imago's cocoon, Deorem (both places), Acid Worm, the Zebetites, and the Ruins Test (D62). They're shared slots like any enemy (enemies.c `SharedId`), along with their secondary sprites (parts, spikes, fireballs, eggs, vines…).
 - **State outside the sprites.** A boss keeps its fight in `gBossWork`, `gSubSpriteData1` and `gSubSpriteData2` (Kraid's body, Ridley's tail, Mother Brain's eye). While a boss is alive, the authority's snapshot (SNAP) ends with a `CoopBossState` block: that state, which Samus the boss is after, and the authority's frame counters. The guest's module copies it in right after the sprites.
 - **The same random numbers.** A sprite's random number comes from the frame counters and its position. On the guest, while its boss AI runs, the counters are the authority's (one frame on from the snapshot's), so the two games roll the same.
 - **Hits** go to the authority, as for any shared sprite. Each is applied once, with the game's own damage code, and shows in the guest's game at once. Simultaneous hits count once each.
@@ -63,7 +63,7 @@ One setting on the Challenge page: Easy, Medium (default), Hard, Nightmare, or C
 
 Tested in `harness/tests/bosses.ts` and `late_bosses.ts`, with real games:
 
-- In the rooms of Kraid, Imago, the cocoon's vine, Mecha Ridley's cover, a Zebetite, Ridley, the Acid Worm and Deorem (both places). The last three wait on story events, which the tests set in the file first. The Acid Worm comes up for a Samus on its zipline, and Deorem for one under its middle.
+- In the rooms of Kraid, Imago, the cocoon's vine, Mecha Ridley's cover, a Zebetite, Ridley, the Acid Worm and Deorem (both places). The last three wait on story events, which the tests set in the file first. The Acid Worm comes up for a Samus on its zipline, and Deorem for one under its middle. The Ruins Test has its own tests (`ruins_test`, D62): it counts symbols, not health, and waits on Samus facing the statue and stepping into its reflection, which the module extends to either of you.
   - the guest's hits come off the one boss;
   - so do the authority's, and hits in the same frame each count once;
   - a kill by either side kills it in both games, which play their own deaths.

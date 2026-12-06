@@ -23,6 +23,7 @@
 #include "constants/game_state.h"
 #include "constants/projectile.h"
 #include "constants/sprite.h"
+#include "constants/samus.h"
 #include "structs/connection.h"
 #include "structs/game_state.h"
 #include "structs/samus.h"
@@ -31,6 +32,7 @@
 #include "data/sprite_data.h"
 #include "data/sprites/kraid.h"
 #include "projectile_util.h"
+#include "samus.h"
 
 /* The bosses (and minibosses). Their secondary sprites (parts, projectiles) come with them. */
 
@@ -111,6 +113,10 @@ const u16 gCoopAIHooked[COOP_AI_HOOKS] = {
     S(SSPRITE_IMAGO_COCOON_VINE), S(SSPRITE_IMAGO_COCOON_SPORE), S(SSPRITE_IMAGO_CEILING_VINE),
     S(SSPRITE_DEOREM_EYE), S(SSPRITE_DEOREM_SEGMENT), S(SSPRITE_DEOREM_THORN),
     S(SSPRITE_ACID_WORM_PART), S(SSPRITE_ACID_WORM_SPIT),
+    PSPRITE_RUINS_TEST, /* D62: the Ruins Test, fought together */
+    S(SSPRITE_RUINS_TEST_SYMBOL), S(SSPRITE_RUINS_TEST_SHOOTABLE_SYMBOL), S(SSPRITE_RUINS_TEST_GHOST),
+    S(SSPRITE_RUINS_TEST_GHOST_OUTLINE), S(SSPRITE_RUINS_TEST_LIGHTNING), S(SSPRITE_RUINS_TEST_REFLECTION_COVER),
+    S(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_START), S(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END),
 #undef S
 };
 extern void (*const gCoopAIOriginal[COOP_AI_HOOKS])(void);
@@ -176,6 +182,36 @@ static u16 DeoremView(u32 health) {
 }
 
 static void RunAI(void (*ai)(void));
+static void ReflectionBefore(void);
+static void ReflectionAfter(void);
+
+/* The Ruins Test (D62), fought together. Its poses (sprites_ai/ruins_test.c's own). */
+#define RUINS_TEST_POSE_CHECK_SAMUS_NOT_FACING_BACKGROUND 0x4
+#define RUINS_TEST_POSE_MOTIONLESS 0x8
+#define RUINS_TEST_POSE_DESPAWN 0x69
+
+/* Before its AI: the fight starts when either Samus turns from the statue (the game waits
+ * on the one it sees), as the game starts it. */
+static void RuinsTestBefore(void) {
+    const struct CoopSamus* p = &gCoopLink.partner;
+
+    if (gCurrentSprite.pose == RUINS_TEST_POSE_CHECK_SAMUS_NOT_FACING_BACKGROUND && (gCoopLink.options & COOP_OPT_LINKED) &&
+        p->valid && p->area == gCurrentArea && p->room == gCurrentRoom &&
+        p->data.pose != SPOSE_FACING_THE_BACKGROUND_SUITLESS) {
+        gCurrentSprite.pose = RUINS_TEST_POSE_MOTIONLESS;
+        gBossWork.work3 = CONVERT_SECONDS(30.f);
+    }
+}
+
+/* After it: once it has freed "Samus", ours is free too. It frees the one it sees, once, so
+ * a game that saw the partner then (or arrived later, posed by its own copy's start) would
+ * keep its Samus facing the statue. */
+static void RuinsTestAfter(void) {
+    if (gCurrentSprite.pose >= RUINS_TEST_POSE_CHECK_SAMUS_NOT_FACING_BACKGROUND &&
+        gCurrentSprite.pose < RUINS_TEST_POSE_DESPAWN && gSamusData.pose == SPOSE_FACING_THE_BACKGROUND_SUITLESS) {
+        gSamusData.lastWallTouchedMidAir = FALSE; /* what the game's RuinsTestFreeSamus does */
+    }
+}
 
 /* In place of a boss sprite's AI. A guest takes its random number from the authority's
  * frame (as SpriteUpdate makes it), so both make the same choices. While the boss goes
@@ -210,9 +246,61 @@ void CoopBossAI(void) {
         real = eye->health;
         eye->health = view = DeoremView(real);
     }
+    if (key == (SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END | COOP_AI_SECONDARY)) {
+        ReflectionBefore();
+        RunAI(ai);
+        ReflectionAfter();
+        return;
+    }
+    if (key == PSPRITE_RUINS_TEST) {
+        RuinsTestBefore();
+        RunAI(ai);
+        RuinsTestAfter();
+        return;
+    }
     RunAI(ai);
     if (eye != 0 && eye->health == view) {
         eye->health = real; /* the AI left it alone: our health again */
+    }
+}
+
+/* The end of the Ruins Test: its reflection of Samus waits for "Samus" to step into it, then
+ * sets her in place, facing the statue, for the suit. Either of you stepping in ends it, and
+ * each game sets its own Samus in place, so both of you get the suit together. */
+#define REFLECTION_END_POSE_SUITLESS 0x8
+#define REFLECTION_STANDING_Y (BLOCK_SIZE * 4 + THREE_QUARTER_BLOCK_SIZE - ONE_SUB_PIXEL) /* below the test's y */
+
+static boolu32 InReflection(const struct SamusData* d) {
+    return gCurrentSprite.xPosition - (QUARTER_BLOCK_SIZE - PIXEL_SIZE) < d->xPosition &&
+           gCurrentSprite.xPosition + (QUARTER_BLOCK_SIZE - PIXEL_SIZE) > d->xPosition &&
+           d->yPosition == gBossWork.work1 + REFLECTION_STANDING_Y;
+}
+
+static void PlaceSamus(void) {
+    gSamusData.xPosition = gCurrentSprite.xPosition;
+    gSamusData.yPosition = gBossWork.work1 + REFLECTION_STANDING_Y;
+    SamusSetPose(SPOSE_TURNING_FROM_FACING_THE_BACKGROUND_SUITLESS);
+    gSamusData.lastWallTouchedMidAir = TRUE;
+    gDisablePause = TRUE;
+    gCoopState.ruinsPlaced = TRUE;
+}
+
+static void ReflectionBefore(void) {
+    const struct CoopSamus* p = &gCoopLink.partner;
+
+    if (gCurrentSprite.pose != REFLECTION_END_POSE_SUITLESS || gCurrentSprite.work3 != 0) {
+        return;
+    }
+    gCoopState.ruinsPlaced = FALSE;
+    if ((gCoopLink.options & COOP_OPT_LINKED) && p->valid && p->area == gCurrentArea && p->room == gCurrentRoom &&
+        InReflection(&p->data) && !InReflection(&gSamusData)) {
+        gCurrentSprite.work3++; /* the partner stepped in: as the game does for its Samus (ours is placed after) */
+    }
+}
+
+static void ReflectionAfter(void) {
+    if (gCurrentSprite.pose == REFLECTION_END_POSE_SUITLESS && gCurrentSprite.work3 != 0 && !gCoopState.ruinsPlaced) {
+        PlaceSamus(); /* the game placed the one it saw, or the other game ended it: ours too */
     }
 }
 

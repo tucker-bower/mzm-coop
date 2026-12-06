@@ -27,7 +27,7 @@ struct CoopSlot {
 #define COOP_SLOT_AIM_PARTNER (1 << 3) /* the enemy here goes for the partner's Samus (aim.c) */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
-#define COOP_AI_HOOKS 40
+#define COOP_AI_HOOKS 49
 #define COOP_SHARED_IDS 95 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 /* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
  * elevators, gates, event triggers or scenery. */
@@ -68,7 +68,7 @@ struct CoopSlot {
     X(PSPRITE_KRAID, a) X(PSPRITE_RIDLEY, a) X(PSPRITE_MOTHER_BRAIN, a) X(PSPRITE_MECHA_RIDLEY, a) \
     X(PSPRITE_IMAGO, a) X(PSPRITE_IMAGO_COCOON, a) X(PSPRITE_DEOREM_FIRST_LOCATION, a) \
     X(PSPRITE_DEOREM_SECOND_LOCATION, a) X(PSPRITE_ACID_WORM, a) X(PSPRITE_ZEBETITE_ONE_AND_THREE, a) \
-    X(PSPRITE_ZEBETITE_TWO_AND_FOUR, a)
+    X(PSPRITE_ZEBETITE_TWO_AND_FOUR, a) X(PSPRITE_RUINS_TEST, a)
 /* Bitmaps of the lists, by sprite id: one ROM read where a list search was (the enemy sync
  * asks for every slot, every frame). */
 #define COOP_ID_IN(bits, id) (((bits)[((id) & 0xFF) >> 3] >> ((id) & 7)) & 1)
@@ -165,7 +165,7 @@ struct CoopState {
     u16 partnerBlasts;    /* the partner's blasts played here (tests) */
     /* bosses.c */
     u8 kraidRow;          /* Kraid's body palette row as last set here (a guest's: KraidBody) */
-    u8 pad3;
+    u8 ruinsPlaced;       /* our Samus is set in place for the Ruins Test's suit (bosses.c) */
     u16 kraidBodies;      /* times a guest recoloured Kraid's body for the authority's hits (tests) */
 };
 extern struct CoopState gCoopState;

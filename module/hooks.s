@@ -69,7 +69,7 @@ gCoopMapCaseOriginal:
     .align 2
     .global gCoopAIOriginal
 gCoopAIOriginal:
-    .space 4 * 40
+    .space 4 * 49
 
 @ The regular enemies' AIs, wrapped by aim.c's CoopEnemyAI: what was in the game's primary AI
 @ table at each hooked sprite id is here, at that id (the rest stay 0).
