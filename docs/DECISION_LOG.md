@@ -215,7 +215,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Rules:** binding a key takes it off any other GBA key in that layout, and off the other half of a shared keyboard, so the halves never overlap. Esc, F2 and the controller's Home button stay the co-op menu's, and Tab and a few function keys stay the browser's.
 
 **D57: More enemies shared** (agent, 2026-12-06)
-- **What:** the shared list grows by 16 kinds found walking every room: Tourian's Metroids, cannons and Rinka spawners, Chozodia's waiting Space Pirates, an Imago larva, and Kraid's and Ridley's eye doors. Each is tested in a room it lives in (`more_enemies`): the guest's game shows the authority's, and one the authority kills is gone in both.
+- **What:** the shared list grows by 16 kinds found walking every room: Tourian's Metroids, cannons and Rinka spawners, Chozodia's waiting Space Pirates (the second kind tested after Mecha Ridley, where it appears), an Imago larva, and Kraid's and Ridley's eye doors. Each is tested in a room it lives in (`more_enemies`): the guest's game shows the authority's, and one the authority kills is gone in both.
 - **Left each player's own, for now:** the Imago larvae and the tangle vines (their parts are placed from `gSubSpriteData`, which the snapshot carries only in a boss fight: shared, the guest's drifted six blocks off), the black Space Pirates (their own AI, and not reachable to test without the story's events), and the Ruins Test.
 - **Also:** a statue's hint is shared already, as its event (D43), and the pause map marks the target from it; the world test now checks one.
 

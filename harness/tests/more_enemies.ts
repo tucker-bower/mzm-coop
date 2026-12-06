@@ -1,18 +1,19 @@
 // The enemies shared since D57: Tourian's Metroids, cannons and Rinkas, Chozodia's waiting
-// pirates (the second kind is the same AI as the tested two), the Imago larvae and tangle vines
+// pirates, the Imago larvae and tangle vines
 // (whose parts follow gSubSpriteData, D58), and the eye doors (Gadoras). For each kind, in a room
 // it lives in: the guest's game shows the authority's, where the authority's is, and one
 // the authority kills is gone from the guest's too.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { needRom, linkedPair, warp, G, sprites, type Game } from "../lib.ts";
-import { kill } from "../fight.ts";
+import { kill, setEvent } from "../fight.ts";
 
-interface Kind { name: string; id: number; area: number; room: number; respawns?: boolean; subSprites?: boolean }
+interface Kind { name: string; id: number; area: number; room: number; respawns?: boolean; subSprites?: boolean; events?: number[] }
 
 const KINDS: Kind[] = [
   { name: "a Metroid", id: G.PSPRITE_METROID, area: 3, room: 34 },
   { name: "a waiting Space Pirate", id: G.PSPRITE_SPACE_PIRATE_WAITING1, area: 4, room: 45 },
+  { name: "a waiting Space Pirate (2), after Mecha Ridley", id: G.PSPRITE_SPACE_PIRATE_WAITING2, area: 6, room: 91, events: [G.EVENT_MECHA_RIDLEY_KILLED] },
   { name: "a waiting Space Pirate (3)", id: G.PSPRITE_SPACE_PIRATE_WAITING3, area: 6, room: 79 },
   { name: "an Imago larva", id: G.PSPRITE_IMAGO_LARVA_RIGHT, area: 2, room: 42, subSprites: true },
   { name: "a tangle vine", id: G.PSPRITE_TANGLE_VINE_TALL, area: 2, room: 24, subSprites: true },
@@ -34,6 +35,7 @@ function kindTest(k: Kind): Test {
       needRom();
       const p = await linkedPair();
       p.run(5);
+      for (const e of k.events ?? []) for (const g of [p.a.game, p.b.game]) setEvent(g, e);
       warp(p.a.game, k.area, k.room, 0xff, () => p.step());
       p.run(60);
       // B comes too (a boss room may already have brought them).
