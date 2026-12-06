@@ -163,6 +163,10 @@ void CoopWorldBits(const u8* arg);
 void CoopWorldFrame(void);
 void CoopNeverReform(const u8* arg);
 
+/* partner_marker.c */
+#define COOP_MARKER_ABOVE 48 /* pixels from the partner's feet to the marker's middle */
+u32 CoopDrawPartnerMarker(u32 slot, s32 x, s32 y, u32 priority);
+
 /* aim.c */
 void CoopEnemyAI(void);
 /* bosses.c */

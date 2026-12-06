@@ -165,3 +165,10 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Not a target:** a partner who is down or dying (revive), in another room, or unlinked.
 - **Tested** in real games (harness/tests/aim.ts). The restores of our energy and physics after the AI are defensive (no regular enemy AI writes them): mutants that drop them survive.
 - No protocol or version change: the partner's Samus is already in the mailbox.
+
+**D48: In a room with no slot free, the partner is a marker** (the D23 gap; agent, 2026-12-05)
+- **Problem:** 22 rooms, mostly bosses' (the fights you most want to see your partner in), load enemy graphics into all eight sprite slots, so there was nowhere to put the partner's Samus and they weren't drawn.
+- **Options:** borrow a slot whose enemies aren't on screen (they can come back mid-frame, and a boss loads more as it goes), use loaded-but-idle tiles below the slots (beam, missile and explosion graphics: idle only until someone fires), or draw something small where nothing ever goes.
+- **Chosen:** a 16 x 16 helmet over the partner's head, in tiles of Samus's own sheet that no pose reaches (research: her largest graphics stop at row 0's tile 14 and row 1's 12), in Samus's palette (palettes 1-7 are all some sprite's, somewhere). So it never draws over anything, in any room. It's in your suit colours, not theirs: no palette is free for theirs.
+- **Tested:** in Brinstar's room 10 (every slot the room's), the marker is one object over B on A's screen, and A's VRAM matches a control game's but for the marker's four tiles. A test reads the decomp's graphics list and checks every pose's tile counts stop short of the marker.
+- No protocol or version change.

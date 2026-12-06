@@ -148,9 +148,6 @@ void CoopDrawPartner(void) {
             slotB = COOP_NO_SLOT;
         }
     }
-    if (slotA >= 8) {
-        return; /* this room's enemies use every slot */
-    }
     if (gSubGameMode1 != SUB_GAME_MODE_PLAYING || gDisableDrawingSamusAndScrolling) {
         return;
     }
@@ -158,6 +155,12 @@ void CoopDrawPartner(void) {
     x = (s16) (SUB_PIXEL_TO_PIXEL(p->data.xPosition) - SUB_PIXEL_TO_PIXEL(gBg1XPosition));
     y = (s16) (SUB_PIXEL_TO_PIXEL(p->data.yPosition) - SUB_PIXEL_TO_PIXEL(gBg1YPosition) + SUB_PIXEL_TO_PIXEL(EIGHTH_BLOCK_SIZE));
     if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
+        return;
+    }
+    priority = p->onTop ? 1 : 2;
+    if (slotA >= 8) {
+        /* This room's enemies use every slot: a marker over their head instead. */
+        l->partnerOamCount = CoopDrawPartnerMarker(gNextOamSlot, x, y - COOP_MARKER_ABOVE, priority) - gNextOamSlot;
         return;
     }
 
@@ -179,7 +182,6 @@ void CoopDrawPartner(void) {
     }
 
     /* The same order as SamusDraw, behind everything the game drew this frame. */
-    priority = p->onTop ? 1 : 2;
     slot = gNextOamSlot;
     if (ph->unk_36 & 0x20) {
         slot = DrawList(ph->pScrewSpeedOam, slot, x, y, priority, FALSE, palBody, palAlt, slotA, slotB);

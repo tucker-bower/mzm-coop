@@ -19,6 +19,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 - **Module** (`module/`): C and a little assembly, built with `make` against the decompilation's headers and symbols (`module/build.sh`), linked at 0x08C00000. A file per feature:
   - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence; the map-screen and demo cases have hooks too) and `CoopVBlank` (the game's vblank handler, then the drawing).
   - `partner.c`: draws the partner from the mailbox in the two sprite graphics slots the host picked, and recolours both Samuses to their suit colours.
+  - `partner_marker.c`: in a room with no slot free, draws the partner as a helmet over their head instead (D48).
   - `progress.c`: reports this file's collected items and abilities as events; adds the partner's, idempotently, with the game's own side effects (D26).
   - `shots.c`: publishes this player's projectiles (frame pointer, position, flips) with its presence, and draws the partner's after the partner's Samus, as `ProjectileDraw` does. Drawn only: their damage comes from the partner's game (D32).
   - `bosses.c`: one boss, fought together (M6, D36). Boss rooms are shared by room authority; the guest also takes the fight's state and frame counters, so its game runs the same fight. Aggro: the boss's AI runs with the partner's Samus while it's after them. Health: boss functions read our stats rows, scaled by the Difficulty (D37).
