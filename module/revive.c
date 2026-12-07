@@ -106,10 +106,10 @@ u32 CoopDeathFlags(void) {
 }
 
 /* Up beside the partner: their room loads by one of its doors (CoopGoTo); the death's fade
- * is cancelled, as a file's load does. */
-static void Revive(const struct CoopSamus* p) {
+ * is cancelled, as a file's load does. FALSE: no way in. */
+static boolu32 Revive(const struct CoopSamus* p) {
     if (CoopRoomDoor(p->area, p->room) == UCHAR_MAX) {
-        return;
+        return FALSE;
     }
     SamusSetPose(SPOSE_STANDING);
     gSamusData.xVelocity = 0;
@@ -123,8 +123,11 @@ static void Revive(const struct CoopSamus* p) {
     gMonochromeBgFading = MONOCHROME_FADING_NONE;
     ColorFadingStart(COLOR_FADING_CANCEL); /* the death's fade to white never ends */
     gDisableScrolling = FALSE;
-    CoopGoTo(p);
+    if (!CoopGoTo(p)) {
+        return FALSE;
+    }
     gCoopState.revives++;
+    return TRUE;
 }
 
 /* Once the room has loaded, while the screen is still dark: from its door to the partner's
@@ -167,8 +170,7 @@ boolu32 CoopReviveFrame(void) {
     if (st->reviveAfterLoad && gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
         /* Back from the Game Over screen, in the room we fell in: now beside the partner. */
         st->reviveAfterLoad = FALSE;
-        if (p->valid && (l->options & COOP_OPT_LINKED)) {
-            Revive(p);
+        if (p->valid && (l->options & COOP_OPT_LINKED) && Revive(p)) {
             return TRUE;
         }
     }
@@ -176,9 +178,8 @@ boolu32 CoopReviveFrame(void) {
         st->heldFrames = 0;
         return FALSE;
     }
-    if (l->deathHold == COOP_DEATH_REVIVE && Fallen() && p->valid) {
+    if (l->deathHold == COOP_DEATH_REVIVE && Fallen() && p->valid && Revive(p)) {
         st->heldFrames = 0;
-        Revive(p);
         return TRUE;
     }
     /* Down, held: the death stays at its end (SamusDying's timer never reaches it), and after

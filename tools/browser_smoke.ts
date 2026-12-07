@@ -219,7 +219,8 @@ if (process.argv.includes("--online")) {
     await page.waitForTimeout(1000);
     started = await page.evaluate(() => document.title.includes("joined"));
   }
-  console.log(started ? `partner joined in ${((Date.now() - t0) / 1000).toFixed(1)} s` : "partner didn't show as joined");
+  if (started) console.log(`partner joined in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  else errors.push("online: partner didn't show as joined within 30 s");
   await shot(page, "12-host-joined");
   await keys(page, "Enter");
   await page.waitForTimeout(5000);
@@ -233,3 +234,4 @@ await browser.close();
 if (!SITE) server.close();
 console.log(errors.length ? `errors:\n${errors.join("\n")}` : "no page errors");
 console.log(`screenshots in ${OUT}`);
+if (errors.length) process.exit(1);

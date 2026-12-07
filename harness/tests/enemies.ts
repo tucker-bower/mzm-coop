@@ -121,8 +121,10 @@ export const tests: Test[] = [
       const q = await inSkreeRoom({ ...defaults(), level: 0, enemyHp: 50 });
       const easy = skree(q.a.game, 9)!.health;
       q.done();
+      const tmp = await linkedPair();
       const solo = new CoopHost((await core()).newGame(coopRom()), defaults(), true);
-      solo.game.loadState((await linkedPair()).a.game.saveState());
+      solo.game.loadState(tmp.a.game.saveState());
+      tmp.done();
       warp(solo.game, ROOM.area, ROOM.room, 0xff, () => solo.step(0));
       for (let i = 0; i < 10; i++) solo.step(0);
       const alone = skree(solo.game, 9)!.health;
@@ -146,6 +148,24 @@ export const tests: Test[] = [
       for (let f = 0; f < 400; f++) p.step(f > 200 && f % 30 < 3 ? Key.A : 0, 0);
       assert.ok(!ball(a.game), "A took it");
       assert.ok(ball(b.game), "B's is still in B's world");
+      p.done();
+    },
+  },
+  {
+    name: "guest 0-damage freeze (Ripper/Metroid Ice Beam) freezes on the authority too",
+    async run() {
+      needRom();
+      const p = await inSkreeRoom();
+      const { a, b } = p;
+      assert.equal(b.enemies.role, G.COOP_ROLE_GUEST);
+      const s = skree(b.game, 9)!;
+      const at = G.gSpriteData + s.slot * G.SPRITE_SIZE;
+      // Simulate a 0-damage Ice Beam freeze on the guest (as on Rippers and Metroids).
+      b.game.write8(at + G.SP_FREEZE, 240);
+      p.run(15);
+      const authFreeze = a.game.read8(at + G.SP_FREEZE);
+      assert.ok(authFreeze > 0, `authority froze the enemy (freezeTimer=${authFreeze})`);
+      assert.ok(b.game.read8(at + G.SP_FREEZE) > 0, "guest kept it frozen");
       p.done();
     },
   },

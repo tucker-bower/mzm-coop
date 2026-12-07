@@ -194,10 +194,11 @@ export class CoopHost {
     if (!this.mailbox.ready) return;
     if (!held) {
       const events = this.mailbox.events();
-      this.progress.step(this.mailbox, this.game.read16(gMainGameMode), this.rules, events);
-      this.world.step(this.game, this.mailbox, this.game.read16(gMainGameMode), !!this.link?.open);
-      this.broken.step(this.game, this.mailbox, this.game.read16(gMainGameMode), this.playing(), !!this.link?.open);
-      this.escape.step(this.game, !!this.link?.open);
+      const mode = this.game.read16(gMainGameMode);
+      this.progress.step(this.mailbox, mode, this.rules, events);
+      this.world.step(this.game, this.mailbox, mode, !!this.link?.open);
+      this.broken.step(this.game, this.mailbox, mode, this.playing(), !!this.link?.open);
+      this.escape.step(this.game, !!this.link?.open, mode === G.GM_INGAME);
       for (const ev of events) {
         this.enemies.event(ev);
         this.jointSave.event(ev);

@@ -34,14 +34,28 @@ export async function identify(rom: Uint8Array): Promise<RomKind & { sha1: strin
 // IndexedDB: one store, small keys. The ROM and the games' saves live here.
 const DB = "mzm-coop";
 const STORE = "kv";
+let dbPromise: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
+  if (!dbPromise) {
+    dbPromise = new Promise((res, rej) => {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+      r.onsuccess = () => {
+        const db = r.result;
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        res(db);
+      };
+      r.onerror = () => {
+        dbPromise = null;
+        rej(r.error);
+      };
+    });
+  }
+  return dbPromise;
 }
 
 export async function kvGet<T>(key: string): Promise<T | undefined> {
@@ -57,25 +71,32 @@ export async function kvGet<T>(key: string): Promise<T | undefined> {
   }
 }
 
-export async function kvSet(key: string, value: unknown): Promise<void> {
+export async function kvSet(key: string, value: unknown): Promise<boolean> {
   try {
     const db = await open();
-    await new Promise<void>((res) => {
+    return await new Promise<boolean>((res) => {
       const t = db.transaction(STORE, "readwrite");
       t.objectStore(STORE).put(value, key);
-      t.oncomplete = () => res();
-      t.onerror = () => res();
+      t.oncomplete = () => res(true);
+      t.onerror = () => res(false);
+      t.onabort = () => res(false);
     });
   } catch {
-    /* private mode: nothing is kept */
+    return false;
   }
 }
 
-export async function kvDelete(key: string): Promise<void> {
+export async function kvDelete(key: string): Promise<boolean> {
   try {
     const db = await open();
-    db.transaction(STORE, "readwrite").objectStore(STORE).delete(key);
+    return await new Promise<boolean>((res) => {
+      const t = db.transaction(STORE, "readwrite");
+      t.objectStore(STORE).delete(key);
+      t.oncomplete = () => res(true);
+      t.onerror = () => res(false);
+      t.onabort = () => res(false);
+    });
   } catch {
-    /* nothing to do */
+    return false;
   }
 }

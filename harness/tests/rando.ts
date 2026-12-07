@@ -82,7 +82,7 @@ export const tests: Test[] = [
   {
     name: "rando: the ROM as the seed says: tank blocks, per-area counts, the abilities' table, the hints",
     run() {
-      if (!haveRom) return;
+      if (!haveRom) needRom();
       const retail = retailRom();
       const s = generate("bytes");
       const rom = randomizeRom(retail, s);

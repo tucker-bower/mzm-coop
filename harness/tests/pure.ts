@@ -98,11 +98,10 @@ export const tests: Test[] = [
       assert.equal(presetFromCode("MZC1-!!!"), null);
       const evil = "MZC1-" + Buffer.from(JSON.stringify({ n: "x", v: { level: 4, enemyHp: 99999, nope: 3 } })).toString("base64").replace(/=+$/, "");
       const p = presetFromCode(evil);
-      if (p) {
-        const def = ADVENTURE.find((d) => d.id === "enemyHp")!;
-        assert.equal(p.values.enemyHp, clamp(def, 99999));
-        assert.equal("nope" in p.values, false);
-      }
+      assert.ok(p, "preset with clamped fields parses");
+      const def = ADVENTURE.find((d) => d.id === "enemyHp")!;
+      assert.equal(p.values.enemyHp, clamp(def, 99999));
+      assert.equal("nope" in p.values, false);
     },
   },
   {

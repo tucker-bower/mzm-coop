@@ -241,4 +241,17 @@ export const tests: Test[] = [
       p.done();
     },
   },
+  {
+    name: "after an aboard-ship failure, escapeFailed clears on a new session so a retry doesn't fail at once",
+    async run() {
+      needRom();
+      const p = await linkedPair();
+      const A = p.a.game;
+      A.write8(G.COOP_STATE + G.COOP_STATE_ESCAPE_FAILED, 1);
+      p.a.mailbox.command(G.COOP_CMD_SESSION);
+      p.run(5);
+      assert.equal(A.read8(G.COOP_STATE + G.COOP_STATE_ESCAPE_FAILED), 0, "COOP_CMD_SESSION cleared escapeFailed");
+      p.done();
+    },
+  },
 ];

@@ -186,6 +186,7 @@ static u16 DeoremView(u32 health) {
 }
 
 static void RunAI(void (*ai)(void));
+static void RunPoseBossAI(void (*ai)(void));
 static void ReflectionBefore(void);
 static void ReflectionAfter(void);
 
@@ -261,8 +262,12 @@ void CoopBossAI(void) {
     }
     if (key == PSPRITE_RUINS_TEST) {
         RuinsTestBefore();
-        RunAI(ai);
+        RunPoseBossAI(ai);
         RuinsTestAfter();
+        return;
+    }
+    if (key == PSPRITE_RIDLEY) {
+        RunPoseBossAI(ai);
         return;
     }
     RunAI(ai);
@@ -337,6 +342,24 @@ static void RunAI(void (*ai)(void)) {
     gSamusPhysics = physics;
     gEquipment.currentEnergy = energy;
     st->aimed++;
+}
+
+static void __attribute__((noinline)) RunPoseBossAI(void (*ai)(void)) {
+    struct CoopState* st = &gCoopState;
+    const struct CoopSamus* p = &gCoopLink.partner;
+    struct SamusData samusCopy;
+    struct WeaponInfo weapon;
+    boolu32 swap = st->aimAtPartner && p->valid && p->area == gCurrentArea && p->room == gCurrentRoom;
+
+    if (swap) {
+        samusCopy = gSamusDataCopy;
+        weapon = gSamusWeaponInfo;
+    }
+    RunAI(ai);
+    if (swap) {
+        gSamusDataCopy = samusCopy;
+        gSamusWeaponInfo = weapon;
+    }
 }
 
 static u32 Random(void) {

@@ -16,19 +16,19 @@ all: $(OUT)/coop.bin $(OUT)/exports.o
 $(OUT)/syms.ld: $(MZM)/mzm_us.elf | $(OUT)
 	arm-none-eabi-readelf -sW $< | awk '$$5=="GLOBAL" && $$7!="UND" && $$8 ~ /^[A-Za-z_][A-Za-z0-9_]*$$/ { printf "%s = 0x%s;\n", $$8, $$2 }' > $@
 
-$(OUT)/%.o: %.c | $(OUT)
+$(OUT)/%.o: %.c Makefile | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OUT)/hooks.o: hooks.s | $(OUT)
+$(OUT)/hooks.o: hooks.s Makefile | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OUT)/coop.elf: $(OBJS) module.ld $(OUT)/syms.ld
+$(OUT)/coop.elf: $(OBJS) module.ld $(OUT)/syms.ld Makefile
 	$(CC) $(CFLAGS) -T module.ld -L$(OUT) -Wl,--no-warn-rwx-segments $(OBJS) -lgcc -o $@
 	arm-none-eabi-size $@
 
 $(OUT)/coop.bin: $(OUT)/coop.elf
 	arm-none-eabi-objcopy -O binary -j .text $< $@
-	arm-none-eabi-nm $< | grep -E " (Coop[A-Za-z]*|gCoop[A-Za-z]*)$$" > $(OUT)/coop.syms
+	arm-none-eabi-nm $< | grep -E " (Coop[A-Za-z0-9_]*|gCoop[A-Za-z0-9_]*)$$" > $(OUT)/coop.syms
 
 $(OUT):
 	mkdir -p $@
@@ -36,5 +36,5 @@ $(OUT):
 clean:
 	rm -rf $(OUT)
 
--include $(OUT)/*.d
+-include $(OBJS:.o=.d) $(OUT)/exports.d
 .PHONY: all clean

@@ -50,7 +50,7 @@ const u8 gCoopBossBits[32] = { B(0), B(1), B(2), B(3), B(4), B(5), B(6), B(7), B
 #undef B
 
 static boolu32 IsDrop(u32 id) {
-    return id >= PSPRITE_LARGE_ENERGY_DROP && id <= PSPRITE_POWER_BOMB_DROP;
+    return (id >= PSPRITE_LARGE_ENERGY_DROP && id <= PSPRITE_POWER_BOMB_DROP) || id == PSPRITE_MULTIPLE_LARGE_ENERGY;
 }
 
 static boolu32 SharedId(u32 id) {
@@ -101,6 +101,9 @@ static void Remember(void) {
         c = &gCoopState.slot[i];
         s = &gSpriteData[i];
         if (!Shared(gSpriteData, i)) {
+            if (c->hold != 0 && c->heldHealth == 0) {
+                continue; /* keep c->id while holding a kill until the authority catches up */
+            }
             c->id = COOP_SLOT_NONE;
             c->flags = 0;
             continue;
@@ -148,10 +151,12 @@ static void ReportHits(void) {
         same = (s->status & SPRITE_STATUS_EXISTS) && s->spriteId == c->id && Kind(s) == (c->flags & COOP_SLOT_SECONDARY);
         flags = c->flags & COOP_SLOT_SECONDARY ? COOP_HIT_SECONDARY : 0;
         damage = 0;
-        if (same && s->health < c->health) {
-            damage = c->health - s->health;
-            if (s->health == 0 || (s->properties & SP_DESTROYED)) {
-                flags |= COOP_HIT_KILLED;
+        if (same && (s->health < c->health || s->freezeTimer > c->freeze)) {
+            if (s->health < c->health) {
+                damage = c->health - s->health;
+                if (s->health == 0 || (s->properties & SP_DESTROYED)) {
+                    flags |= COOP_HIT_KILLED;
+                }
             }
             if (s->freezeTimer > c->freeze) {
                 flags |= COOP_HIT_FROZEN;
@@ -171,6 +176,11 @@ static void ReportHits(void) {
         if (!CoopBossSlot(gSpriteData, i)) {
             c->hold = HOLD_FRAMES;
             c->heldHealth = same ? s->health : 0;
+            if (flags & COOP_HIT_FROZEN) {
+                c->flags |= COOP_SLOT_HELD_FREEZE;
+            } else {
+                c->flags &= ~COOP_SLOT_HELD_FREEZE;
+            }
         } else if (flags & COOP_HIT_KILLED) {
             DieHere(&gSpriteData[i], c);
         }
@@ -212,11 +222,13 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         }
         if (c->hold != 0) {
             /* We hit this one: keep our version until the authority has the hit too. */
-            caughtUp = !theirs || a->spriteId != c->id || a->health <= c->heldHealth || (a->properties & SP_DESTROYED);
+            caughtUp = !theirs || a->spriteId != c->id || (a->properties & SP_DESTROYED) ||
+                       ((c->flags & COOP_SLOT_HELD_FREEZE) ? a->freezeTimer != 0 : a->health <= c->heldHealth);
             if (!caughtUp) {
                 continue;
             }
             c->hold = 0;
+            c->flags &= ~COOP_SLOT_HELD_FREEZE;
         }
         if (!theirs) {
             if (s->status & SPRITE_STATUS_EXISTS) {
@@ -344,9 +356,15 @@ void CoopApplyHit(const u8* arg) {
     if (flags & COOP_HIT_KILLED && damage < s->health) {
         damage = s->health;
     }
-    if (flags & COOP_HIT_FROZEN && s->health > damage) {
-        ProjectileIceBeamDealDamage(s, damage);
-        ProjectileFreezeSprite(s, SPRITE_FREEZE_TIMER);
+    if (flags & COOP_HIT_FROZEN) {
+        if (damage != 0 && s->health > damage) {
+            ProjectileIceBeamDealDamage(s, damage);
+        } else if (damage != 0) {
+            ProjectileDealDamage(s, damage);
+        }
+        if (s->health != 0 && !(s->properties & SP_DESTROYED)) {
+            ProjectileFreezeSprite(s, SPRITE_FREEZE_TIMER);
+        }
     } else if (damage != 0) {
         ProjectileDealDamage(s, damage);
     }

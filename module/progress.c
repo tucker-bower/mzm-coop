@@ -33,6 +33,7 @@ void CoopProgressReset(void) {
         gCoopState.reported[i] = 0;
     }
     gCoopState.abilitiesSent = FALSE;
+    CoopEscapeReset();
 }
 
 /* Sends new entries of the collected lists, and abilities when they change. */

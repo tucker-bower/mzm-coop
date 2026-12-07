@@ -46,7 +46,7 @@ export async function readSlot(slot: SaveSlot): Promise<Uint8Array | undefined> 
   return data ? new Uint8Array(data) : undefined;
 }
 
-export const writeSlot = (slot: SaveSlot, save: Uint8Array): Promise<void> => kvSet(slot.key, save);
+export const writeSlot = (slot: SaveSlot, save: Uint8Array): Promise<boolean> => kvSet(slot.key, save);
 
 /** Hands the player a file to keep. */
 export function download(name: string, data: Uint8Array): void {
@@ -58,17 +58,29 @@ export function download(name: string, data: Uint8Array): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Asks the player for a file (null: they cancelled). */
+/** Asks the player for a file (null: they cancelled or the browser blocked the picker). */
 export function pickFile(accept = ".sav,.srm,.bin"): Promise<{ name: string; data: Uint8Array } | null> {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v: { name: string; data: Uint8Array } | null) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener("focus", onFocus);
+      clearTimeout(guard);
+      resolve(v);
+    };
     const input = document.createElement("input");
     input.type = "file";
     input.accept = accept;
     input.onchange = async () => {
       const f = input.files?.[0];
-      resolve(f ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : null);
+      finish(f ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : null);
     };
-    input.addEventListener("cancel", () => resolve(null));
+    input.addEventListener("cancel", () => finish(null));
+    // Fallback if a browser drops `cancel` or blocks `click()` without a pointer/key gesture.
+    const onFocus = () => setTimeout(() => { if (!input.files?.length) finish(null); }, 300);
+    window.addEventListener("focus", onFocus);
+    const guard = setTimeout(() => { if (document.hasFocus()) finish(null); }, 1000);
     input.click();
   });
 }

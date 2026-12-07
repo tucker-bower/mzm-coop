@@ -50,11 +50,13 @@ function files(dir: string, ext: RegExp): string[] {
 function buildHash(): string {
   const h = createHash("sha1");
   const inputs = [
-    ...files(join(ROOT, "web", "src"), /\.ts$/),
+    ...files(join(ROOT, "web", "src"), /\.(ts|json)$/),
     ...files(join(ROOT, "harness"), /\.ts$/),
     ...files(join(ROOT, "module"), /./),
     ...files(join(ROOT, "tools"), /\.ts$/),
+    join(ROOT, "patches", "mgba.patch"),
     join(ROOT, "web", "public", "coop.patch.json"),
+    join(ROOT, "web", "public", "core", "mzcore.js"),
     join(ROOT, "web", "public", "core", "mzcore.wasm"),
   ].sort();
   for (const f of inputs) if (existsSync(f)) h.update(relative(ROOT, f)).update(readFileSync(f));
@@ -118,8 +120,9 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const build = buildHash();
   const cache = existsSync(CACHE) ? (JSON.parse(readFileSync(CACHE, "utf8")) as { build: string; passed: string[] }) : null;
-  const passed = new Set(!flag("--all") && cache?.build === build ? cache.passed : []);
   const category = opt("-c");
+  const prior = cache?.build === build ? cache.passed : [];
+  const passed = new Set(flag("--all") ? (category ? prior.filter((t) => !t.startsWith(`${category}: `)) : []) : prior);
   const list = files(TESTS, /\.ts$/).filter((f) => !category || basename(f, ".ts") === category).sort();
   const results: Result[] = [];
   const report = (r: Result) => {

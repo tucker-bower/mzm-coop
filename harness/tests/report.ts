@@ -1,7 +1,7 @@
 // Bug reports (D59, web/src/play/report.ts): what F9 saves, from two real linked games.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, warp, G } from "../lib.ts";
+import { needRom, linkedPair, warp, G, OUT } from "../lib.ts";
 import { writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { buildReport, logLine, gzip } from "../../web/src/play/report.ts";
 import { openReport } from "../../tools/open_report.ts";
@@ -39,7 +39,7 @@ export const tests: Test[] = [
       const gz = await gzip(json);
       assert.ok(gz.length < 1_500_000, `small (${gz.length} bytes gzipped)`);
       // Unpacked (tools/open_report.ts), A's savestate plays in a game of ours, where A was.
-      const tmp = "out/test-reports";
+      const tmp = `${OUT}/test-reports`;
       mkdirSync(tmp, { recursive: true });
       writeFileSync(`${tmp}/r.json.gz`, gz);
       const { dir, states } = openReport(`${tmp}/r.json.gz`, tmp);
@@ -48,6 +48,7 @@ export const tests: Test[] = [
       assert.deepEqual([g.read8(G.gCurrentArea), g.read8(G.gCurrentRoom)], [0, 4], "the state loads where A was");
       assert.equal(g.read16(G.gSamusData + G.SD_X), p.a.game.read16(G.gSamusData + G.SD_X));
       assert.ok(!/"save"|"states"/.test(readFileSync(`${dir}/about.json`, "utf8")), "about.json leaves out the big parts");
+      g.destroy();
       rmSync(tmp, { recursive: true });
       p.done();
     },

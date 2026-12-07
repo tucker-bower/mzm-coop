@@ -167,8 +167,13 @@ export class Input {
     return bits;
   }
 
+  /** Indices of connected controllers (may be sparse if one was unplugged). */
+  padIndices(): number[] {
+    return this.pads().flatMap((p, i) => (p ? [i] : []));
+  }
+
   /** How many controllers are plugged in. */
   padCount(): number {
-    return this.pads().filter((p) => p).length;
+    return this.padIndices().length;
   }
 }

@@ -53,12 +53,14 @@ export class Session implements Screen<SessionEnd> {
   private frames = 0;
   /** A bug report taken, waiting for the player's note (null when none is). */
   private report: { name: string; json: string; note: string } | null = null;
+  private wasOnline: boolean;
 
   constructor(seats: Seat[], links: Link[], roomCode: string | null, sound = 0) {
     this.seats = seats;
     this.links = links;
     this.roomCode = roomCode;
     this.sound = sound;
+    this.wasOnline = seats.length === 1 && (links.length > 0 || roomCode !== null);
   }
 
   /** Loads each game's save from this browser. */
@@ -105,7 +107,7 @@ export class Session implements Screen<SessionEnd> {
     const saved = this.seats.some((seat) => seat.host.jointSave.saveNow);
     if (saved || app.t % 600 === 0) {
       for (const seat of this.seats) seat.host.jointSave.saveNow = false;
-      this.writeSaves();
+      void this.writeSaves();
     }
     this.fpsN++;
     const now = performance.now();
@@ -116,18 +118,19 @@ export class Session implements Screen<SessionEnd> {
     }
   }
 
-  writeSaves(): void {
-    this.seats.forEach((seat, i) => {
+  async writeSaves(): Promise<void> {
+    await Promise.all(this.seats.map(async (seat, i) => {
       const data = seat.host.game.saveData();
       const c = checksum(data);
       if (c !== this.lastSave[i]) {
-        this.lastSave[i] = c;
-        void kvSet(seat.saveKey, data);
+        if (await kvSet(seat.saveKey, data)) this.lastSave[i] = c;
       }
-    });
+    }));
   }
 
   partnerLeft(reason: string): void {
+    if (!this.links.length) return;
+    for (const l of this.links) l.onClose = () => {};
     this.links = [];
     for (const s of this.seats) s.host.link = null;
     this.result = undefined;
@@ -138,7 +141,7 @@ export class Session implements Screen<SessionEnd> {
 
   /** Takes a bug report (F9, or the co-op menu), and asks for a note: report.ts. */
   takeReport(app: App): void {
-    const mode = this.seats.length > 1 ? "couch" : this.links.length || this.roomCode ? "online" : "solo";
+    const mode = this.seats.length > 1 ? "couch" : this.wasOnline ? "online" : "solo";
     const seats = this.seats.map((seat, i) => ({
       ...seat,
       earlier: this.history.map((h) => ({ framesAgo: this.frames - h.frame, state: h.states[i] })),
@@ -152,8 +155,15 @@ export class Session implements Screen<SessionEnd> {
 
   /** Sends the report: saved to downloads, and emailed (or the mail app opened for it). */
   private async sendReport(app: App, r: { name: string; json: string; note: string }): Promise<void> {
-    const json = r.note ? r.json.replace(/"what": ""/, `"what": ${JSON.stringify(r.note)}`) : r.json;
-    const gz = await gzip(json);
+    const json = r.note ? r.json.replace(/"what": ""/, () => `"what": ${JSON.stringify(r.note)}`) : r.json;
+    let gz: Uint8Array;
+    try {
+      gz = await gzip(json);
+    } catch (e) {
+      logLine(`report: gzip failed: ${String(e)}`);
+      app.toast("Couldn't pack the bug report.", 360);
+      return;
+    }
     download(`${r.name}.json.gz`, gz);
     if (!REPORT_RELAY) {
       app.toast("Bug report saved. Please email it to us: your mail app is opening.", 420);
@@ -200,6 +210,10 @@ export class Session implements Screen<SessionEnd> {
       return this.result;
     }
     if (app.input.pressed("F9")) this.takeReport(app);
+    if (this.seats.length > 1 && app.input.pressed("F1")) {
+      this.sound = (this.sound + 1) % 3;
+      app.toast(`Sound: ${["Player 1", "Player 2", "Both"][this.sound]}`, 120);
+    }
     if (this.leftReason) {
       logLine(`link: ${this.leftReason}`);
       app.toast(`${this.leftReason} You're playing on solo.`, 300);

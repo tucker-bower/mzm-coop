@@ -22,7 +22,10 @@ captureConsole();
 async function main(): Promise<void> {
   const [mod, patch] = await Promise.all([
     import(/* @vite-ignore */ new URL("./core/mzcore.js", document.baseURI).href),
-    fetch("coop.patch.json").then((r) => r.json() as Promise<CoopPatch>),
+    fetch("coop.patch.json").then((r) => {
+      if (!r.ok) throw new Error(`Couldn't load co-op patch (HTTP ${r.status}).`);
+      return r.json() as Promise<CoopPatch>;
+    }),
   ]);
   const core: Core = await loadCore(mod.default);
   $("loading").hidden = true;
@@ -30,18 +33,20 @@ async function main(): Promise<void> {
   // A join link (`#K7QX2M`): straight into the partner's room once the ROM is in.
   let invited = codeFromHash(location.hash);
   if (invited) history.replaceState(null, "", location.pathname + location.search);
-  const { rom, note } = await getRom(invited !== null);
-  const makeRom = romMaker(rom, (await identify(rom)).kind === "retail", patch, note);
-  let game: GameRom;
-  try {
-    applyPatch(rom, patch); // the patch must take, randomized or not
-    const seed = await loadSeedChoice();
-    game = await makeRom(seed).catch(() => makeRom(null));
-  } catch (e) {
-    $("drop").hidden = false;
-    $("drop-msg").textContent = e instanceof PatchError ? e.message : String(e);
-    await kvDelete("rom");
-    return;
+  let rom!: Uint8Array, note!: string, isRetail = false, makeRom!: ReturnType<typeof romMaker>, game!: GameRom;
+  let prompt: string | undefined;
+  for (;;) {
+    ({ rom, note } = await getRom(invited !== null, prompt));
+    isRetail = (await identify(rom)).kind === "retail";
+    makeRom = romMaker(rom, isRetail, patch, note);
+    try {
+      const seed = await loadSeedChoice();
+      game = await makeRom(seed).catch(() => makeRom(null));
+      break;
+    } catch (e) {
+      await kvDelete("rom");
+      prompt = e instanceof PatchError ? e.message : String(e);
+    }
   }
   const settings = loadSettings();
   const canvas = $("screen") as HTMLCanvasElement;
@@ -62,7 +67,7 @@ async function main(): Promise<void> {
     else if (choice === "host") await lobby.online(true);
     else if (choice === "join") await lobby.online(false);
     else if (choice === "saves") await saves(app, lobby.rom);
-    else if (choice === "rando") await randomizer(app, lobby, (await identify(rom)).kind === "retail");
+    else if (choice === "rando") await randomizer(app, lobby, isRetail);
     else if (choice === "adventure") await app.run(new SettingsScreen(app, "adventure"));
     else if (choice === "you") {
       await app.run(new SettingsScreen(app, "you"));

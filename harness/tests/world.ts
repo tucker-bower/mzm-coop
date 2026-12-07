@@ -132,6 +132,12 @@ export const tests: Test[] = [
       assert.equal(B.read8(slot(B, 2) + G.HATCH_TYPE), G.HATCH_NORMAL, "a plain hatch now in B's room, without a reload");
       assert.equal(B.read8(slot(B, 4) + G.HATCH_TYPE), G.HATCH_MISSILE, "the other stays shut");
       assert.equal(B.read8(G.COOP_STATE + G.COOP_STATE_HATCHES_OPENED), 1, "by B's module, once");
+      // A boss/ambush lockdown hatch (HATCH_LOCKED = 6) must NOT be unlocked when the partner opens a hatch.
+      const lockedDoor = slot(B, 4);
+      B.write8(lockedDoor + G.HATCH_TYPE, 6); // HATCH_LOCKED
+      A.write32(G.HATCHES_OPENED + 4 * (1 * G.HATCH_WORDS), (hatch(A, 1, 0) & ~(1 << 4)) >>> 0);
+      p.run(60);
+      assert.equal(B.read8(lockedDoor + G.HATCH_TYPE), 6, "locked lockdown hatch stays locked");
       p.done();
     },
   },

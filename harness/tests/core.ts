@@ -57,6 +57,26 @@ export const tests: Test[] = [
       assert.equal(mb.frame - f0, 600, "module frame counter");
       assert.equal(g.read16(G.gMainGameMode), G.GM_INGAME, "still in game");
       g.destroy();
+      g.destroy(); // double-destroy is safe
+    },
+  },
+  {
+    name: "creating and destroying games frees the ROM copy (no 12 MB/game leak)",
+    async run() {
+      needRom();
+      const c = await core();
+      const rom = coopRom();
+      // Warm up one create/destroy so allocator pages are in place, then repeat 12x.
+      const warm = c.newGame(rom);
+      warm.destroy();
+      const before = c.mod.HEAPU8.byteLength;
+      for (let i = 0; i < 12; i++) {
+        const g = c.newGame(rom);
+        g.runFrame(0);
+        g.destroy();
+      }
+      const after = c.mod.HEAPU8.byteLength;
+      assert.ok(after - before < 32 * 1024 * 1024, `WASM heap grew by ${((after - before) / (1024 * 1024)).toFixed(1)} MB over 12 cycles`);
     },
   },
 ];

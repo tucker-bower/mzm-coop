@@ -47,7 +47,7 @@ export const ADVENTURE: SettingDef[] = [
     { value: 0, label: "Finder" }, { value: 1, label: "Both" }] }, default: 0, live: true,
     help: "Who a tank refills: the one who found it, or both of you." },
   { id: "warp", page: "Co-op", label: "Warp to partner", kind: toggle, default: 1, live: false,
-    help: "On the map, press R to warp to your partner's side." },
+    help: "On the map, press L to warp to your partner's side." },
   // Challenge (SOTN Co-op D193, D213)
   { id: "level", page: "Challenge", label: "Difficulty", kind: { type: "choice", options: [
     { value: 0, label: "Easy" }, { value: 1, label: "Medium" }, { value: 2, label: "Hard" }, { value: 3, label: "Nightmare" },
@@ -61,7 +61,7 @@ export const ADVENTURE: SettingDef[] = [
     help: "Every 3 seconds, the chance that a boss turns on the other one of you." },
   { id: "revive", page: "Challenge", label: "Revive at partner", kind: toggle, default: 1, live: true,
     help: "If you fall while your partner stands, you get up at their side. In a boss fight you stay down until they win it. Off: you stay down until they fall too." },
-  { id: "saveRefill", page: "Challenge", label: "Saving refills partner", kind: toggle, default: 1, live: false,
+  { id: "saveRefill", page: "Challenge", label: "Saving refills partner", kind: toggle, default: 1, live: true,
     help: "Saving at a station fills both of you up: energy and all your ammo. Off: the game's own stations, which fill nobody." },
   { id: "pvp", page: "Challenge", label: "Friendly fire", kind: toggle, default: 0, live: false,
     help: "Your shots can hurt your partner. Off by default." },

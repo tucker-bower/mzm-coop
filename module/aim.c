@@ -43,6 +43,7 @@ void CoopEnemyAI(void) {
     struct SamusData samus;
     struct SamusPhysics physics;
     u16 energy;
+    u8 grabbed;
     u32 mine, theirs;
 
     if (gCoopLink.magic != COOP_MAGIC || !PartnerHere()) {
@@ -66,12 +67,13 @@ void CoopEnemyAI(void) {
     samus = gSamusData;
     physics = gSamusPhysics;
     energy = gEquipment.currentEnergy;
+    grabbed = gEquipment.grabbedByMetroid;
     gSamusData = p->data;
     gSamusPhysics = p->physics;
     ai();
-    /* What it did to "Samus" (none of the regular enemies' AIs touch these: as bosses.c) */
     gSamusData = samus;
     gSamusPhysics = physics;
     gEquipment.currentEnergy = energy;
+    gEquipment.grabbedByMetroid = grabbed;
     st->enemyAims++;
 }

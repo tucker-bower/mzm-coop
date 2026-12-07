@@ -46,7 +46,12 @@ extern const struct Door* sAreaDoorsPointers[]; /* declared in connection.c only
 u32 CoopRoomDoor(u32 area, u32 room) {
     u32 i, any = UCHAR_MAX;
     const struct Door* d;
-    const u8* p = (const u8*) sAreaDoorsPointers[area];
+    const u8* p;
+
+    if (area >= AREAS - 1) {
+        return UCHAR_MAX;
+    }
+    p = (const u8*) sAreaDoorsPointers[area];
 
     for (i = 0; i < UCHAR_MAX; i++, p += COOP_DOOR_STRIDE) {
         d = (const struct Door*) p;
@@ -82,8 +87,12 @@ void CoopWarp(const u8* arg) {
         }
     }
     if (room == UCHAR_MAX) {
-        if (door == UCHAR_MAX) {
-            return;
+        u32 i;
+        const u8* p = (const u8*) sAreaDoorsPointers[area];
+        for (i = 0; i <= door; i++, p += COOP_DOOR_STRIDE) {
+            if (((const struct Door*) p)->sourceRoom == UCHAR_MAX) {
+                return; /* out of bounds door index */
+            }
         }
         room = ((const struct Door*) ((const u8*) sAreaDoorsPointers[area] + door * COOP_DOOR_STRIDE))->sourceRoom;
     }
@@ -151,6 +160,9 @@ boolu32 CoopGoTo(const struct CoopSamus* p) {
 
     if (p->area >= AREAS - 1 || door == UCHAR_MAX) {
         return FALSE;
+    }
+    if (gAreaBeforeTransition == gCurrentArea && gCurrentArea < MAX_AMOUNT_OF_AREAS) {
+        BlockShiftNeverReformBlocks();
     }
     gCurrentArea = p->area;
     gCurrentRoom = p->room;

@@ -55,8 +55,8 @@ export class EscapeSync {
 
   /** Each frame, after the game ran: ours when it changes, and four times a second while either
    *  escape runs (the timers keep each other honest). */
-  step(game: Game, linked: boolean): void {
-    if (!linked) return;
+  step(game: Game, linked: boolean, inGame = true): void {
+    if (!linked || !inGame) return;
     const { left, bits } = readEscape(game);
     const changed = `${bits}` !== this.last;
     const live = (bits | this.partner) & (G.COOP_ESCAPE_RUNNING | G.COOP_ESCAPE_FAILED);

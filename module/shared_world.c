@@ -106,8 +106,8 @@ static void OpenHatches(void) {
     u32 i;
 
     for (i = 0; i < MAX_AMOUNT_OF_HATCHES; i++) {
-        if (!gHatchData[i].exists || gHatchData[i].state != HATCH_STATE_CLOSED || gHatchData[i].type <= HATCH_NORMAL ||
-            gHatchData[i].type == HATCH_UNUSED) {
+        if (!gHatchData[i].exists || gHatchData[i].state != HATCH_STATE_CLOSED ||
+            gHatchData[i].type < HATCH_MISSILE || gHatchData[i].type > HATCH_POWER_BOMB) {
             continue;
         }
         if (!ConnectionSetHatchAsOpened(HATCH_ACTION_CHECKING_OPENED, gHatchData[i].sourceDoor)) {

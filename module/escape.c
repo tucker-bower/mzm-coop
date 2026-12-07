@@ -43,10 +43,18 @@ static void SetTimeLeft(u32 left) {
     CREATE_ESCAPE_TIMER(seconds / 60, seconds % 60, left % 100);
 }
 
+void CoopEscapeReset(void) {
+    gCoopState.escapeFailed = FALSE;
+    gCoopState.partnerEscape = 0;
+}
+
 /* What this game is in: COOP_ESCAPE_* bits for the host. */
 u32 CoopEscapeState(void) {
     u32 s = 0;
 
+    if (gCurrentEscapeStatus == ESCAPE_STATUS_NONE && gCoopState.escapeFailed && gPreventMovementTimer == 0) {
+        gCoopState.escapeFailed = FALSE;
+    }
     if (gCurrentEscapeStatus == ESCAPE_STATUS_HAPPENNING && EscapeDetermineTimer() != ESCAPE_NONE) {
         s |= COOP_ESCAPE_RUNNING;
     }

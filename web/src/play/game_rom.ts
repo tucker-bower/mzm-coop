@@ -35,4 +35,6 @@ export function romMaker(rom: Uint8Array, retail: boolean, patch: CoopPatch, pla
 
 /** The seed the player chose, if any. */
 export const loadSeedChoice = async (): Promise<string | null> => (await kvGet<string>("rando")) || null;
-export const saveSeedChoice = (seed: string | null): Promise<void> => (seed ? kvSet("rando", seed) : kvDelete("rando"));
+export const saveSeedChoice = async (seed: string | null): Promise<void> => {
+  await (seed ? kvSet("rando", seed) : kvDelete("rando"));
+};

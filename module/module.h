@@ -25,6 +25,7 @@ struct CoopSlot {
 #define COOP_SLOT_SCALED (1 << 1) /* enemy health applied (or came from the authority) */
 #define COOP_SLOT_DYING (1 << 2)  /* a boss or part dying here on its own (enemies.c DieHere) */
 #define COOP_SLOT_AIM_PARTNER (1 << 3) /* the enemy here goes for the partner's Samus (aim.c) */
+#define COOP_SLOT_HELD_FREEZE (1 << 4) /* held waiting for the authority to freeze it */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 57
@@ -275,6 +276,7 @@ extern const u8 gCoopSharedBits[32];
 extern const u8 gCoopBossBits[32];
 
 /* escape.c */
+void CoopEscapeReset(void);
 u32 CoopEscapeState(void);
 void CoopEscapeCommand(const u8* arg);
 void CoopShipAI(u32 primary);

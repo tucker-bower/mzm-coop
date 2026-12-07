@@ -47,6 +47,9 @@ EMSCRIPTEN_KEEPALIVE
 struct Game* mzc_create(void) {
 	mLogSetDefaultLogger(&_quiet);
 	struct Game* g = calloc(1, sizeof(*g));
+	if (!g) {
+		return NULL;
+	}
 	g->core = GBACoreCreate();
 	if (!g->core || !g->core->init(g->core)) {
 		free(g);
@@ -57,8 +60,15 @@ struct Game* mzc_create(void) {
 	mCoreConfigSetIntValue(&g->core->config, "skipBios", 1);
 	mCoreLoadConfig(g->core);
 	g->video = calloc(SCREEN_W * SCREEN_H, sizeof(uint32_t));
-	g->core->setVideoBuffer(g->core, (mColor*) g->video, SCREEN_W);
 	g->audio = calloc(AUDIO_MAX * 2, sizeof(int16_t));
+	if (!g->video || !g->audio) {
+		g->core->deinit(g->core);
+		free(g->video);
+		free(g->audio);
+		free(g);
+		return NULL;
+	}
+	g->core->setVideoBuffer(g->core, (mColor*) g->video, SCREEN_W);
 	g->core->setAudioBufferSize(g->core, AUDIO_MAX);
 	return g;
 }
@@ -66,17 +76,30 @@ struct Game* mzc_create(void) {
 /* Takes a copy of the ROM. Returns 1 on success. */
 EMSCRIPTEN_KEEPALIVE
 int mzc_load_rom(struct Game* g, const void* data, size_t size) {
-	g->rom = malloc(size);
-	memcpy(g->rom, data, size);
-	g->romSize = size;
-	struct VFile* vf = VFileFromMemory(g->rom, size);
-	if (!g->core->loadROM(g->core, vf)) {
+	void* rom = malloc(size);
+	if (!rom) {
 		return 0;
 	}
+	memcpy(rom, data, size);
+	struct VFile* vf = VFileFromMemory(rom, size);
+	if (!vf || !g->core->loadROM(g->core, vf)) {
+		if (vf) {
+			vf->close(vf);
+		}
+		free(rom);
+		return 0;
+	}
+	free(g->rom);
+	g->rom = rom;
+	g->romSize = size;
 	g->core->reset(g->core);
 	/* A state is the core's, then the extension bank (patches/mgba.patch), whole. */
 	g->stateSize = g->core->stateSize(g->core) + COOP_EXT_SIZE;
+	free(g->state);
 	g->state = malloc(g->stateSize);
+	if (!g->state) {
+		return 0;
+	}
 	return 1;
 }
 
@@ -89,7 +112,8 @@ void mzc_destroy(struct Game* g) {
 	free(g->video);
 	free(g->audio);
 	free(g->state);
-	/* The core's VFile owned and freed g->rom. */
+	/* VFileFromMemory does not free its backing buffer on close. */
+	free(g->rom);
 	free(g);
 }
 
@@ -226,6 +250,7 @@ void* mzc_state_buffer(struct Game* g) {
  * points *out at a copy the caller frees with mzc_free. */
 EMSCRIPTEN_KEEPALIVE
 size_t mzc_save_clone(struct Game* g, void** out) {
+	*out = NULL;
 	return g->core->savedataClone(g->core, out);
 }
 

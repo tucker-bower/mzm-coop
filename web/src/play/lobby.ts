@@ -49,6 +49,7 @@ export function handshake(link: Link, mine: Helo, timeoutMs = 10000, switchSeed?
           if (!next) return reject(new Error(m.rando ? `${m.name} is playing randomizer seed ${m.rando}.` : `${m.name} is playing the game without the randomizer.`));
           mine = next;
           link.sendReliable(next);
+          if (next.rom !== m.rom) return reject(new Error("Your games are different files. For a randomized ROM made elsewhere, you both need the same file."));
           resolve(m);
         }, reject);
       } else if (otherSeed && mine.host) {
@@ -101,13 +102,13 @@ export class Lobby {
       if (m.t === "bye") s.partnerLeft("Your partner left.");
     };
     // Closing or hiding the tab keeps the latest save too.
-    const keep = () => s.writeSaves();
+    const keep = () => void s.writeSaves();
     addEventListener("pagehide", keep);
     document.addEventListener("visibilitychange", keep);
     await app.run(s);
     removeEventListener("pagehide", keep);
     document.removeEventListener("visibilitychange", keep);
-    s.writeSaves();
+    await s.writeSaves();
     seats.forEach((seat) => seat.host.game.destroy());
   }
 
@@ -117,10 +118,10 @@ export class Lobby {
 
   async couch(): Promise<void> {
     const app = this.app;
-    const pads = app.input.padCount();
+    const pads = app.input.padIndices();
     let devices: [Device, Device];
-    if (pads >= 2) devices = [{ kind: "pad", index: 0 }, { kind: "pad", index: 1 }];
-    else if (pads === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: 0 }];
+    if (pads.length >= 2) devices = [{ kind: "pad", index: pads[0] }, { kind: "pad", index: pads[1] }];
+    else if (pads.length === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: pads[0] }];
     else {
       // No controller: two on the keyboard, a half each (D56), or plug one in for player 2.
       const c = app.settings.controls;
@@ -128,7 +129,7 @@ export class Lobby {
         `No controller found. Share the keyboard: player 1 moves with ${moveKeys(c.shared1)}, player 2 with ${moveKeys(c.shared2)} ` +
         "(Your settings, Controls). Or plug a controller in for player 2 and press a button on it.", ["Share the keyboard", "I plugged one in", "Back"]));
       if (go === 0) devices = [{ kind: "keyboard", layout: "shared1" }, { kind: "keyboard", layout: "shared2" }];
-      else if (go === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: 0 }];
+      else if (go === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: app.input.padIndices()[0] ?? 0 }];
       else return;
     }
     const [la, lb] = localPair();
@@ -175,7 +176,13 @@ export class Lobby {
     let host = this.newHost(hosting);
     const helo = () => host.helo(this.rom.hash, app.settings.name, app.settings.player.suit, hosting, this.rom.seed?.seed);
     // Joining a partner on another seed (or none): offer to play theirs (D66).
-    const switchSeed: SeedSwitch = (theirs) => new Promise((resolve) => {
+    const switchSeed: SeedSwitch = (theirs) => new Promise((resolve, reject) => {
+      const done = (v: Helo | null) => {
+        abort.signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      };
+      const onAbort = () => done(null);
+      abort.signal.addEventListener("abort", onAbort, { once: true });
       wait.status = theirs.rando ? `${theirs.name} is playing randomizer seed ${theirs.rando}` : `${theirs.name} is playing without the randomizer`;
       wait.setItems([{ label: theirs.rando ? "Play that seed" : "Play without it", id: "switch" }], "Leave");
       wait.onPick = (id) => {
@@ -183,12 +190,13 @@ export class Lobby {
         wait.setItems([], "Leave");
         wait.status = "Making the same game";
         this.useSeed(theirs.rando ?? null).then(() => {
+          if (abort.signal.aborted) return done(null);
           host.game.destroy();
           host = this.newHost(hosting);
-          resolve(helo());
+          done(helo());
         }, (e) => {
-          failure = e instanceof Error ? e.message : String(e);
-          resolve(null);
+          abort.signal.removeEventListener("abort", onAbort);
+          reject(e instanceof Error ? e : new Error(String(e)));
         });
       };
     });

@@ -61,10 +61,17 @@ export class Core {
     const g = m._mzc_create();
     if (!g) throw new Error("core: create failed");
     const p = m._malloc(rom.length);
+    if (!p) {
+      m._mzc_destroy(g);
+      throw new Error("core: out of memory");
+    }
     m.HEAPU8.set(rom, p);
     const ok = m._mzc_load_rom(g, p, rom.length);
     m._free(p);
-    if (!ok) throw new Error("core: the ROM didn't load");
+    if (!ok) {
+      m._mzc_destroy(g);
+      throw new Error("core: the ROM didn't load");
+    }
     return new Game(m, g);
   }
 }
@@ -72,6 +79,7 @@ export class Core {
 export class Game {
   private regions = new Map<number, { ptr: number; size: number }>();
   private sizeOut: number;
+  private destroyed = false;
   private m: CoreModule;
   readonly handle: number;
 
@@ -200,22 +208,27 @@ export class Game {
   /** The cartridge save memory (for joint saves). */
   saveData(): Uint8Array {
     const out = this.m._malloc(4);
+    if (!out) return new Uint8Array(0);
+    new Uint32Array(this.m.HEAPU8.buffer, out, 1)[0] = 0;
     const n = this.m._mzc_save_clone(this.handle, out);
     const p = new Uint32Array(this.m.HEAPU8.buffer, out, 1)[0];
-    const data = this.m.HEAPU8.slice(p, p + n);
-    this.m._free(p);
+    const data = p && n ? this.m.HEAPU8.slice(p, p + n) : new Uint8Array(0);
+    if (p) this.m._free(p);
     this.m._free(out);
     return data;
   }
 
   restoreSaveData(data: Uint8Array): void {
     const p = this.m._malloc(data.length);
+    if (!p) throw new Error("core: out of memory");
     this.m.HEAPU8.set(data, p);
     this.m._mzc_save_restore(this.handle, p, data.length);
     this.m._free(p);
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.m._mzc_destroy(this.handle);
     this.m._free(this.sizeOut);
   }

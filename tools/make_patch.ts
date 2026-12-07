@@ -133,7 +133,7 @@ const modHalf = (a: number) => mod[a - base] | (mod[a - base + 1] << 8);
 // Each boss sprite's AI entry: to CoopBossAI, which calls it (aggro, and the guest's
 // random numbers). In gCoopAIHooked's order, with gCoopAIOriginal[k] its chain slot.
 const ai = { P: fns.get("sPrimarySpritesAIPointers")!.addr, S: fns.get("sSecondarySpritesAIPointers")!.addr };
-if (need("gCoopAIOriginal") + 4 * G.COOP_AI_HOOKS > need("gCoopHpOriginal")) throw new Error("make_patch: gCoopAIOriginal is smaller than COOP_AI_HOOKS");
+if (need("gCoopAIOriginal") + 4 * G.COOP_AI_HOOKS > need("gCoopEnemyAIOriginal")) throw new Error("make_patch: gCoopAIOriginal is smaller than COOP_AI_HOOKS");
 for (let k = 0; k < G.COOP_AI_HOOKS; k++) {
   const key = modHalf(need("gCoopAIHooked") + 2 * k);
   const secondary = (key & G.COOP_AI_SECONDARY) !== 0, id = key & 0xff;
