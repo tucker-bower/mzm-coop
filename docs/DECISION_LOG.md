@@ -280,3 +280,10 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - D65's reason against rollback was wrong. SOTN Co-op never re-runs the partner's whole game: it runs the partner's *body* in your game (its M13: the partner's player state swapped in, the character's own code run with their buttons, swapped back) and rolls back only that body (its D226/D227). Our partner is still a drawing from their presence, so there was nothing to re-run; that's the real gap.
 - **Tucker:** smooth, responsive netplay is integral to the product.
 - **Plan:** the partner as a real body running Samus's code (#10), then its rollback (#11), measured by a netplay test suite (#13). D65's prediction stays as the fallback and the *Partner ahead* setting. Our own mGBA can give the re-runs cycles the game doesn't pay for, which SOTN Co-op's emulator couldn't.
+
+**D67: Dev + prod GitHub Pages channels, SemVer releases, and `CHANGELOG.md`** (Tucker, 2026-12-06; #19)
+- **Why:** SOTN Co-op's per-batch releases gave Tucker a scannable feed of what changed and tagged bug reports with an exact version. A continuously-deployed static site shouldn't lose that—nor expose players on the main URL to half-finished commits between batches.
+- **What:** One GitHub Pages site, two paths on the same origin (`https://tucker-bower.github.io`, so the bug-report relay CORS, WebRTC, and cached ROM work on both):
+  - **Prod (`/`):** built from the latest `v*` release tag (`0.1.1`, `0.1.2`, …).
+  - **Dev (`/dev/`):** built from `main` on every push (`<ver>-dev.<sha>`).
+- **Releases:** single version source of truth in `package.json` (injected as `__APP_VERSION__`), player-facing notes in `CHANGELOG.md`, and a GitHub Release per `v*` tag with linked issues and a short playtest sheet. PRs run typecheck, all ROM-free tests (`npm run test:ci`), and a web build without deploying.

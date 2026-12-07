@@ -1,30 +1,35 @@
-# Builds the site and publishes it on GitHub Pages, on every push to main (D31).
-# GitHub never has the game: it builds the core and the page, checks the committed
-# patch is current (test:pure), and players bring their own ROM in the browser.
+# Builds and tests the site on every PR, push to main, and release tag (D31, D67).
+# - PRs run typecheck, all ROM-free tests, and a web build (no deploy).
+# - Pushes to main and v* tags deploy GitHub Pages with two channels on the same origin:
+#     /       -> latest v* release tag (production)
+#     /dev/   -> main branch (staging/dev preview, versioned "<ver>-dev.<sha>")
+# GitHub never has the game: players bring their own ROM in the browser.
 name: Site
 on:
   push:
     branches: [main]
+    tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || 'pages-deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run test:pure -- --all
+      - run: npm run test:ci
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: 7.0.3 # core/build.sh's EMSDK_VERSION
@@ -35,15 +40,80 @@ jobs:
           path: .env/src/mgba
           key: mgba-${{ hashFiles('core/build.sh', 'patches/**') }}
       - run: bash core/build.sh
-      - run: npm run build
+      - name: Build PR check
+        if: github.event_name == 'pull_request'
+        run: npm run build
         env:
           MZM_REPORT_RELAY: ${{ vars.MZM_REPORT_RELAY }}
-      - uses: actions/upload-pages-artifact@v3
+      - name: Build prod (/) and dev (/dev/) site
+        if: github.event_name != 'pull_request'
+        env:
+          MZM_REPORT_RELAY: ${{ vars.MZM_REPORT_RELAY }}
+        run: |
+          set -euo pipefail
+          SITE="$PWD/site"
+          rm -rf "$SITE"
+          mkdir -p "$SITE"
+
+          # Determine refs: dev tracks origin/main (or HEAD); prod tracks latest v* tag (or HEAD if none yet).
+          DEV_REF=$(git rev-parse --verify origin/main 2>/dev/null || git rev-parse HEAD)
+          PROD_TAG=$(git tag --list 'v*' --sort=-v:refname | head -n 1 || true)
+          PROD_REF=$([ -n "$PROD_TAG" ] && git rev-parse "${PROD_TAG}^{commit}" || echo "$DEV_REF")
+          HEAD_REF=$(git rev-parse HEAD)
+          MAIN_CORE_HASH=$(cat core/build.sh patches/* 2>/dev/null | sha1sum | awk '{print $1}')
+
+          build_ref() {
+            local ref="$1" out="$2" ver="$3"
+            if [ "$ref" = "$HEAD_REF" ]; then
+              MZM_VERSION="$ver" node tools/build_web.ts --out "$out"
+              return
+            fi
+            local wt="/tmp/wt-${ref:0:8}"
+            rm -rf "$wt"
+            git worktree add --detach "$wt" "$ref"
+            (
+              cd "$wt"
+              npm ci --prefer-offline
+              local ref_core_hash
+              ref_core_hash=$(cat core/build.sh patches/* 2>/dev/null | sha1sum | awk '{print $1}')
+              if [ "$ref_core_hash" = "$MAIN_CORE_HASH" ]; then
+                mkdir -p web/public/core
+                cp -r "$GITHUB_WORKSPACE/web/public/core/." web/public/core/
+              else
+                bash core/build.sh
+              fi
+              MZM_VERSION="$ver" node tools/build_web.ts --out "$out"
+            )
+            git worktree remove --force "$wt"
+          }
+
+          # 1. Build prod into site/
+          if [ -n "$PROD_TAG" ]; then
+            PROD_VER="${PROD_TAG#v}"
+          else
+            PROD_VER=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
+          fi
+          echo "Building prod (/) from $PROD_REF as $PROD_VER"
+          build_ref "$PROD_REF" "$SITE" "$PROD_VER"
+
+          # 2. Build dev into site/dev/
+          DEV_PKG_VER=$(git show "${DEV_REF}:package.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+          DEV_VER="${DEV_PKG_VER}-dev.${DEV_REF:0:7}"
+          echo "Building dev (/dev/) from $DEV_REF as $DEV_VER"
+          build_ref "$DEV_REF" "$SITE/dev" "$DEV_VER"
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

@@ -17,6 +17,7 @@ Each fact has one home. Read these only when the task needs them, and search the
 | `docs/ROADMAP.md` | The final goal, the milestones, and the plan's order | The goal or the order changes |
 | `docs/HANDOFF.md` | What's true now and where the next agent starts | At a handoff (replace it) |
 | `docs/DECISION_LOG.md` | Why we chose what we chose (Dnn) | A decision is made |
+| `CHANGELOG.md` | Release notes per version (also published as GitHub Releases) | Each release |
 | `docs/research.md` | What we've learned: game internals, tools, hard-won lessons | You learn something a future agent would otherwise rediscover |
 | `docs/design/` | Designs for bigger work, with acceptance criteria | Before and while building it |
 | `docs/link-protocol.md` | The wire protocol | The protocol changes |
@@ -44,7 +45,8 @@ Git and PRs hold the history, so don't write session logs. Replace what's out of
 2. **Design bigger work.** For a new feature or anything hard to reverse, write a one-page `docs/design/<name>.md` with 2–3 options, a recommendation, risks and **testable acceptance criteria**. Bug fixes and small features need no design.
 3. **Build autonomously** on a branch named `coop-<short-name>`.
 4. **Open a PR** using the template below, with a `Fixes #n` line per issue.
-5. **Playtest** at bigger releases: a link to the page, with a short sheet of what to try.
+5. **Cut a release** after each milestone or cohesive fix batch: bump `package.json` version, prepend `CHANGELOG.md`, push a `vX.Y.Z` tag, and create a GitHub Release (`gh release create`). Pushing to `main` deploys the **dev preview** (`/mzm-coop/dev/`); pushing a `v*` tag promotes that release to the **live site** (`/mzm-coop/`) (D67).
+6. **Playtest** at bigger releases: links to prod/dev, with a short sheet of what to try.
 
 ## Decisions
 - **Reversible:** pick a sensible default, log it in `docs/DECISION_LOG.md` (choice, options considered, why, marked `agent-default`), and keep going. Don't block on Tucker.

@@ -2,7 +2,8 @@
 import type { App } from "../app.ts";
 import type { Surface } from "../surface.ts";
 
-export const VERSION = "0.1.0-prototype";
+declare const __APP_VERSION__: string;
+export const VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.1.0-dev";
 
 export function title(app: App, s: Surface, text: string): void {
   app.drawBackdrop(s);
