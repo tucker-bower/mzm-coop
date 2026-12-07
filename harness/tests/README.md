@@ -23,5 +23,6 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `enemies.ts`, `more_enemies.ts`, `aim.ts` | Shared enemies, all kinds, going for the nearer Samus (M4, D29, D47, D57, D58, D64) |
 | `bosses.ts`, `late_bosses.ts`, `together.ts`, `ruins_test.ts` | Bosses and scenes together (D35, D36, D42, D62) |
 | `escape.ts` | Escapes together (D46) |
+| `zero_suit.ts` | Zero Suit section & Chozodia: shared alarm, revive, pending abilities, Ruins Test cutscenes, cross-suit warp guard, joint save (D69) |
 | `report.ts` | What F9 saves (D59, D61) |
 | `rando.ts` | The randomizer: beatable seeds, the ROM bytes, swaps in the game, shared progression on a seed (D66) |

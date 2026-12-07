@@ -180,8 +180,11 @@ boolu32 CoopGoTo(const struct CoopSamus* p) {
     return TRUE;
 }
 
-/* A partner we can go to now: in play, in a room with a way in. */
+/* A partner we can go to now: in play, in the same suit phase (no cross-suit warp, #16), in a room with a way in. */
 static boolu32 Reachable(const struct CoopSamus* p) {
+    if ((gEquipment.suitType == SUIT_SUITLESS) != (p->suitType == SUIT_SUITLESS)) {
+        return FALSE;
+    }
     return p->valid && !(p->flags & COOP_SELF_DYING) && p->area < AREAS - 1 && CoopRoomDoor(p->area, p->room) != UCHAR_MAX;
 }
 

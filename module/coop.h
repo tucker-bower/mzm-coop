@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 25
+#define COOP_VERSION 26
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox lives here; module .bss lives in COOP_EXT_RAM (#41). */
@@ -150,7 +150,7 @@ struct CoopSamus {
     u8 beamLook;      /* the beam graphics this game has loaded (shots.c CoopBeamLook) */
     u8 particleCount; /* particle[0..particleCount): this player's effects (shots.c) */
     u8 powerBombs;    /* power bomb blasts started, counting (power_bomb.c) */
-    u8 pad;
+    u8 alarmHalf;     /* Chozodia gAlarmTimer / 2, rounded up (0: off, 240: 8 s; D69) */
     u16 powerBombX;   /* the last one's centre, in the room (sub-pixels) */
     u16 powerBombY;
     /* Partner body simulation state (#10/#11, partner_body.c). */

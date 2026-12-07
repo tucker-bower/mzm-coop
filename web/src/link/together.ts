@@ -28,11 +28,14 @@ export type TogetherMsg = PullMsg | PulledMsg;
 /** Scenes that start on the way into a room: the warp plays them on the way. */
 export const ON_THE_WAY = new Set<number>([
   G.CUTSCENE_KRAID_RISING, G.CUTSCENE_MOTHER_BRAIN_CLOSE_UP, G.CUTSCENE_RIDLEY_IN_SPACE,
-  G.CUTSCENE_RIDLEY_LANDING, G.CUTSCENE_ENTER_TOURIAN, G.CUTSCENE_MECHA_RIDLEY_SEES_SAMUS,
+  G.CUTSCENE_RIDLEY_LANDING, G.CUTSCENE_ENTER_TOURIAN, G.CUTSCENE_BEFORE_RUINS_TEST,
+  G.CUTSCENE_MECHA_RIDLEY_SEES_SAMUS,
 ]);
 /** Scenes that start in a room, in each game by itself. */
-const IN_ROOM = new Set<number>([G.CUTSCENE_STATUE_OPENING, G.CUTSCENE_RIDLEY_SPAWNING]);
-/** The rest are one player's own: the intro, the ending's, and Chozodia's (Samus alone). */
+const IN_ROOM = new Set<number>([
+  G.CUTSCENE_STATUE_OPENING, G.CUTSCENE_RIDLEY_SPAWNING, G.CUTSCENE_GETTING_FULLY_POWERED,
+]);
+/** The rest are one player's own: the intro and the ending's. */
 export const sharedScene = (s: number) => ON_THE_WAY.has(s) || IN_ROOM.has(s);
 
 /** Frames (at 60 a second). */

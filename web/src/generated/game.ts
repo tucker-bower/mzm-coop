@@ -69,6 +69,7 @@ export const sPlasmaBeamGfx_Charged_Bottom = 0x0832a4d4;
 export const sNumberOfTanksPerArea = 0x083459a0;
 export const sChozoStatueTargets = 0x0840df78;
 export const gIoRegistersBackup = 0x03000088;
+export const gAlarmTimer = 0x030001a8;
 
 /** Sizes of game objects in bytes, as the game was built (agbcc). */
 export const GAME_SIZES: Record<string, number> = {
@@ -86,6 +87,7 @@ export const GAME_SIZES: Record<string, number> = {
 };
 
 export const ACID_WORM_POSE_SPAWN_EXTEND = 67;
+export const ALARM_TIMER_ACTIVE_TIMER = 480;
 export const BBF_BOMBS = 128;
 export const BBF_LONG_BEAM = 1;
 export const BBF_PLASMA_BEAM = 8;
@@ -163,6 +165,7 @@ export const COOP_SLOT_FLAGS = 3;
 export const COOP_SLOT_SIZE = 24;
 export const COOP_SNAP_BOSS = 1;
 export const COOP_STATE_AIMED = 616;
+export const COOP_STATE_ALARM_SYNCS = 700;
 export const COOP_STATE_BANNER_TIMER = 690;
 export const COOP_STATE_BLOCKS = 646;
 export const COOP_STATE_BLOCKS_BROKEN_HERE = 662;
@@ -194,7 +197,9 @@ export const COOP_WORLD_HATCHES = 3;
 export const COOP_WORLD_MAP = 2;
 export const COOP_WORLD_MAP_STATIONS = 4;
 export const COOP_WORLD_SCENES = 1;
+export const CUTSCENE_BEFORE_RUINS_TEST = 11;
 export const CUTSCENE_ENTER_TOURIAN = 10;
+export const CUTSCENE_GETTING_FULLY_POWERED = 12;
 export const CUTSCENE_INTRO_TEXT = 1;
 export const CUTSCENE_KRAID_RISING = 5;
 export const CUTSCENE_MECHA_RIDLEY_SEES_SAMUS = 13;
@@ -343,6 +348,9 @@ export const PSPRITE_RINKA_MOTHER_BRAIN6 = 205;
 export const PSPRITE_RIPPER_BROWN = 22;
 export const PSPRITE_RUINS_TEST = 109;
 export const PSPRITE_SAVE_PLATFORM = 110;
+export const PSPRITE_SAVE_PLATFORM_CHOZODIA = 146;
+export const PSPRITE_SECURITY_GATE_DEFAULT_OPEN = 90;
+export const PSPRITE_SECURITY_LASER_VERTICAL = 152;
 export const PSPRITE_SIDEHOPPER = 121;
 export const PSPRITE_SKREE_GREEN = 31;
 export const PSPRITE_SMALL_ENERGY_DROP = 27;
@@ -439,6 +447,6 @@ export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x1040100;
-export const COOP_STATE_SIZE = 696;
+export const COOP_STATE_SIZE = 704;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x1045bb8;
+export const COOP_RAM_END = 0x1045bc0;

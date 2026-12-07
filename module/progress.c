@@ -14,9 +14,11 @@
 #include "globals.h"
 #include "constants/block.h"
 #include "constants/clipdata.h"
+#include "constants/game_state.h"
 #include "constants/samus.h"
 #include "structs/bg_clip.h"
 #include "structs/clipdata.h"
+#include "structs/game_state.h"
 #include "structs/samus.h"
 #include "data/block_data.h"
 #include "bg_clip.h"
@@ -33,6 +35,10 @@ void CoopProgressReset(void) {
         gCoopState.reported[i] = 0;
     }
     gCoopState.abilitiesSent = FALSE;
+    gCoopState.hasPendingAbilities = FALSE;
+    for (i = 0; i < 4; i++) {
+        gCoopState.pendingAbilities[i] = 0;
+    }
     CoopEscapeReset();
 }
 
@@ -61,6 +67,17 @@ void CoopProgressReport(void) {
         }
     }
 
+    if (gSubGameMode1 == SUB_GAME_MODE_PLAYING && gCoopState.hasPendingAbilities && e->suitType != SUIT_SUITLESS) {
+        u8 pending[4];
+        u32 i;
+        for (i = 0; i < 4; i++) {
+            pending[i] = gCoopState.pendingAbilities[i];
+            gCoopState.pendingAbilities[i] = 0;
+        }
+        gCoopState.hasPendingAbilities = FALSE;
+        CoopGrantAbilities(pending);
+    }
+
     if (!gCoopState.abilitiesSent || gCoopState.abilities[0] != e->beamBombs ||
         gCoopState.abilities[1] != e->beamBombsActivation || gCoopState.abilities[2] != e->suitMisc ||
         gCoopState.abilities[3] != e->suitMiscActivation) {
@@ -78,8 +95,13 @@ void CoopGrantAbilities(const u8* arg) {
     struct Equipment* e = &gEquipment;
     u32 newBeams, newSuit;
 
-    /* The Zero Suit section takes everything; the partner's gear doesn't come back early. */
+    /* The Zero Suit section takes everything; hold the partner's gear until the suit returns (#16). */
     if (e->suitType == SUIT_SUITLESS) {
+        u32 i;
+        for (i = 0; i < 4; i++) {
+            gCoopState.pendingAbilities[i] |= arg[i];
+        }
+        gCoopState.hasPendingAbilities = TRUE;
         return;
     }
     newBeams = arg[0] & ~e->beamBombs;

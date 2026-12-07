@@ -14,6 +14,7 @@
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
+#include "constants/connection.h"
 #include "constants/game_state.h"
 #include "structs/game_state.h"
 #include "structs/samus.h"
@@ -227,6 +228,7 @@ static void WritePresence(struct CoopLink* l) {
     s->bossEvents = CoopBossEvents();
     s->beamLook = CoopBeamLook();
     CoopPowerBombWrite(s);
+    s->alarmHalf = gAlarmTimer ? (u8) (((gAlarmTimer + 1) >> 1) > 255 ? 255 : ((gAlarmTimer + 1) >> 1)) : 0;
     s->buttons = gButtonInput;
     s->preventMovement = gPreventMovementTimer;
     s->frame8 = gFrameCounter8Bit;
@@ -235,6 +237,22 @@ static void WritePresence(struct CoopLink* l) {
     s->suitMiscAct = gEquipment.suitMiscActivation;
     s->weapon = gSamusWeaponInfo;
     CoopCopy32(&s->screwSpeed, &gScrewSpeedAnimation, sizeof(s->screwSpeed));
+}
+
+/* Chozodia stealth alarm (D69, #16): shared ship-wide while both players are in Chozodia.
+ * Hysteresis (30-frame start floor, 60-frame refresh margin) prevents latency ping-pong loops. */
+static void SyncChozodiaAlarm(const struct CoopLink* l) {
+    const struct CoopSamus* p = &l->partner;
+    u32 theirs;
+
+    if (gCurrentArea != AREA_CHOZODIA || !(l->options & COOP_OPT_LINKED) || !p->valid || p->area != AREA_CHOZODIA) {
+        return;
+    }
+    theirs = (u32) p->alarmHalf << 1;
+    if ((gAlarmTimer == 0 && theirs > 30) || (gAlarmTimer != 0 && theirs > (u32) gAlarmTimer + 60)) {
+        gAlarmTimer = (u16) (theirs > ALARM_TIMER_ACTIVE_TIMER ? ALARM_TIMER_ACTIVE_TIMER : theirs);
+        gCoopState.alarmSyncs++;
+    }
 }
 
 /* Main loop, before InGameMainLoop. */
@@ -254,6 +272,7 @@ void CoopFrame(void) {
     RunCommands();
     if (gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
         CoopWorldFrame();
+        SyncChozodiaAlarm(l);
     }
     CoopPowerBombFrame();
     if (CoopReviveFrame()) {

@@ -12,4 +12,5 @@ One-page designs, each with what it does and how it's tested. Decisions they mak
 | `shared-bosses.md` | One boss, fought together (M6, D36) |
 | `together.md` | Boss rooms and story scenes brought to both (D35) |
 | `escapes.md` | Escapes together: one timer, out together (M6, D46) |
+| `zero-suit.md` | Zero Suit section and Chozodia stealth, cutscenes, revives and saves (M6, D69) |
 | `extension-bank.md` | Our mGBA's extension bank: tiles, palettes, objects, commands and RAM for the mod (D49) |

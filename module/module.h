@@ -200,6 +200,11 @@ struct CoopState {
     u8 bannerTo;          /* the one it gets */
     u16 bannerTimer;      /* frames left to wait for it */
     u16 randoSwaps;       /* items swapped (tests) */
+    /* zero-suit / Chozodia (#16, D69) */
+    u8 pendingAbilities[4]; /* abilities held back while SUIT_SUITLESS, applied once suit returns */
+    u8 hasPendingAbilities;
+    u8 padZero;
+    u16 alarmSyncs;         /* times Chozodia's alarm was taken from the partner (tests) */
 };
 extern struct CoopState gCoopState;
 

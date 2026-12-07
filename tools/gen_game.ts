@@ -20,7 +20,7 @@ const ADDRESSES = [
   "gBgPointersAndDimensions", "gTilemapAndClipPointers", "gNumberOfNeverReformBlocks", "sAreaDoorsPointers", "gSubGameMode3",
   "sCharactersGfx", "sCharacterWidths", "sSpritesGraphicsPointers", "gNextOamSlot", "gEventsTriggered", "gCurrentCutscene", "gFrameCounter16Bit", "gFrameCounter8Bit", "sPrimarySpriteStats",
   "sBeamPal", "sPlasmaBeamGfx_Top", "sPlasmaBeamGfx_Charged_Bottom",
-  "sNumberOfTanksPerArea", "sChozoStatueTargets", "gIoRegistersBackup",
+  "sNumberOfTanksPerArea", "sChozoStatueTargets", "gIoRegistersBackup", "gAlarmTimer",
 ];
 
 /** Object sizes from the game's ELF, for test `struct sizes`: agbcc's layout, not GCC's. */
