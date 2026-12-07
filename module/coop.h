@@ -240,7 +240,8 @@ struct CoopLink {
     u16 partnerDrawX;    /* predicted/smoothed draw coords (partnerDrawValid != 0); leaves partner.data authoritative (#41) */
     u16 partnerDrawY;
     u8 partnerDrawValid;
-    u8 padDraw[3];
+    u8 enemyLead;        /* #12: guest enemy extrapolation lead in frames (0 on LAN or predict off) */
+    u8 padDraw[2];
     struct CoopPartnerInput partnerInput;
     struct CoopRing toGame;
     struct CoopRing toHost;

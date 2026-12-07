@@ -228,6 +228,11 @@ export class Mailbox {
     this.game.write8(this.base + this.layout.offPartnerDraw + 4, 0);
   }
 
+  /** Sets guest enemy extrapolation lead in frames (#12; 0 on LAN or when predict is off). */
+  set enemyLead(frames: number) {
+    this.game.write8(this.base + this.layout.offPartnerDraw + 5, Math.max(0, Math.min(8, Math.round(frames))));
+  }
+
   /** Sets where the partner is drawn (prediction/smoothing, D65) without mutating authoritative partner.data (#41). */
   writePartnerPosition(x: number, y: number): void {
     const d = this.base + this.layout.offPartnerDraw;

@@ -96,10 +96,10 @@ index 000000000..3bafaddc5
 +
 +#endif
 diff --git a/include/mgba/internal/gba/memory.h b/include/mgba/internal/gba/memory.h
-index 0aad91261..9387773e0 100644
+index 0aad91261..dd030a39d 100644
 --- a/include/mgba/internal/gba/memory.h
 +++ b/include/mgba/internal/gba/memory.h
-@@ -100,6 +100,11 @@ struct GBAPrintContext {
+@@ -100,6 +100,12 @@ struct GBAPrintContext {
  };
  
  struct GBAMemory {
@@ -107,11 +107,12 @@ index 0aad91261..9387773e0 100644
 +	bool coopFast; /* the CPU runs code from the bank's fast window (coop-ext.h) */ /* Zero Mission Co-op: the extension bank (coop-ext.h) */
 +	bool coopFree; /* COOP_EXT_H_FREE active: cycles don't count against the game's timeline */
 +	int32_t coopFreeCycles;
++	int32_t coopFreeNext;
 +	int32_t coopFreeBudget;
  	uint32_t* bios;
  	uint32_t* wram;
  	uint32_t* iwram;
-@@ -140,6 +145,7 @@ struct GBAMemory {
+@@ -140,6 +146,7 @@ struct GBAMemory {
  };
  
  struct GBA;
@@ -158,21 +159,23 @@ index 289689446..d50e9d528 100644
  	bool disableBG[4];
  	bool disableOBJ;
 diff --git a/src/gba/gba.c b/src/gba/gba.c
-index c30bd9439..ab0259569 100644
+index c30bd9439..278479522 100644
 --- a/src/gba/gba.c
 +++ b/src/gba/gba.c
-@@ -327,6 +327,18 @@ void GBASkipBIOS(struct GBA* gba) {
+@@ -327,6 +327,20 @@ void GBASkipBIOS(struct GBA* gba) {
  static void GBAProcessEvents(struct ARMCore* cpu) {
  	struct GBA* gba = (struct GBA*) cpu->master;
  
 +	if (gba->memory.coopFree) {
 +		int32_t spent = cpu->cycles - gba->memory.coopFreeCycles;
-+		if (spent > 0) {
-+			gba->memory.coopFreeBudget -= spent;
-+		}
-+		if (gba->memory.coopFreeBudget > 0) {
++		gba->memory.coopFreeBudget -= spent > 0 ? spent : 1;
++		if (gba->memory.coopFreeBudget > 0 && cpu->nextEvent >= gba->memory.coopFreeCycles + 500000) {
 +			cpu->cycles = gba->memory.coopFreeCycles;
 +			return;
++		}
++		/* Budget exceeded or an internal hardware event (e.g. DMA) shortened nextEvent: exit free mode safely. */
++		if (gba->memory.coopFreeNext < cpu->nextEvent) {
++			cpu->nextEvent = gba->memory.coopFreeNext;
 +		}
 +		gba->memory.coopFree = false;
 +	}
@@ -181,7 +184,7 @@ index c30bd9439..ab0259569 100644
  	if (cpu->executionMode == MODE_THUMB) {
  		gba->bus |= cpu->prefetch[1] << 16;
 diff --git a/src/gba/memory.c b/src/gba/memory.c
-index aa01fdcc7..70b47cd67 100644
+index aa01fdcc7..4be54572c 100644
 --- a/src/gba/memory.c
 +++ b/src/gba/memory.c
 @@ -4,6 +4,7 @@
@@ -287,7 +290,7 @@ index aa01fdcc7..70b47cd67 100644
  	switch (newRegion) {
  	case GBA_REGION_BIOS:
  		cpu->memory.accessSource = mACCESS_SYSTEM;
-@@ -374,9 +423,155 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+@@ -374,9 +423,160 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
  	cpu->memory.activeSeqCycles16 = memory->waitstatesSeq16[memory->activeRegion];
  	cpu->memory.activeNonseqCycles32 = memory->waitstatesNonseq32[memory->activeRegion];
  	cpu->memory.activeNonseqCycles16 = memory->waitstatesNonseq16[memory->activeRegion];
@@ -386,9 +389,14 @@ index aa01fdcc7..70b47cd67 100644
 +		if (on && !gba->memory.coopFree) {
 +			gba->memory.coopFree = true;
 +			gba->memory.coopFreeCycles = cpu->cycles;
++			gba->memory.coopFreeNext = cpu->nextEvent;
 +			gba->memory.coopFreeBudget = 500000;
++			if (cpu->nextEvent < cpu->cycles + 500000) {
++				cpu->nextEvent = cpu->cycles + 500000;
++			}
 +		} else if (!on && gba->memory.coopFree) {
 +			cpu->cycles = gba->memory.coopFreeCycles;
++			cpu->nextEvent = gba->memory.coopFreeNext;
 +			gba->memory.coopFree = false;
 +		}
 +		return;
@@ -443,7 +451,7 @@ index aa01fdcc7..70b47cd67 100644
  #define LOAD_BAD \
  	value = GBALoadBad(cpu);
  
-@@ -398,6 +593,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
+@@ -398,6 +598,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
  	wait += waitstatesRegion[GBA_REGION_EWRAM];
  
  #define LOAD_IWRAM LOAD_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
@@ -451,7 +459,7 @@ index aa01fdcc7..70b47cd67 100644
  #define LOAD_IO value = GBAIORead(gba, address & OFFSET_MASK & ~3) | (GBAIORead(gba, (address & OFFSET_MASK & ~1) | 2) << 16);
  
  #define LOAD_PALETTE_RAM \
-@@ -484,6 +680,9 @@ uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -484,6 +685,9 @@ uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  	case GBA_REGION_BIOS:
  		LOAD_BIOS;
  		break;
@@ -461,7 +469,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		LOAD_EWRAM;
  		break;
-@@ -552,6 +751,9 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -552,6 +756,9 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  			value = (GBALoadBad(cpu) >> ((address & 2) * 8)) & 0xFFFF;
  		}
  		break;
@@ -471,7 +479,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		LOAD_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -667,6 +869,9 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -667,6 +874,9 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  			value = (GBALoadBad(cpu) >> ((address & 3) * 8)) & 0xFF;
  		}
  		break;
@@ -481,7 +489,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		value = ((uint8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)];
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -763,6 +968,10 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+@@ -763,6 +973,10 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
  #define STORE_IWRAM \
  	STORE_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
  
@@ -492,7 +500,7 @@ index aa01fdcc7..70b47cd67 100644
  #define STORE_IO \
  	GBAIOWrite32(gba, address & (OFFSET_MASK - 3), value);
  
-@@ -830,6 +1039,9 @@ void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycle
+@@ -830,6 +1044,9 @@ void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycle
  	char* waitstatesRegion = memory->waitstatesNonseq32;
  
  	switch (address >> BASE_OFFSET) {
@@ -502,7 +510,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		STORE_EWRAM;
  		break;
-@@ -881,6 +1093,10 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
+@@ -881,6 +1098,10 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
  	int16_t oldValue;
  
  	switch (address >> BASE_OFFSET) {
@@ -513,7 +521,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		STORE_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -1026,6 +1242,10 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
+@@ -1026,6 +1247,10 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
  	uint16_t oldValue;
  
  	switch (address >> BASE_OFFSET) {
@@ -524,7 +532,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		((int8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)] = value;
  		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
-@@ -1511,6 +1731,9 @@ uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum L
+@@ -1511,6 +1736,9 @@ uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum L
  	case GBA_REGION_BIOS:
  		LDM_LOOP(LOAD_BIOS);
  		break;
@@ -534,7 +542,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		LDM_LOOP(LOAD_EWRAM);
  		break;
-@@ -1630,6 +1853,9 @@ uint32_t GBAStoreMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum
+@@ -1630,6 +1858,9 @@ uint32_t GBAStoreMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum
  	int wait = memory->waitstatesSeq32[region] - memory->waitstatesNonseq32[region];
  
  	switch (region) {
@@ -544,7 +552,7 @@ index aa01fdcc7..70b47cd67 100644
  	case GBA_REGION_EWRAM:
  		STM_LOOP(STORE_EWRAM);
  		break;
-@@ -1723,6 +1949,7 @@ void GBAAdjustWaitstates(struct GBA* gba, uint16_t parameters) {
+@@ -1723,6 +1954,7 @@ void GBAAdjustWaitstates(struct GBA* gba, uint16_t parameters) {
  
  	cpu->memory.activeNonseqCycles32 = memory->waitstatesNonseq32[memory->activeRegion];
  	cpu->memory.activeNonseqCycles16 = memory->waitstatesNonseq16[memory->activeRegion];

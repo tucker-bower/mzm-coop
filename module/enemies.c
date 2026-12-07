@@ -10,6 +10,7 @@
  * A player's own sprites (statues, items, stations, elevators...) are never touched.
  */
 #include "module.h"
+#include "ext.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
@@ -53,6 +54,33 @@ static boolu32 IsDrop(u32 id) {
     return (id >= PSPRITE_LARGE_ENERGY_DROP && id <= PSPRITE_POWER_BOMB_DROP) || id == PSPRITE_MULTIPLE_LARGE_ENERGY;
 }
 
+/* BG-locked or stationary bosses whose sprites must stay aligned with room backgrounds (#12). */
+static boolu32 CanExtrapolate(const struct SpriteData* all, u32 slot) {
+    const struct SpriteData* s = &all[slot];
+    u32 id = s->spriteId;
+    if (s->properties & SP_SECONDARY_SPRITE) {
+        if (s->primarySpriteRamSlot >= COOP_SPRITES) {
+            return FALSE;
+        }
+        id = all[s->primarySpriteRamSlot].spriteId;
+    }
+    if (IsDrop(id)) {
+        return FALSE;
+    }
+    switch (id) {
+        case PSPRITE_KRAID:
+        case PSPRITE_MOTHER_BRAIN:
+        case PSPRITE_MECHA_RIDLEY:
+        case PSPRITE_IMAGO_COCOON:
+        case PSPRITE_ZEBETITE_ONE_AND_THREE:
+        case PSPRITE_ZEBETITE_TWO_AND_FOUR:
+        case PSPRITE_RUINS_TEST:
+            return FALSE;
+        default:
+            return TRUE;
+    }
+}
+
 static boolu32 SharedId(u32 id) {
     return COOP_ID_IN(gCoopSharedBits, id);
 }
@@ -87,6 +115,11 @@ void CoopEnemiesReset(void) {
         gCoopState.slot[i].id = COOP_SLOT_NONE;
         gCoopState.slot[i].flags = 0;
         gCoopState.slot[i].hold = 0;
+        gCoopState.slot[i].snapSeq = 0;
+        gCoopState.slot[i].vx = 0;
+        gCoopState.slot[i].vy = 0;
+        gCoopState.slot[i].easeX = 0;
+        gCoopState.slot[i].easeY = 0;
     }
     gCoopState.snapshotSeq = 0;
 }
@@ -189,7 +222,75 @@ static void ReportHits(void) {
     }
 }
 
-/* Guest: takes the authority's sprites into the shared slots. */
+/* Extrapolates one guest sprite slot forward by `lead` frames (#12, noinline to keep
+ * ApplySnapshot's LAN hot loop lean for Kraid's frame budget). */
+static boolu32 __attribute__((noinline)) ExtrapolateSlot(struct SpriteData* s, const struct SpriteData* a,
+    struct CoopSlot* c, const struct CoopSnapshot* snap, u32 slot, u32 lead,
+    boolu32 hadSame, u16 prevDrawnX, u16 prevDrawnY, s32* outBossDx, s32* outBossDy) {
+    if (hadSame && c->snapSeq != 0 && snap->seq > c->snapSeq && snap->seq - c->snapSeq <= 8) {
+        u32 dt = snap->seq - c->snapSeq;
+        s32 dx = (s32) a->xPosition - (s32) c->snapX;
+        s32 dy = (s32) a->yPosition - (s32) c->snapY;
+        if (dx >= -256 && dx <= 256 && dy >= -256 && dy <= 256) {
+            if (dt == 1) {
+                c->vx = (s16) (dx << 4);
+                c->vy = (s16) (dy << 4);
+            } else if (dt == 2) {
+                c->vx = (s16) (dx << 3);
+                c->vy = (s16) (dy << 3);
+            } else if (dt == 4) {
+                c->vx = (s16) (dx << 2);
+                c->vy = (s16) (dy << 2);
+            } else {
+                c->vx = (s16) ((dx << 4) / (s32) dt);
+                c->vy = (s16) ((dy << 4) / (s32) dt);
+            }
+        } else {
+            c->vx = c->vy = 0;
+        }
+    } else if (!hadSame) {
+        c->vx = c->vy = 0;
+    }
+    c->snapSeq = snap->seq;
+    c->snapX = a->xPosition;
+    c->snapY = a->yPosition;
+
+    if (CanExtrapolate(snap->sprite, slot) && s->freezeTimer == 0 &&
+        !(s->properties & SP_DESTROYED) && s->health != 0) {
+        s32 exX = (s32) a->xPosition + (((s32) c->vx * (s32) lead) >> 4);
+        s32 exY = (s32) a->yPosition + (((s32) c->vy * (s32) lead) >> 4);
+        if (hadSame) {
+            s32 errX = (s32) prevDrawnX - exX;
+            s32 errY = (s32) prevDrawnY - exY;
+            if (errX >= -256 && errX <= 256 && errY >= -256 && errY <= 256) {
+                c->easeX = (s16) ((errX * 5) >> 3);
+                c->easeY = (s16) ((errY * 5) >> 3);
+            } else {
+                c->easeX = c->easeY = 0;
+            }
+        }
+        exX += c->easeX;
+        exY += c->easeY;
+        if (exX < 0) exX = 0;
+        if (exX > 0xFFFF) exX = 0xFFFF;
+        if (exY < 0) exY = 0;
+        if (exY > 0xFFFF) exY = 0xFFFF;
+        s->xPosition = (u16) exX;
+        s->yPosition = (u16) exY;
+        if (!(s->properties & SP_SECONDARY_SPRITE) && CoopBossId(s->spriteId)) {
+            *outBossDx = exX - (s32) a->xPosition;
+            *outBossDy = exY - (s32) a->yPosition;
+            return TRUE;
+        }
+    } else {
+        c->easeX = c->easeY = 0;
+    }
+    return FALSE;
+}
+
+/* Guest: takes the authority's sprites into the shared slots, moving them forward by
+ * enemyLead frames when online (#12, SOTN Co-op D226 option B) so moving enemies and bosses
+ * sit near where they are now and guest shots register where they look. */
 static void ApplySnapshot(const struct CoopSnapshot* snap) {
     struct SpriteData* s;
     const struct SpriteData* a;
@@ -198,8 +299,22 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
     boolu32 theirs, mine, caughtUp;
     u8 standing, ignore;
     u16 samusBits;
+    u32 lead = gCoopLink.enemyLead;
+    s32 bossShiftX = 0, bossShiftY = 0;
+    boolu32 haveBossShift = FALSE;
 
+    if (lead > 8) {
+        lead = 8;
+    }
+    /* SpriteUpdate runs +1 frame right after CoopFrame, so extrapolate (lead - 1) frames. */
+    if (lead > 0) {
+        lead--;
+    }
+
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FREE) = 1;
     for (i = 0; i < COOP_SPRITES; i++) {
+        u16 prevDrawnX = 0, prevDrawnY = 0;
+        boolu32 hadSame = FALSE;
         s = &gSpriteData[i];
         a = &snap->sprite[i];
         c = &gCoopState.slot[i];
@@ -237,6 +352,9 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
                 }
                 s->status = 0;
             }
+            if (lead > 0) {
+                c->snapSeq = 0;
+            }
             continue;
         }
         /* Keep what is about our own Samus: standing on it, recently hurt by it. */
@@ -244,6 +362,11 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
             standing = s->standingOnSprite;
             ignore = s->ignoreSamusCollisionTimer;
             samusBits = s->status & (SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP);
+            if (lead > 0 && Kind(s) == Kind(a)) {
+                prevDrawnX = s->xPosition;
+                prevDrawnY = s->yPosition;
+                hadSame = TRUE;
+            }
         } else {
             standing = SAMUS_STANDING_ON_SPRITE_OFF;
             ignore = 0;
@@ -256,9 +379,17 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         s->standingOnSprite = standing;
         s->ignoreSamusCollisionTimer = ignore;
         s->status = (s->status & ~(SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP)) | samusBits;
+
+        if (lead > 0) {
+            if (ExtrapolateSlot(s, a, c, snap, i, lead, hadSame, prevDrawnX, prevDrawnY, &bossShiftX, &bossShiftY)) {
+                haveBossShift = TRUE;
+            }
+        }
+
         c->id = s->spriteId;
         c->flags = Kind(s) | COOP_SLOT_SCALED; /* the authority scaled it */
     }
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FREE) = 0;
     for (i = 0; i < COOP_SPRITES; i++) {
         if (gCoopState.slot[i].flags & COOP_SLOT_DYING) {
             return; /* a death running here keeps its own boss state too */
@@ -266,6 +397,12 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
     }
     if (snap->flags & COOP_SNAP_BOSS) {
         CoopApplyBossState(&snap->boss);
+        if (haveBossShift) {
+            s32 sx = (s32) gSubSpriteData1.xPosition + bossShiftX;
+            s32 sy = (s32) gSubSpriteData1.yPosition + bossShiftY;
+            if (sx >= 0 && sx <= 0xFFFF) gSubSpriteData1.xPosition = (u16) sx;
+            if (sy >= 0 && sy <= 0xFFFF) gSubSpriteData1.yPosition = (u16) sy;
+        }
     }
 }
 

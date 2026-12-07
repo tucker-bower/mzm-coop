@@ -30,6 +30,14 @@ struct CoopSlot {
     u8 freeze;    /* freezeTimer then */
     u8 hold;      /* frames left to keep our own version, after we hit it */
     u16 heldHealth;
+    /* #12: guest enemy extrapolation state (per-slot velocity & ease-out, in COOP_EXT_RAM). */
+    u32 snapSeq;
+    u16 snapX;
+    u16 snapY;
+    s16 vx;       /* sub-pixels per frame << 4 */
+    s16 vy;
+    s16 easeX;
+    s16 easeY;
 };
 #define COOP_SLOT_NONE 0xFF
 #define COOP_SLOT_SECONDARY (1 << 0)

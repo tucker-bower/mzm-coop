@@ -321,6 +321,10 @@ export class CoopHost {
     this.mailbox.deathHold = this.revive.step({ me, partner, partnerAge: this.partnerAge, revive: !!(this.rules.revive ?? 1), linked: !!this.link?.open });
     for (const n of this.revive.notes.splice(0)) this.notes.push(n);
     if (!held) {
+      const eLead = this.predict && this.rttFrames > 2
+        ? Math.min(8, Math.round(this.rttFrames / 2) + (this.usePlayout ? Math.round(this.playout.delayFrames) : 0))
+        : 0;
+      this.mailbox.enemyLead = eLead;
       this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
         enemyHealth(this.rules, this.players()), this.presenceSeq);
       this.mailbox.setChallenge(this.rules.damageTaken ?? 100, this.rules.aggro ?? 50);

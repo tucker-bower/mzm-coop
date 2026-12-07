@@ -140,4 +140,57 @@ export const tests: Test[] = [
       p.done();
     },
   },
+  {
+    name: "guest shared enemy extrapolation (#12): at 200 ms RTT, diving Skree is drawn nearer authority and guest shot kills it",
+    async run() {
+      needRom();
+      const prof = { delay: 100, jitter: 5, loss: 0.005, burst: 1.0 };
+      const measureDive = async (predict: boolean) => {
+        const p = await simLinkedPair(prof, 3);
+        const { a, b } = p;
+        a.predict = b.predict = predict;
+        warp(a.game, ROOM.area, ROOM.room, 0xff, () => p.step());
+        p.run(130); // establish RTT (~12 frames)
+        warp(b.game, ROOM.area, ROOM.room, 0xff, () => p.step());
+        p.run(30);
+        const slot = skree(a.game, 39)!.slot;
+        // Trigger the Skree dive on authority A; measure Y error on guest B while diving.
+        placeSamus(a.game, 39);
+        let sumErr = 0, samples = 0;
+        for (let f = 0; f < 35; f++) {
+          p.step();
+          const sa = sprites(a.game).find((s) => s.slot === slot);
+          const sb = sprites(b.game).find((s) => s.slot === slot);
+          if (sa && sb && sa.y > 3.1 && sa.y < 8.5) {
+            sumErr += Math.abs(sa.y - sb.y) * 64; // sub-pixels
+            samples++;
+          }
+        }
+        p.done();
+        return { meanSubPx: samples ? sumErr / samples : 999, samples };
+      };
+      const raw = await measureDive(false);
+      const ext = await measureDive(true);
+      assert.ok(ext.samples >= 8, `sampled dive (${ext.samples} frames)`);
+      assert.ok(ext.meanSubPx < raw.meanSubPx * 0.7,
+        `extrapolated Skree error ${ext.meanSubPx.toFixed(1)} < 70% of raw ${raw.meanSubPx.toFixed(1)} sub-px`);
+
+      // Hit registration at 200 ms RTT: guest shoots the Skree where it appears and kills it in both games.
+      const p = await simLinkedPair(prof, 7);
+      const { a, b } = p;
+      warp(a.game, ROOM.area, ROOM.room, 0xff, () => p.step());
+      p.run(130);
+      warp(b.game, ROOM.area, ROOM.room, 0xff, () => p.step());
+      p.run(30);
+      for (const h of [a, b]) placeSamus(h.game, 39);
+      const slot = skree(a.game, 39)!.slot;
+      for (let f = 0; f < 160; f++) p.step(Key.Up, fireUp(f));
+      p.run(40);
+      const inA = sprites(a.game).find((s) => s.slot === slot);
+      const inB = sprites(b.game).find((s) => s.slot === slot);
+      assert.ok(!inA || inA.id !== SKREE, "200ms RTT: Skree dead on authority");
+      assert.ok(!inB || inB.id !== SKREE, "200ms RTT: Skree dead on guest");
+      p.done();
+    },
+  },
 ];
