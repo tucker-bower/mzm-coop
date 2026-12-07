@@ -8,6 +8,16 @@ export interface ReleaseNote {
 
 export const WHATS_NEW: ReleaseNote[] = [
   {
+    version: "0.4.0",
+    date: "2026-12-07",
+    items: [
+      "You can now hear your partner's jumps, shots, bombs, and pickups when you share a room, fading out with distance (toggleable under Your settings -> Sound).",
+      "Added Randomizer Settings: customize Logic difficulty (Simple, Normal, Advanced), Bomb Jumps (IBJ), Wall Jumps, Hazard Runs, and Starting Items (Morph Ball, Morph + Bombs, or Power Grip).",
+      "Joining a partner's randomizer room now matches both their seed name and their randomizer settings automatically.",
+      "Renamed the 'Partner ahead' setting to 'Rollback netcode' for clarity.",
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-12-07",
     items: [

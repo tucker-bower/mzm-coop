@@ -7,6 +7,22 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
+Partner's sounds, configurable randomizer settings, milestone design docs, and settings naming polish (#22, #24, #28):
+- **Partner's sounds (#22, D71):**
+  - Added `module/sounds.c` and `docs/design/partner-sounds.md` to capture whitelisted one-shot Samus, weapon, and drop-pickup SFX from `gSoundQueue[2..8]` inside `CoopVBlank()` before `CoopSoundsPlay()` (guaranteed zero echo, zero local-track clobbering, and zero rollback double-trigger).
+  - Attenuated active partner tracks in `CoopSoundsFrame()` via MZM's `unk_3058()` by Chebyshev pixel distance (`<= 120 px: 0x2C`, `<= 240 px: 0x20`, `<= 400 px: 0x14`, `> 400 px` or other room: silent).
+  - Added *Your settings → Sound → Partner's sounds* (`partnerSounds`, default On; auto-suppressed on couch when *Couch sound* is *Both*).
+  - Bumped `COOP_VERSION = 27`, `PROTOCOL = 14` (`PRES` now 487 bytes); added `harness/tests/sounds.ts`.
+- **Randomizer settings & starting items (#28, D72):**
+  - Updated `tools/rando/export_logic.py` and `web/src/rando/logic.json` to preserve runtime option predicates (`{ "t": "opt", "name", "min" }`) for Logic (`Simple` / `Normal` / `Advanced`), IBJ (`Off` / `Vertical` / `Full`), Wall jumps (`Off` / `On`), and Hazard runs (`Off` / `Normal`).
+  - Added starting-item presets (`None`, `Morph Ball`, `Morph + Bombs`, `Power Grip`) written into `CoopRandoTable` v2 (`startBeams`, `startSuit`) and activated in `module/rando.c` `CoopRandoFrame()` on frame 1 of `GM_INGAME` while preserving split-pool bijection (already-owned starting items spawn collected) and Status Screen toggles.
+  - Bumped `RANDO_VERSION = 2` with canonical settings tag in the RNG key; shared and strictly validated `HELO.randoSettings` in `web/src/link/protocol.ts` and `web/src/play/lobby.ts` so joiners match the host's exact seed + settings ROM SHA-1 even on identical seed names; scoped non-default save keys separately.
+  - Added `web/src/ui/screens/rando_settings.ts`, wired into `web/src/play/rando_menu.ts` and spoiler logs, and verified across all 144 option combinations (720/720 seeds) plus end-to-end harness tests (`harness/tests/rando.ts`, `harness/tests/pure.ts`).
+- **Milestone design docs (#24):** Added milestone design docs with testable acceptance criteria for M0–M7 (`docs/design/M0-core-and-toolchain.md` through `docs/design/M7-release.md`), linked from `docs/ROADMAP.md` and `docs/design/README.md`.
+- **Settings naming:** Renamed `"Partner ahead"` to `"Rollback netcode"` in UI (`web/src/settings.ts`, keeping internal `id: "predict"` so saved settings persist), docs, and tests.
+
 ## [0.3.0] - 2026-12-07
 
 M6 Complete — Zero Suit & Chozodia co-op, every boss beaten to completion, soft-lock audit & fixes, guest enemy extrapolation, Kraid dead-room fix, and in-app What's new (#8, #12, #15, #16, #17, #19):

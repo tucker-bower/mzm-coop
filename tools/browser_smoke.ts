@@ -121,16 +121,24 @@ await keys(page, "Enter"); // New random seed
 await page.waitForTimeout(1500);
 await shot(page, "01g-randomizer-on");
 {
+  // Open Randomizer Settings, screenshot it, then close back to Randomizer menu (#28).
+  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Settings
+  await page.waitForTimeout(300);
+  await shot(page, "01h-randomizer-settings");
+  await keys(page, "Escape");
+  await page.waitForTimeout(300);
   const dl = page.waitForEvent("download");
-  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Spoiler log
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Spoiler log
   const log = readFileSync(await (await dl).path(), "utf8");
-  if (!/^Zero Mission Co-op randomizer \d+, seed \S+/.test(log) || !log.includes("Morph Ball")) throw new Error(`the spoiler log isn't one: ${log.slice(0, 80)}`);
+  if (!/^Zero Mission Co-op randomizer \d+, seed \S+/.test(log) || !log.includes("Morph Ball") || !log.includes("Settings:")) {
+    throw new Error(`the spoiler log isn't one: ${log.slice(0, 80)}`);
+  }
   await page.waitForTimeout(300);
-  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Turn off
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Turn off
   await page.waitForTimeout(1500);
-  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Back
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Back
   await page.waitForTimeout(300);
-  console.log("randomizer: a seed made from the ROM, its spoiler log downloaded, and turned off");
+  console.log("randomizer: a seed made from the ROM, settings screen checked, its spoiler log downloaded, and turned off");
 }
 // Adventure settings: six down, ok.
 await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
