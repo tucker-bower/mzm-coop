@@ -211,4 +211,22 @@ export const tests: Test[] = [
       assert.ok(!e.dying, `Easy: ${left} energy, the same hit spares her`);
     },
   },
+  {
+    name: "Kraid's body (BG2) is hidden and he stays dead when loading his room after EVENT_KRAID_KILLED (#8)",
+    async run() {
+      needRom();
+      const { a, run, step, done } = await linkedPair();
+      // Set EVENT_KRAID_KILLED in gEventsTriggered before warping into Kraid's room (1:30).
+      const ev = G.EVENT_KRAID_KILLED;
+      const word = G.gEventsTriggered + Math.floor(ev / 32) * 4;
+      a.game.write32(word, (a.game.read32(word) | (1 << (ev % 32))) >>> 0);
+      warp(a.game, 1, 30, 0xff, () => step());
+      run(10);
+      const hasKraid = sprites(a.game).some((s) => s.id === G.PSPRITE_KRAID && !s.secondary);
+      assert.equal(hasKraid, false, "Kraid does not respawn when EVENT_KRAID_KILLED is set");
+      const dispcnt = a.game.read16(G.gIoRegistersBackup);
+      assert.equal(dispcnt & G.DCNT_BG2, 0, `BG2 (Kraid's body) is disabled (DISPCNT=0x${dispcnt.toString(16)})`);
+      done();
+    },
+  },
 ];

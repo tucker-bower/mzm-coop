@@ -68,6 +68,7 @@ export const sPlasmaBeamGfx_Top = 0x08329ed4;
 export const sPlasmaBeamGfx_Charged_Bottom = 0x0832a4d4;
 export const sNumberOfTanksPerArea = 0x083459a0;
 export const sChozoStatueTargets = 0x0840df78;
+export const gIoRegistersBackup = 0x03000088;
 
 /** Sizes of game objects in bytes, as the game was built (agbcc). */
 export const GAME_SIZES: Record<string, number> = {
@@ -202,6 +203,7 @@ export const CUTSCENE_RIDLEY_IN_SPACE = 7;
 export const CUTSCENE_RIDLEY_LANDING = 8;
 export const CUTSCENE_RIDLEY_SPAWNING = 9;
 export const CUTSCENE_STATUE_OPENING = 6;
+export const DCNT_BG2 = 1024;
 export const DEOREM_POSE_CALL_SPAWN_CHARGE_BEAM = 96;
 export const DOOR_SIZE = 9;
 export const DOOR_STRIDE = 12;

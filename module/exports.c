@@ -377,6 +377,7 @@ void Exports(void) {
     EXPORT(COOP_BODY_OFF, COOP_BODY_OFF);
     EXPORT(COOP_BODY_LIVE, COOP_BODY_LIVE);
     EXPORT(COOP_BODY_ROLLBACK, COOP_BODY_ROLLBACK);
+    EXPORT(DCNT_BG2, DCNT_BG2);
     OFFSET(PI_AUTH_SEQ, struct CoopPartnerInput, authSeq);
     OFFSET(PI_LATEST_SEQ, struct CoopPartnerInput, latestSeq);
     OFFSET(PI_TARGET_SEQ, struct CoopPartnerInput, targetSeq);

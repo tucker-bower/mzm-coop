@@ -20,6 +20,8 @@
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
+#include "constants/connection.h"
+#include "constants/event.h"
 #include "constants/game_state.h"
 #include "constants/projectile.h"
 #include "constants/sprite.h"
@@ -31,6 +33,8 @@
 #include "structs/clipdata.h"
 #include "data/sprite_data.h"
 #include "data/sprites/kraid.h"
+#include "display.h"
+#include "event.h"
 #include "projectile_util.h"
 #include "samus.h"
 
@@ -252,6 +256,14 @@ void CoopBossAI(void) {
         ai();
         return;
     }
+    /* #8: warping or reviving into Kraid's room (1:30) after he's dead would otherwise
+     * respawn Kraid (locking doors) and leave his BG2 body visible. */
+    if (key == PSPRITE_KRAID && gCurrentSprite.pose == SPRITE_POSE_UNINITIALIZED &&
+        CHECK_EVENT(EVENT_KRAID_KILLED)) {
+        gCurrentSprite.status = 0;
+        IoUpdateDispcnt(FALSE, DCNT_BG2);
+        return;
+    }
     eye = DeoremEye(key);
     if (eye != 0) {
         real = eye->health;
@@ -468,6 +480,17 @@ void CoopApplyBossState(const struct CoopBossState* b) {
     KraidBody();
 }
 
+static boolu32 KraidSpritePresent(void) {
+    u32 i;
+    for (i = 0; i < COOP_SPRITES; i++) {
+        if ((gSpriteData[i].status & SPRITE_STATUS_EXISTS) && !(gSpriteData[i].properties & SP_SECONDARY_SPRITE) &&
+            gSpriteData[i].spriteId == PSPRITE_KRAID) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 /* Each frame, after the snapshot: who the boss goes for, and the frame its numbers use. */
 void CoopBossesFrame(void) {
     struct CoopLink* l = &gCoopLink;
@@ -475,6 +498,10 @@ void CoopBossesFrame(void) {
     boolu32 here;
 
     CoopBossHealth(l->enemyHealth);
+    if (gCurrentArea == AREA_KRAID && gCurrentRoom == 30 && gSubGameMode1 == SUB_GAME_MODE_PLAYING &&
+        CHECK_EVENT(EVENT_KRAID_KILLED) && !KraidSpritePresent()) {
+        IoUpdateDispcnt(FALSE, DCNT_BG2);
+    }
     here = gSubGameMode1 == SUB_GAME_MODE_PLAYING && CoopBossHere();
     l->bossHere = (here ? COOP_HERE_BOSS : 0) | (CoopSubSpritesHere() ? COOP_HERE_SUB_SPRITES : 0);
     st->rngFrom = FALSE;
