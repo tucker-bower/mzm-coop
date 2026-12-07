@@ -2,6 +2,7 @@
 // or replaced by one. A .sav is the cartridge's save memory as it is, the format other
 // emulators use, so a download plays there too and theirs play here.
 import { kvGet, kvSet } from "../rom.ts";
+import { isDefaultSettings, settingsTag, type Settings } from "../rando/fill.ts";
 
 export interface SaveSlot {
   key: string;
@@ -93,13 +94,14 @@ export const SLOT = {
   couch2: SAVE_SLOTS[3],
 };
 
-/** The slots for a randomizer seed (D66): each seed's saves are its own, so a seed never
+/** The slots for a randomizer seed (D66, #28): each seed and setting set's saves are its own, so a seed never
  *  loads the plain game's adventure, or another seed's. null: the plain game's. */
-export function slotsFor(seed: string | null): SaveSlot[] {
+export function slotsFor(seed: string | null, settings?: Settings): SaveSlot[] {
   if (!seed) return SAVE_SLOTS;
   const tag = seed.replace(/[^\w-]/g, "_");
+  const suffix = settings && !isDefaultSettings(settings) ? `:${settingsTag(settings)}` : "";
   return SAVE_SLOTS.map((s) => ({
-    key: `${s.key}:rando:${seed}`,
+    key: `${s.key}:rando:${seed}${suffix}`,
     label: s.label,
     file: s.file.replace("mzm-coop-", `mzm-coop-${tag}-`),
   }));

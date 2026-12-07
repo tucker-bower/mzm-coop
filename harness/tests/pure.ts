@@ -8,6 +8,7 @@ import { parseReliable, localPair, pump, Fast, PROTOCOL, type Helo } from "../..
 import { Direction, PROFILES, simPair } from "../../web/src/link/netsim.ts";
 import { Playout, FPS } from "../../web/src/link/playout.ts";
 import { WHATS_NEW, formatWhatsNew } from "../../web/src/ui/screens/changelog.ts";
+import { DEFAULT_SETTINGS, sanitizeRandoSettings, type Settings as RandoSettings } from "../../web/src/rando/fill.ts";
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
@@ -1109,6 +1110,50 @@ export const tests: Test[] = [
       }
       const txt = formatWhatsNew();
       assert.ok(txt.includes(`v${pkg.version} (`));
+    },
+  },
+  {
+    name: "rando settings (#28): HELO validation, handshake settings mismatch, and save-slot scoping",
+    async run() {
+      const base: Helo = { t: "helo", v: PROTOCOL, rom: "aaa", name: "Host", suit: 0, host: true, rando: "Zebes-Chozo-Kraid-Ridley" };
+      const custom: RandoSettings = { ...DEFAULT_SETTINGS, logic: "advanced", ibj: "full", walljumps: false, hazards: true, start: "morph_bombs" };
+      const ok = parseReliable(JSON.stringify({ ...base, randoSettings: custom })) as Helo | null;
+      assert.ok(ok && ok.t === "helo");
+      assert.deepEqual(ok.randoSettings, custom);
+
+      // Untrusted / malformed randoSettings are rejected.
+      assert.equal(parseReliable(JSON.stringify({ ...base, rando: undefined, randoSettings: custom })), null, "randoSettings without rando rejected");
+      assert.equal(parseReliable(JSON.stringify({ ...base, randoSettings: { ...custom, logic: "ludicrous" } })), null, "unknown logic rejected");
+      assert.equal(parseReliable(JSON.stringify({ ...base, randoSettings: { ...custom, start: "plasma" } })), null, "unknown start rejected");
+      assert.equal(parseReliable(JSON.stringify({ ...base, randoSettings: { ...custom, extra: 1 } })), null, "unknown key rejected");
+      assert.equal(parseReliable(JSON.stringify({ ...base, randoSettings: { ...custom, walljumps: 1 } })), null, "non-boolean walljumps rejected");
+      assert.equal(sanitizeRandoSettings([]), null);
+
+      // Handshake detects a settings mismatch even on the SAME seed name and lets joiner switch.
+      const [ha, hb] = localPair();
+      const hostHelo: Helo = { ...base, rom: "rom-custom", randoSettings: custom };
+      const guestHelo: Helo = { ...base, host: false, name: "Guest", rom: "rom-default", randoSettings: DEFAULT_SETTINGS };
+      let switchedTo: RandoSettings | undefined;
+      const pHost = handshake(ha, hostHelo, 2000);
+      const pGuest = handshake(hb, guestHelo, 2000, async (theirs) => {
+        switchedTo = theirs.randoSettings;
+        return { ...guestHelo, rom: hostHelo.rom, randoSettings: theirs.randoSettings };
+      });
+      for (let i = 0; i < 6; i++) {
+        pump(ha);
+        pump(hb);
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      const [hRes, gRes] = await Promise.all([pHost, pGuest]);
+      assert.deepEqual(switchedTo, custom, "joiner received host's exact randoSettings");
+      assert.deepEqual(hRes.randoSettings, custom, "host received joiner's switched HELO");
+      assert.equal(gRes.rom, hostHelo.rom);
+
+      // Save slot scoping: default settings keep backward-compatible key; non-default appends tag.
+      const defSlots = slotsFor("MySeed", DEFAULT_SETTINGS);
+      const customSlots = slotsFor("MySeed", custom);
+      assert.equal(defSlots[0].key, `${SAVE_SLOTS[0].key}:rando:MySeed`);
+      assert.notEqual(customSlots[0].key, defSlots[0].key, "non-default settings keep separate saves");
     },
   },
 ];

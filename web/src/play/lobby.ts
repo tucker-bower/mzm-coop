@@ -11,8 +11,9 @@ import { Session, type Seat } from "./session.ts";
 import type { Device } from "../ui/input.ts";
 import { keyName, type KeyBindings } from "../controls.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
-import { saveSeedChoice, type GameRom, type RomMaker } from "./game_rom.ts";
+import { saveRandoSettings, saveSeedChoice, type GameRom, type RomMaker } from "./game_rom.ts";
 import { sanitizeRules } from "../settings.ts";
+import { DEFAULT_SETTINGS, isDefaultSettings, sameRandoSettings, settingsSummary, type Settings as RandoSettings } from "../rando/fill.ts";
 
 const NETSIM_CHOICES: (ProfileName | null)[] = [null, "city", "country", "playtest", "wifi"];
 
@@ -54,7 +55,8 @@ export function handshake(link: Link, mine: Helo, timeoutMs = 10000, switchSeed?
     link.onReliable = (m) => {
       if (m.t !== "helo") return;
       clearTimeout(t);
-      const otherSeed = (m.rando ?? "") !== (mine.rando ?? "");
+      const otherSeed = (m.rando ?? "") !== (mine.rando ?? "") ||
+        (Boolean(m.rando) && !sameRandoSettings(m.randoSettings ?? DEFAULT_SETTINGS, mine.randoSettings ?? DEFAULT_SETTINGS));
       if (m.v !== PROTOCOL) reject(new Error("You and your partner are on different versions. Both of you reload the page."));
       else if (m.rom === mine.rom) resolve(m);
       else if (otherSeed && switchSeed) {
@@ -92,10 +94,11 @@ export class Lobby {
     this.makeRom = makeRom;
   }
 
-  /** Plays seed `seed` (null: the game as it is) from now on, and remembers it. */
-  async useSeed(seed: string | null): Promise<void> {
-    this.rom = await this.makeRom(seed);
-    await saveSeedChoice(seed);
+  /** Plays seed `seed` (null: the game as it is) under `settings` from now on, and remembers it. */
+  async useSeed(seed: string | null, settings?: RandoSettings): Promise<void> {
+    this.rom = await this.makeRom(seed, settings);
+    await saveSeedChoice(this.rom.seed ? { seed: this.rom.seed.seed, settings: this.rom.seed.settings } : null);
+    if (settings) await saveRandoSettings(settings);
   }
 
   private newHost(senior: boolean, suit = this.app.settings.player.suit): CoopHost {
@@ -189,8 +192,8 @@ export class Lobby {
     let partner: Helo | null = null;
     let failure: string | null = null;
     let host = this.newHost(hosting);
-    const helo = () => host.helo(this.rom.hash, app.settings.name, app.settings.player.suit, hosting, this.rom.seed?.seed);
-    // Joining a partner on another seed (or none): offer to play theirs (D66).
+    const helo = () => host.helo(this.rom.hash, app.settings.name, app.settings.player.suit, hosting, this.rom.seed?.seed, this.rom.seed?.settings);
+    // Joining a partner on another seed or settings (or none): offer to play theirs (D66, #28).
     const switchSeed: SeedSwitch = (theirs) => new Promise((resolve, reject) => {
       const done = (v: Helo | null) => {
         abort.signal.removeEventListener("abort", onAbort);
@@ -198,13 +201,15 @@ export class Lobby {
       };
       const onAbort = () => done(null);
       abort.signal.addEventListener("abort", onAbort, { once: true });
-      wait.status = theirs.rando ? `${theirs.name} is playing randomizer seed ${theirs.rando}` : `${theirs.name} is playing without the randomizer`;
+      const theirsOpts = theirs.randoSettings ?? DEFAULT_SETTINGS;
+      const optsNote = theirs.rando && !isDefaultSettings(theirsOpts) ? ` (${settingsSummary(theirsOpts)})` : "";
+      wait.status = theirs.rando ? `${theirs.name} is playing randomizer seed ${theirs.rando}${optsNote}` : `${theirs.name} is playing without the randomizer`;
       wait.setItems([{ label: theirs.rando ? "Play that seed" : "Play without it", id: "switch" }], "Leave");
       wait.onPick = (id) => {
         if (id !== "switch") return;
         wait.setItems([], "Leave");
         wait.status = "Making the same game";
-        this.useSeed(theirs.rando ?? null).then(() => {
+        this.useSeed(theirs.rando ?? null, theirs.rando ? theirsOpts : undefined).then(() => {
           if (abort.signal.aborted) return done(null);
           host.game.destroy();
           host = this.newHost(hosting);

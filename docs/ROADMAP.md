@@ -46,7 +46,7 @@ The goal: *Metroid: Zero Mission* played together in the browser, feeling as if 
 - **Not yet played by hand** since enemies became shared.
 - **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect (#14).
 - **Two players only** (D27; #26).
-- **Randomizer:** split pools only, items look like their original until taken (#9); fixed logic options (#28).
+- **Randomizer:** split pools only, items look like their original until taken (#9). Logic options and starting items are configurable and shared in `HELO` (#28, D72).
 
 ## Plan from here (as of 2026-12-06)
 

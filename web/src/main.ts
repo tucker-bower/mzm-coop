@@ -40,8 +40,8 @@ async function main(): Promise<void> {
     isRetail = (await identify(rom)).kind === "retail";
     makeRom = romMaker(rom, isRetail, patch, note);
     try {
-      const seed = await loadSeedChoice();
-      game = await makeRom(seed).catch(() => makeRom(null));
+      const choice = await loadSeedChoice();
+      game = await makeRom(choice?.seed ?? null, choice?.settings).catch(() => makeRom(null));
       break;
     } catch (e) {
       await kvDelete("rom");

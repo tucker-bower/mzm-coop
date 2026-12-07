@@ -1,14 +1,14 @@
-// A seed into a ROM (D66): from the player's retail ROM, a randomized one, before the co-op
+// A seed into a ROM (D66, #28): from the player's retail ROM, a randomized one, before the co-op
 // patch goes on as it does on any ROM. Pure: bytes in, bytes out, nothing of the game kept.
 //   Tanks: each tank's block in its room's data is rewritten to the new kind (its clipdata,
 //     and its picture unless it's hidden), at the offsets MZMR found (locations.json), as
 //     MZMR does. The game then collects, counts and shows it as that kind.
 //   The per-area tank counts (the pause screen's) follow.
-//   Abilities: a table in the ROM's free tail (COOP_RANDO_TABLE) that the module reads when
-//     an ability is given (module/rando.c).
+//   Abilities & starting items: a table in the ROM's free tail (COOP_RANDO_TABLE) that the
+//     module reads when an ability is given or a new file starts (module/rando.c).
 //   The Chozo statues' hints point to where each hinted ability is now.
 import * as G from "../generated/game.ts";
-import { ITEMS, PLACES, isTank, type Item, type Seed } from "./fill.ts";
+import { ITEMS, PLACES, isTank, settingsTag, startingItems, type Item, type Seed } from "./fill.ts";
 import { ROM_BASE } from "../patch.ts";
 
 /** The game's tank kinds, in its clipdata order (CLIPDATA_ENERGY_TANK, then missile, super, power bomb). */
@@ -25,6 +25,17 @@ const HINT_TARGETS = G.sChozoStatueTargets - ROM_BASE;
 const HINTED: Item[] = ["Long", "Bomb", "Ice", "Speed", "Hi", "Varia", "Wave", "Screw"];
 
 export class RomError extends Error {}
+
+/** Starting equipment bitmasks written into CoopRandoTable (#28). */
+function startingMasks(seed: Seed): { beams: number; suit: number } {
+  let beams = 0, suit = 0;
+  for (const item of startingItems(seed.settings.start)) {
+    if (item === "Bomb") beams |= G.BBF_BOMBS;
+    else if (item === "Morph") suit |= G.SMF_MORPH_BALL;
+    else if (item === "Grip") suit |= G.SMF_POWER_GRIP;
+  }
+  return { beams, suit };
+}
 
 /** A copy of `retail`, randomized as `seed` says. */
 export function randomizeRom(retail: Uint8Array, seed: Seed): Uint8Array {
@@ -46,27 +57,33 @@ export function randomizeRom(retail: Uint8Array, seed: Seed): Uint8Array {
   }
   for (let a = 0; a < 7; a++) for (let k = 0; k < 4; k++) rom[TANKS_PER_AREA + a * 4 + k] = counts[a][k];
 
-  // The abilities' table, for the module.
+  // The abilities' table + starting items, for the module.
   const t = G.COOP_RANDO_TABLE - ROM_BASE;
-  if (rom.subarray(t, t + 12 + 4 * G.COOP_RANDO_MAX + 64).some((b) => b !== 0xff)) throw new RomError("the ROM's free space isn't free");
+  const headerSize = G.COOP_RANDO_ENTRIES;
+  if (rom.subarray(t, t + headerSize + 4 * G.COOP_RANDO_MAX + 96).some((b) => b !== 0xff)) throw new RomError("the ROM's free space isn't free");
   const entries = PLACES.filter((p) => !isTank(p.item));
   if (entries.length > G.COOP_RANDO_MAX) throw new RomError("too many abilities for the table");
   const v = new DataView(rom.buffer, rom.byteOffset);
+  rom.fill(0, t, t + headerSize);
   v.setUint32(t, G.COOP_RANDO_MAGIC0, true);
   v.setUint32(t + 4, G.COOP_RANDO_MAGIC1, true);
   v.setUint16(t + 8, G.COOP_RANDO_VERSION, true);
   v.setUint16(t + 10, entries.length, true);
+  const { beams, suit } = startingMasks(seed);
+  rom[t + G.COOP_RANDO_START_BEAMS] = beams;
+  rom[t + G.COOP_RANDO_START_SUIT] = suit;
   entries.forEach((p, i) => {
-    const o = t + 12 + i * 4;
+    const o = t + headerSize + i * 4;
     rom[o] = p.area;
     rom[o + 1] = p.room;
     rom[o + 2] = ITEMS.indexOf(p.item);
     rom[o + 3] = ITEMS.indexOf(seed.items[p.n]);
   });
-  // The seed's name after the table, for anyone reading the ROM.
-  const name = new TextEncoder().encode(`mzm-coop rando ${seed.version} ${seed.seed}`).subarray(0, 63);
-  rom.fill(0, t + 12 + G.COOP_RANDO_MAX * 4, t + 12 + G.COOP_RANDO_MAX * 4 + 64);
-  rom.set(name, t + 12 + G.COOP_RANDO_MAX * 4);
+  // The seed's name and settings after the table, for anyone reading the ROM.
+  const nameOff = t + headerSize + G.COOP_RANDO_MAX * 4;
+  const name = new TextEncoder().encode(`mzm-coop rando ${seed.version} ${settingsTag(seed.settings)} ${seed.seed}`).subarray(0, 95);
+  rom.fill(0, nameOff, nameOff + 96);
+  rom.set(name, nameOff);
 
   // Hints: each to where its ability is now.
   HINTED.forEach((item, i) => {

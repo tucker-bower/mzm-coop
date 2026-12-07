@@ -7,4 +7,5 @@ export * from "./message.ts";
 export * from "./wait.ts";
 export * from "./help.ts";
 export * from "./saves.ts";
+export * from "./rando_settings.ts";
 export { VERSION } from "./common.ts";

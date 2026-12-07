@@ -14,9 +14,11 @@
 #include "gba.h"
 #include "macros.h"
 #include "globals.h"
+#include "constants/game_state.h"
 #include "constants/samus.h"
 #include "constants/sprite.h"
 #include "constants/text.h"
+#include "structs/game_state.h"
 #include "structs/samus.h"
 #include "structs/sprite.h"
 #include "structs/connection.h"
@@ -157,6 +159,22 @@ static void BannerAI(void (*ai)(void)) {
 void CoopRandoFrame(void) {
     if (gCoopState.bannerTimer) {
         gCoopState.bannerTimer--;
+    }
+    /* Starting items (#28): grant and activate any unowned starting bits as soon as a game
+     * enters GM_INGAME (runs before InitAndLoadGenerics() spawns room 0's sprites). Checking
+     * ~beamBombs / ~suitMisc preserves manual Status Screen toggles (which only clear *Activation). */
+    if (TableValid() && gMainGameMode == GM_INGAME && gEquipment.suitType != SUIT_SUITLESS) {
+        const struct CoopRandoTable* t = RANDO;
+        u8 newBeams = t->startBeams & ~gEquipment.beamBombs;
+        u8 newSuit = t->startSuit & ~gEquipment.suitMisc;
+        if (newBeams) {
+            gEquipment.beamBombs |= newBeams;
+            gEquipment.beamBombsActivation |= newBeams;
+        }
+        if (newSuit) {
+            gEquipment.suitMisc |= newSuit;
+            gEquipment.suitMiscActivation |= newSuit;
+        }
     }
 }
 

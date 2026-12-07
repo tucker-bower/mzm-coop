@@ -220,7 +220,7 @@ extern struct CoopState gCoopState;
 #define COOP_RANDO_TABLE 0x087FF000
 #define COOP_RANDO_MAGIC0 0x434D5A4D /* "MZMC" */
 #define COOP_RANDO_MAGIC1 0x52504F4F /* "OOPR" */
-#define COOP_RANDO_VERSION 1
+#define COOP_RANDO_VERSION 2
 #define COOP_RANDO_MAX 32
 struct CoopRandoEntry {
     u8 area;
@@ -232,6 +232,9 @@ struct CoopRandoTable {
     u32 magic[2];
     u16 version;
     u16 count;
+    u8 startBeams; /* BBF_* starting abilities (#28) */
+    u8 startSuit;  /* SMF_* starting abilities (#28) */
+    u16 reserved;
     struct CoopRandoEntry entries[COOP_RANDO_MAX];
 };
 enum CoopRandoItem {

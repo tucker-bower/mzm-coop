@@ -12,6 +12,7 @@ import { validBroken, BROKEN_PER_MSG, type BrokenMsg } from "./never_reform.ts";
 import { validEscape, type EscapeMsg } from "./escape.ts";
 import { validWord, type WorldMsg } from "./world.ts";
 import { sanitizeRules, SUIT_COLOURS } from "../settings.ts";
+import { sanitizeRandoSettings, type Settings as RandoSettings } from "../rando/fill.ts";
 
 export const PROTOCOL = 14;
 
@@ -35,6 +36,8 @@ export interface Helo {
   host: boolean;
   /** The randomizer seed this game is (D66), if it is one: a joiner can switch to it. */
   rando?: string;
+  /** The randomizer seed's settings (#28), sent with `rando` so partners generate the same ROM. */
+  randoSettings?: RandoSettings;
 }
 
 export type Reliable =
@@ -106,6 +109,11 @@ export function parseReliable(text: string): Reliable | null {
         m.rules = clean;
       }
       if (m.rando !== undefined && (typeof m.rando !== "string" || m.rando.length > 64)) return null;
+      if (m.randoSettings !== undefined) {
+        const clean = sanitizeRandoSettings(m.randoSettings);
+        if (!clean || !m.rando) return null;
+        m.randoSettings = clean;
+      }
       m.name = m.name.slice(0, 12);
     }
     return m;

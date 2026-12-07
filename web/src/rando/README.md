@@ -11,4 +11,4 @@ The randomizer (D66): a seed's name makes the same game in every browser, from t
 | `rom.ts` | `randomizeRom(retail, seed)`: tank blocks, per-area counts, hints, and the abilities' table for the module |
 | `NOTICE.md` | The MIT licences of the Archipelago world and MZMR |
 
-Open: mixed pools and item graphics (#9), settings (#28).
+Open: mixed pools and item graphics (#9).

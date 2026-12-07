@@ -4,9 +4,14 @@
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { needRom, haveRom, retailRom, coopPatch, core, ready, loadCheckpoint, warp, playing, G, Key, equip, linkedPair, type Game } from "../lib.ts";
-import { generate, playthrough, spoiler, PLACES, PLACE_NAMES, isTank, ITEMS, type Item, type Seed, DEFAULT_SETTINGS, RANDO_VERSION } from "../../web/src/rando/fill.ts";
+import {
+  generate, playthrough, spoiler, PLACES, PLACE_NAMES, isTank, ITEMS,
+  DEFAULT_SETTINGS, RANDO_VERSION, LOGIC_DIFFICULTIES, IBJ_LOGICS, START_ITEMS,
+  type Item, type Seed, type Settings,
+} from "../../web/src/rando/fill.ts";
 import { randomizeRom, RomError } from "../../web/src/rando/rom.ts";
-import { LOGIC } from "../../web/src/rando/logic.ts";
+import { LOGIC, sweep } from "../../web/src/rando/logic.ts";
+import { sha1 } from "../../web/src/rom.ts";
 import { applyPatch, ROM_BASE } from "../../web/src/patch.ts";
 
 const vanilla = (): Item[] => PLACES.map((p) => p.item);
@@ -98,9 +103,12 @@ export const tests: Test[] = [
       assert.equal(perArea.reduce((x, y) => x + y, 0), 86, "per-area counts sum to the tanks");
       const t = G.COOP_RANDO_TABLE - ROM_BASE, v = new DataView(rom.buffer);
       assert.equal(v.getUint32(t, true), G.COOP_RANDO_MAGIC0);
+      assert.equal(v.getUint16(t + 8, true), G.COOP_RANDO_VERSION);
       assert.equal(v.getUint16(t + 10, true), 14, "14 abilities in the table");
+      assert.equal(rom[t + G.COOP_RANDO_START_BEAMS], 0, "default seed has no starting beams");
+      assert.equal(rom[t + G.COOP_RANDO_START_SUIT], 0, "default seed has no starting suit items");
       const morph = PLACES.find((p) => p.item === "Morph")!;
-      const row = Array.from({ length: 14 }, (_, i) => Array.from(rom.subarray(t + 12 + i * 4, t + 16 + i * 4)))
+      const row = Array.from({ length: 14 }, (_, i) => Array.from(rom.subarray(t + G.COOP_RANDO_ENTRIES + i * 4, t + G.COOP_RANDO_ENTRIES + (i + 1) * 4)))
         .find((r) => r[0] === morph.area && r[1] === morph.room)!;
       assert.deepEqual(row.slice(2), [ITEMS.indexOf("Morph"), ITEMS.indexOf(s.items[morph.n])]);
       const long = PLACES.find((p) => s.items[p.n] === "Long")!;
@@ -219,6 +227,110 @@ export const tests: Test[] = [
       for (let i = 0; i < 30; i++) g.runFrame(0);
       assert.equal(hasSprite(G.SSPRITE_CHOZO_BALL, true), 0, "Chozo Ball did not respawn after collection");
       g.destroy();
+    },
+  },
+  {
+    name: "rando settings (#28): logic options change reachability and produce beatable deterministic placements",
+    run() {
+      // Every logic option tier strictly expands reachability for representative item kits.
+      const kit = new Map<string, number>([
+        ["Morph Ball", 1], ["Bomb", 1], ["Missile Tank", 10], ["Energy Tank", 5], ["Hi-Jump", 1],
+      ]);
+      const base = { ...DEFAULT_SETTINGS, logic: "simple" as const, ibj: "off" as const, walljumps: false, hazards: false };
+      const rBase = sweep(LOGIC, kit, base).locations.size;
+      const rWj = sweep(LOGIC, kit, { ...base, walljumps: true }).locations.size;
+      const rNorm = sweep(LOGIC, kit, { ...base, walljumps: true, logic: "normal" }).locations.size;
+      const rAdv = sweep(LOGIC, kit, { ...base, walljumps: true, logic: "advanced" }).locations.size;
+      const rIbjV = sweep(LOGIC, kit, { ...base, ibj: "vertical" }).locations.size;
+      const rIbjF = sweep(LOGIC, kit, { ...base, ibj: "full" }).locations.size;
+      const kitHz = new Map<string, number>([...kit, ["Speed Booster", 1], ["Ice Beam", 1], ["Power Grip", 1]]);
+      const rHzOff = sweep(LOGIC, kitHz, base).locations.size;
+      const rHzOn = sweep(LOGIC, kitHz, { ...base, hazards: true }).locations.size;
+      assert.ok(rWj > rBase, `wall jumps (${rWj}) reaches more than off (${rBase})`);
+      assert.ok(rNorm > rWj, `normal (${rNorm}) reaches more than simple (${rWj})`);
+      assert.ok(rAdv > rNorm, `advanced (${rAdv}) reaches more than normal (${rNorm})`);
+      assert.ok(rIbjV > rBase, `vertical IBJ (${rIbjV}) reaches more than IBJ off (${rBase})`);
+      assert.ok(rIbjF > rIbjV, `full IBJ (${rIbjF}) reaches more than vertical IBJ (${rIbjV})`);
+      assert.ok(rHzOn > rHzOff, `hazard runs (${rHzOn}) reaches more than off (${rHzOff})`);
+
+      // Strictest, loosest, and every starting-item preset generate beatable seeds and versioned spoilers.
+      const presets: Settings[] = [
+        { ...DEFAULT_SETTINGS, logic: "simple", ibj: "off", walljumps: false, hazards: false, start: "none" },
+        { ...DEFAULT_SETTINGS, logic: "advanced", ibj: "full", walljumps: true, hazards: true, start: "morph_bombs" },
+        ...START_ITEMS.map((start) => ({ ...DEFAULT_SETTINGS, start })),
+        ...LOGIC_DIFFICULTIES.map((logic) => ({ ...DEFAULT_SETTINGS, logic })),
+        ...IBJ_LOGICS.map((ibj) => ({ ...DEFAULT_SETTINGS, ibj })),
+      ];
+      for (const s of presets) {
+        const a = generate("Options-Test-Seed", s);
+        const b = generate("Options-Test-Seed", s);
+        assert.deepEqual(a.items, b.items, "deterministic for identical seed + settings");
+        assert.ok(playthrough(a.items, LOGIC, s).beatable, `beatable under ${JSON.stringify(s)}`);
+        assert.deepEqual(count(a.items), count(vanilla()), "split-pool bijection preserved");
+      }
+      const sNone = generate("Same-Name", { ...DEFAULT_SETTINGS, start: "none" });
+      const sMorph = generate("Same-Name", { ...DEFAULT_SETTINGS, start: "morph_bombs" });
+      assert.notDeepEqual(sNone.items, sMorph.items, "different settings change placement");
+      const log = spoiler(sMorph);
+      assert.ok(log.includes("Start: Morph + Bombs"), "spoiler lists active settings");
+      assert.ok(log.includes("(starting item)"), "spoiler marks starting items");
+    },
+  },
+  {
+    name: "rando settings (#28): starting items activate on frame 1, suppress their placed statue, and respect Status Screen toggles",
+    async run() {
+      needRom();
+      // Place Morph at Long Beam's statue and Long at Morph Ball's pedestal, starting with Morph + Bombs.
+      const morph = PLACES.find((p) => p.item === "Morph")!, long = PLACES.find((p) => p.item === "Long")!;
+      const settings: Settings = { ...DEFAULT_SETTINGS, start: "morph_bombs" };
+      const seed: Seed = {
+        ...handmade({ [morph.n]: "Long", [long.n]: "Morph" }),
+        settings,
+      };
+      const romA = randoRom(seed);
+      const romB = randoRom(seed);
+      assert.equal(await sha1(romA), await sha1(romB), "identical seed + settings produce identical ROM SHA-1");
+
+      const g = (await core()).newGame(romA);
+      loadCheckpoint(g, await ready());
+      g.runFrame(0);
+      const e = equip(g);
+      assert.ok(e.suit & G.SMF_MORPH_BALL, "starts owning Morph Ball");
+      assert.ok(g.read8(G.gEquipment + G.EQ_SUIT_ON) & G.SMF_MORPH_BALL, "Morph Ball active");
+      assert.ok(e.beams & G.BBF_BOMBS, "starts owning Bombs");
+      assert.ok(g.read8(G.gEquipment + G.EQ_BEAMS_ON) & G.BBF_BOMBS, "Bombs active");
+
+      // Can actually morph into a ball immediately!
+      for (let i = 0; i < 6; i++) g.runFrame(Key.Down);
+      for (let i = 0; i < 4; i++) g.runFrame(0);
+      for (let i = 0; i < 6; i++) g.runFrame(Key.Down);
+      for (let i = 0; i < 15; i++) g.runFrame(0);
+      const pose = g.read8(G.gSamusData + G.SD_POSE);
+      assert.equal(pose, G.SPOSE_MORPH_BALL, `morphed with starting Morph Ball (pose=${pose})`);
+
+      // Manually toggling Bombs off on the Status Screen (clearing EQ_BEAMS_ON only) stays off.
+      g.write8(G.gEquipment + G.EQ_BEAMS_ON, g.read8(G.gEquipment + G.EQ_BEAMS_ON) & ~G.BBF_BOMBS);
+      for (let i = 0; i < 10; i++) g.runFrame(0);
+      assert.equal(g.read8(G.gEquipment + G.EQ_BEAMS_ON) & G.BBF_BOMBS, 0, "manual Status Screen toggle stays off");
+
+      // Long Beam's statue holds Morph Ball (a starting item): Chozo Ball must spawn already collected!
+      warp(g, long.area, long.room);
+      for (let i = 0; i < 30; i++) g.runFrame(0);
+      let hasBall = false;
+      for (let i = 0; i < G.SPRITE_SLOTS; i++) {
+        const s = G.gSpriteData + i * G.SPRITE_SIZE;
+        if ((g.read16(s + G.SP_STATUS) & 1) && g.read8(s + G.SP_ID) === G.SSPRITE_CHOZO_BALL &&
+            Boolean(g.read8(s + G.SP_PROPERTIES) & G.SP_PROPS_SECONDARY)) hasBall = true;
+      }
+      assert.equal(hasBall, false, "Chozo Ball for starting Morph Ball spawns already collected");
+      g.destroy();
+
+      // Power Grip preset activates SMF_POWER_GRIP.
+      const gGrip = await randoGame({ ...handmade({}), settings: { ...DEFAULT_SETTINGS, start: "grip" } });
+      gGrip.runFrame(0);
+      assert.ok(equip(gGrip).suit & G.SMF_POWER_GRIP, "starts owning Power Grip");
+      assert.ok(gGrip.read8(G.gEquipment + G.EQ_SUIT_ON) & G.SMF_POWER_GRIP, "Power Grip active");
+      gGrip.destroy();
     },
   },
 ];

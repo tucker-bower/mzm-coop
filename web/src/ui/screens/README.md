@@ -13,3 +13,4 @@ The menus, one file per screen; each `Screen` returns what the player chose. `in
 | `help.ts` | The help pages (including What's new) |
 | `changelog.ts` | Concise player-facing release highlights shown in Help -> What's new (#19) |
 | `saves.ts` | Your saves: each to download as a `.sav` or replace from one (D41) |
+| `rando_settings.ts` | Randomizer logic options and starting items (#28) |

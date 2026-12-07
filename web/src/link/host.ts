@@ -19,6 +19,7 @@ import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PRES_INPT_FRAMES, PRES_INPT_BYTES, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
 import { SUIT_COLOURS, suitsFor, enemyHealth, type Values } from "../settings.ts";
+import type { Settings as RandoSettings } from "../rando/fill.ts";
 import { gMainGameMode, gCurrentCutscene, gCurrentArea, gLastDoorUsed } from "../generated/game.ts";
 import * as G from "../generated/game.ts";
 
@@ -185,8 +186,17 @@ export class CoopHost {
     link.sendReliable(this.progress.syncMessage(this.rules));
   }
 
-  helo(rom: string, name: string, suit: number, host: boolean, rando?: string): Helo {
-    return { t: "helo", v: PROTOCOL, rom, name, suit, host, rules: host ? this.rules : undefined, ...(rando ? { rando } : {}) };
+  helo(rom: string, name: string, suit: number, host: boolean, rando?: string, randoSettings?: RandoSettings): Helo {
+    return {
+      t: "helo",
+      v: PROTOCOL,
+      rom,
+      name,
+      suit,
+      host,
+      rules: host ? this.rules : undefined,
+      ...(rando ? { rando, ...(randoSettings ? { randoSettings } : {}) } : {}),
+    };
   }
 
   private receiveFast(d: Uint8Array): void {
