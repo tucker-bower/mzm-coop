@@ -16,6 +16,7 @@ import * as G from "../web/src/generated/game.ts";
 import { Mailbox } from "../web/src/link/mailbox.ts";
 import { CoopHost } from "../web/src/link/host.ts";
 import { localPair, pump } from "../web/src/link/protocol.ts";
+import { simPair, type NetProfile, type ProfileName } from "../web/src/link/netsim.ts";
 import { defaults } from "../web/src/settings.ts";
 import { Skip } from "./test.ts";
 
@@ -177,6 +178,45 @@ export async function linkedPair(rules = defaults(), state?: Uint8Array, delay =
     b.game.destroy();
   };
   return { a, b, la, lb, step, run, done };
+}
+
+/** Two games linked through a seeded simulated network (delay, jitter, loss, spikes; #13). */
+export async function simLinkedPair(profile: ProfileName | NetProfile, seed = 1, rules = defaults(),
+  state?: Uint8Array, rom: Uint8Array = coopRom()) {
+  const c = await core();
+  const st = state ?? (await ready());
+  const [la, lb, ctrl] = simPair(profile, seed);
+  const a = new CoopHost(c.newGame(rom), { ...rules }, true);
+  const b = new CoopHost(c.newGame(rom), { ...rules }, false);
+  loadCheckpoint(a.game, st);
+  loadCheckpoint(b.game, st);
+  a.partner = { name: "B", suit: 1 };
+  b.partner = { name: "A", suit: 0 };
+  a.suit = 0;
+  b.suit = 1;
+  a.attach(la);
+  b.attach(lb);
+  const step = (ka = 0, kb = 0) => {
+    a.step(ka);
+    b.step(kb);
+    ctrl.step(1 / 60);
+  };
+  const stepA = (ka = 0) => {
+    a.step(ka);
+    ctrl.step(1 / 60);
+  };
+  const stepB = (kb = 0) => {
+    b.step(kb);
+    ctrl.step(1 / 60);
+  };
+  const run = (n: number, ka = 0, kb = 0) => {
+    for (let i = 0; i < n; i++) step(ka, kb);
+  };
+  const done = () => {
+    a.game.destroy();
+    b.game.destroy();
+  };
+  return { a, b, la, lb, ctrl, step, stepA, stepB, run, done };
 }
 
 export interface Sprite {

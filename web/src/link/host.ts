@@ -14,6 +14,7 @@ import { SharedWorld, type WorldMsg } from "./world.ts";
 import { NeverReform, type BrokenMsg } from "./never_reform.ts";
 import { EscapeSync, type EscapeMsg } from "./escape.ts";
 import { Prediction, type Motion } from "./predict.ts";
+import { Playout, FPS } from "./playout.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
 import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
@@ -49,6 +50,9 @@ export class CoopHost {
   /** Draw the partner where they are by now, not where their last presence said (D65). */
   predict = true;
   readonly prediction = new Prediction();
+  /** Adaptive jitter buffer for partner presence and enemy snapshots (#13). */
+  usePlayout = true;
+  readonly playout = new Playout();
   /** The partner's last record, as it came (the predictor runs from it each frame). */
   private partnerRecord: Uint8Array | null = null;
   private partnerPlace = -1;
@@ -83,6 +87,7 @@ export class CoopHost {
   /** A presence that has arrived since the last frame, waiting to go into the mailbox. */
   private incoming: Uint8Array | null = null;
   private latestFrame = -1;
+  private playedSeq = -1;
   /** Our presences' sequence number. The host's own, not the game's frame counter, which
    *  jumps back when a game is reset or reloaded (and the partner would then ignore us). */
   private presenceSeq = 0;
@@ -131,6 +136,9 @@ export class CoopHost {
   attach(link: Link): void {
     this.link = link;
     this.latestFrame = -1; // a new link: the partner's numbering starts again
+    this.playedSeq = -1;
+    this.incoming = null;
+    this.playout.reset();
     this.enemies.newLink();
     this.together.newLink();
     this.jointSave.newLink();
@@ -172,16 +180,28 @@ export class CoopHost {
     if (d[0] === Fast.PRES) {
       if (d.length !== PRES_HEAD + this.mailbox.layout.samusSize) return;
       const frame = (d[1] | (d[2] << 8) | (d[3] << 16) | (d[4] << 24)) >>> 0;
-      // Unordered channel: keep only the newest.
-      if (frame <= this.latestFrame && this.latestFrame - frame < 1 << 30) return;
-      this.latestFrame = frame;
-      this.partnerRoomAge = d[5] | (d[6] << 8);
-      this.partnerVerdict = d[7] <= 2 ? d[7] : 0;
-      this.partnerScene = d[8];
-      this.incoming = d.subarray(PRES_HEAD);
-      this.partnerAge = 0;
+      const roomAge = d[5] | (d[6] << 8);
+      const verdict = d[7] <= 2 ? d[7] : 0;
+      const scene = d[8];
+      if (this.usePlayout) {
+        this.playout.pushPresence(this.frames / FPS, { seq: frame, roomAge, verdict, scene, raw: d.subarray(PRES_HEAD).slice() });
+      } else {
+        // Unordered channel: keep only the newest.
+        if (frame <= this.latestFrame && this.latestFrame - frame < 1 << 30) return;
+        this.latestFrame = frame;
+        this.partnerRoomAge = roomAge;
+        this.partnerVerdict = verdict;
+        this.partnerScene = scene;
+        this.incoming = d.subarray(PRES_HEAD);
+        this.partnerAge = 0;
+      }
     } else if (d[0] === Fast.SNAP) {
-      this.enemies.receiveSnapshot(d, this.mailbox.layout.spriteSize);
+      if (this.usePlayout) {
+        const seq = this.enemies.parseSnapshotSeq(d, this.mailbox.layout.spriteSize);
+        if (seq !== null) this.playout.pushSnapshot(this.frames / FPS, seq, d.slice());
+      } else {
+        this.enemies.receiveSnapshot(d, this.mailbox.layout.spriteSize);
+      }
     } else if (d[0] === Fast.PING && d.length === PING_SIZE) {
       const pong = d.slice();
       pong[0] = Fast.PONG;
@@ -227,9 +247,24 @@ export class CoopHost {
     const scene = this.game.read8(gCurrentCutscene);
     this.sendPresence(scene);
 
+    // Drain the adaptive jitter buffer before applying partner state to the mailbox (#13).
+    if (this.usePlayout) {
+      const due = this.playout.pop((this.frames - 1) / FPS);
+      if (due.presence) {
+        this.partnerRoomAge = due.presence.roomAge;
+        this.partnerVerdict = due.presence.verdict;
+        this.partnerScene = due.presence.scene;
+        this.incoming = due.presence.raw;
+        this.partnerAge = 0;
+        this.playedSeq = due.presence.seq;
+      }
+      if (due.snap) this.enemies.applySnapshot(due.snap);
+    }
+
     // The mailbox is written only when a new presence came. One unheard for two seconds is gone.
     const raw = this.incoming;
     if (this.incoming) {
+      if (!this.usePlayout) this.playedSeq = this.latestFrame;
       this.mailbox.writePartner(this.incoming);
       this.partnerPresence = this.mailbox.presence(this.incoming);
       this.partnerRecord = this.incoming;
@@ -256,7 +291,7 @@ export class CoopHost {
     for (const n of this.revive.notes.splice(0)) this.notes.push(n);
     if (!held) {
       this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
-        enemyHealth(this.rules, this.players()));
+        enemyHealth(this.rules, this.players()), this.presenceSeq);
       this.mailbox.setChallenge(this.rules.damageTaken ?? 100, this.rules.aggro ?? 50);
       this.blocks.step(this.game, me, partner, this.enemies.role,
         this.playing());
@@ -310,9 +345,19 @@ export class CoopHost {
     };
   }
 
-  /** How far behind the partner's record is: half the round trip, and the frames since it came. */
+  /** How far behind the partner's record is: half the round trip, playout hold, and frames since it came. */
   private lead(): number {
-    return Math.floor(this.rttFrames / 2) + this.partnerAge;
+    return Math.floor(this.rttFrames / 2) + (this.usePlayout ? Math.round(this.playout.delayFrames) : 0) + this.partnerAge;
+  }
+
+  /** Outgoing presence sequence number (for partner-lag metrics, #13). */
+  get presenceSeqOut(): number {
+    return this.presenceSeq;
+  }
+
+  /** Newest partner presence sequence number applied to the mailbox (-1 before any arrives). */
+  get playedPartnerSeq(): number {
+    return this.playedSeq;
   }
 
   private predictArrive(): void {

@@ -213,6 +213,10 @@ export const PLAYER: SettingDef[] = [
     help: "Frames per second and the link's delay, top right." },
   { id: "predict", page: "Picture", label: "Partner ahead", kind: toggle, default: 1, live: true,
     help: "Online: your partner is drawn where they are by now, run ahead from their last news by the game's own movement, not where it said a moment ago." },
+  { id: "netsim", page: "Picture", label: "Simulate lag", kind: { type: "choice", options: [
+    { value: 0, label: "Off" }, { value: 1, label: "City" }, { value: 2, label: "Country" },
+    { value: 3, label: "Playtest" }, { value: 4, label: "Bad Wi-Fi" }] }, default: 0, live: true,
+    help: "Debug: adds simulated delay, jitter and packet loss to the link so you can test bad connections at home." },
   { id: "volume", page: "Sound", label: "Volume", kind: pct(0, 100, 10), default: 80, live: true,
     help: "The game's sound." },
   { id: "menuMusic", page: "Sound", label: "Menu music", kind: toggle, default: 1, live: true,

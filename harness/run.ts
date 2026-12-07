@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   if (child) {
     const skip = new Set<string>(JSON.parse(opt("--skip") ?? "[]"));
     await runFile(child, skip, (r) => process.stdout.write("@@" + JSON.stringify(r) + "\n"));
-    return;
+    process.exit(0);
   }
 
   mkdirSync(OUT, { recursive: true });

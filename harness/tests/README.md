@@ -11,6 +11,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `ext.ts` | The extension bank (D49) |
 | `presence.ts` | The partner drawn in your game, in place and in colour |
 | `predict.ts` | The partner drawn where they are by now over a slow link (D65) |
+| `netplay.ts` | Simulated bad connections (`lan`, `country`, `playtest`, `wifi`): partner lag, drawn error, shared enemy convergence, hitch rebase (#13) |
 | `doors.ts` | The partner through door fades (D52) |
 | `shots.ts`, `power_bomb.ts` | The partner's shots, effects and power bombs (D50, D53, D54) |
 | `progress.ts` | Shared progression by real pickups (M2, D26) |

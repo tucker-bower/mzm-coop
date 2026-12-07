@@ -50,7 +50,7 @@ export class EnemySync {
    * none); `partnerAge` and `partnerVerdict` came with the partner's latest presence.
    */
   step(game: Game, mailbox: Mailbox, me: Presence, partner: Presence | null, partnerRoomAge: number,
-    partnerVerdict: number, senior: boolean, healthPercent: number): void {
+    partnerVerdict: number, senior: boolean, healthPercent: number, seq?: number): void {
     const key = me.valid ? (me.area << 8) | me.room : -1;
     if (key !== this.roomKey) {
       this.roomKey = key;
@@ -74,7 +74,7 @@ export class EnemySync {
     }
     mailbox.setEnemies(role, healthPercent);
 
-    if (role === G.COOP_ROLE_AUTHORITY) this.sendSnapshot(game, (this.snapSeq = (this.snapSeq + 1) >>> 0), mailbox);
+    if (role === G.COOP_ROLE_AUTHORITY) this.sendSnapshot(game, seq ?? (this.snapSeq = (this.snapSeq + 1) >>> 0), mailbox);
     if (role === G.COOP_ROLE_GUEST && this.incoming) {
       const d = this.incoming;
       const mask = d[9] | (d[10] << 8) | (d[11] << 16) | (d[12] << 24);
@@ -104,15 +104,27 @@ export class EnemySync {
     mailbox.command(G.COOP_CMD_HIT, ...m.a);
   }
 
-  /** A SNAP from the partner. Keeps the newest; the channel is unordered. */
-  receiveSnapshot(d: Uint8Array, spriteSize: number): void {
-    if (d.length < 1 + HEAD) return;
+  /** Validates a SNAP packet and returns its sequence number, or null if malformed. */
+  parseSnapshotSeq(d: Uint8Array, spriteSize: number): number | null {
+    if (d.length < 1 + HEAD) return null;
     const seq = (d[1] | (d[2] << 8) | (d[3] << 16) | (d[4] << 24)) >>> 0;
     const mask = (d[9] | (d[10] << 8) | (d[11] << 16) | (d[12] << 24)) >>> 0;
     let n = 0;
     for (let m = mask; m; m &= m - 1) n++;
     const boss = d[8] & G.COOP_SNAP_BOSS ? G.COOP_BOSS_STATE_SIZE : 0;
-    if (mask >>> G.SPRITE_SLOTS || d.length !== 1 + HEAD + n * spriteSize + boss) return;
+    if (mask >>> G.SPRITE_SLOTS || d.length !== 1 + HEAD + n * spriteSize + boss) return null;
+    return seq;
+  }
+
+  /** Accepts a pre-validated snapshot released by the playout buffer. */
+  applySnapshot(d: Uint8Array): void {
+    this.incoming = d;
+  }
+
+  /** A SNAP from the partner. Keeps the newest; the channel is unordered. */
+  receiveSnapshot(d: Uint8Array, spriteSize: number): void {
+    const seq = this.parseSnapshotSeq(d, spriteSize);
+    if (seq === null) return;
     if (seq <= this.latestSeq && this.latestSeq - seq < 1 << 30) return;
     this.latestSeq = seq;
     this.incoming = d;

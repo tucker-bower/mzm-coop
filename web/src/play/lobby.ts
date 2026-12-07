@@ -5,6 +5,7 @@ import type { App } from "../ui/app.ts";
 import { TextEntry, MessageScreen, WaitScreen } from "../ui/screens/index.ts";
 import { CoopHost } from "../link/host.ts";
 import { localPair, PROTOCOL, type Helo, type Link } from "../link/protocol.ts";
+import { PROFILES, wrapLink, type ProfileName } from "../link/netsim.ts";
 import { hostRoom, joinRoom, newRoomCode, normalizeCode, inviteLink } from "../link/rtc.ts";
 import { Session, type Seat } from "./session.ts";
 import type { Device } from "../ui/input.ts";
@@ -12,6 +13,17 @@ import { keyName, type KeyBindings } from "../controls.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
 import { saveSeedChoice, type GameRom, type RomMaker } from "./game_rom.ts";
 import { sanitizeRules } from "../settings.ts";
+
+const NETSIM_CHOICES: (ProfileName | null)[] = [null, "city", "country", "playtest", "wifi"];
+
+/** Active simulated network profile from `?netsim=<name>` or the debug player setting (#13). */
+function netsimProfile(setting: number): ProfileName | null {
+  if (typeof location !== "undefined") {
+    const q = new URLSearchParams(location.search).get("netsim");
+    if (q && q in PROFILES) return q as ProfileName;
+  }
+  return NETSIM_CHOICES[setting] ?? null;
+}
 
 /** "W A S D", as the couch message names a layout's directions. */
 function moveKeys(k: KeyBindings): string {
@@ -133,7 +145,9 @@ export class Lobby {
       else if (go === 1) devices = [{ kind: "keyboard" }, { kind: "pad", index: app.input.padIndices()[0] ?? 0 }];
       else return;
     }
-    const [la, lb] = localPair();
+    const [rawA, lb] = localPair();
+    const prof = netsimProfile(app.settings.player.netsim ?? 0);
+    const la = prof ? wrapLink(rawA, prof) : rawA;
     const p = app.settings.player;
     const a = this.newHost(true, p.suit), b = this.newHost(false, p.suit2);
     a.partner = { name: "Player 2", suit: p.suit2 };
@@ -211,6 +225,8 @@ export class Lobby {
           if (clean) host.rules = { ...host.rules, ...clean };
         }
         host.partner = { name: partner.name, suit: partner.suit };
+        const prof = netsimProfile(app.settings.player.netsim ?? 0);
+        if (prof) link = wrapLink(link, prof);
         host.attach(link);
         if (hosting) {
           wait.status = `${partner.name} joined. Start when you're both ready`;

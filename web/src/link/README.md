@@ -9,6 +9,8 @@ Everything between a running game and its partner: the mailbox, the protocol, co
 | `protocol.ts` | The wire protocol: reliable messages (HELO and the rest, checked), fast messages, and `localPair(delay)` for couch and tests ([docs/link-protocol.md](../../../docs/link-protocol.md)) |
 | `rtc.ts` | Online: room codes meet on ntfy.sh, then WebRTC between the browsers |
 | `predict.ts` | The partner drawn where they are by now: the game's movement run on from their presence (D65; rollback is #11) |
+| `playout.ts` | Adaptive jitter buffer for partner presence and enemy snapshots (80th-percentile jitter, 100 ms cap, rebase on hitch; #13) |
+| `netsim.ts` | Seeded simulated internet (delay, gamma jitter, Gilbert-Elliott burst loss, spikes, reordering, outages) for tests and browser debug lag sim (#13) |
 | `progress.ts` | Shared progression: items and abilities as a union (M2, D26) |
 | `world.ts` | The shared world: events, scenes seen, map, hatches (D43) |
 | `room_blocks.ts`, `never_reform.ts` | A shared room's blocks; blocks that never reform (D42, D45) |

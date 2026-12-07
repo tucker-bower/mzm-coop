@@ -5,6 +5,8 @@ import { checkSave, SAVE_SIZE, SAVE_SLOTS, slotsFor } from "../../web/src/play/s
 import type { Test } from "../test.ts";
 import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp, applyLevel, enemyHealth, LEVELS, CUSTOM } from "../../web/src/settings.ts";
 import { parseReliable, localPair, pump, Fast, PROTOCOL, type Helo } from "../../web/src/link/protocol.ts";
+import { Direction, PROFILES, simPair } from "../../web/src/link/netsim.ts";
+import { Playout, FPS } from "../../web/src/link/playout.ts";
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
@@ -312,6 +314,7 @@ export const tests: Test[] = [
         await new Promise((r) => setTimeout(r, 0));
       }
       assert.match(String((await declined)?.message), /randomizer seed Zebes/);
+      c.close();
       // Same seed, different files (a ROM randomized elsewhere): refused as before.
       const [e, f] = localPair();
       const odd = handshake(e, helo("x", false, "S"), 1000, async () => assert.fail("not a seed difference"));
@@ -1020,6 +1023,77 @@ export const tests: Test[] = [
       for (let i = 0; i < 100; i++) tog.step({ scene: 0, me: bossMe, partner: other, partnerScene: 0, area: 1, door: 2 }, mb, false);
       tog.receive({ t: "pulled", ok: true });
       assert.equal(tog.hold!.until, firstUntil, "second pulled cannot extend hold");
+    },
+  },
+  {
+    name: "netsim (#13): deterministic, simulates loss/jitter/spikes/outages, reliable never drops or reorders",
+    run() {
+      const d1 = new Direction(PROFILES.wifi, 42);
+      const d2 = new Direction(PROFILES.wifi, 42);
+      for (let i = 0; i < 200; i++) assert.deepEqual(d1.fate(i / 60), d2.fate(i / 60));
+      assert.ok(d1.stats.lost > 0, "wifi drops some fast packets");
+
+      const dOut = new Direction(PROFILES.lan, 7);
+      dOut.outages.push([1.0, 2.0]);
+      assert.ok(dOut.fate(0.5).length === 1);
+      assert.equal(dOut.fate(1.5).length, 0);
+      assert.ok(dOut.fate(2.5).length === 1);
+      assert.equal(dOut.stats.outage, 1);
+
+      const [a, b, ctrl] = simPair("wifi", 9);
+      const got: string[] = [];
+      b.onReliable = (m) => { if (m.t === "chat") got.push(m.text); };
+      for (let i = 0; i < 40; i++) {
+        a.sendReliable({ t: "chat", text: `m${i}` });
+        ctrl.step(1 / 60);
+      }
+      for (let i = 0; i < 240; i++) ctrl.step(1 / 60);
+      assert.equal(got.length, 40, "all reliable messages arrived");
+      assert.deepEqual(got, Array.from({ length: 40 }, (_, i) => `m${i}`), "strictly in order");
+    },
+  },
+  {
+    name: "playout (#13): zero delay on clean link, smooths jitter, rebases after a hitch",
+    run() {
+      const p = new Playout();
+      const mk = (seq: number) => ({ seq, roomAge: 0, verdict: 0, scene: 0, raw: new Uint8Array([seq & 0xff]) });
+      for (let f = 1; f <= 30; f++) {
+        const t = f / FPS;
+        p.pushPresence(t, mk(f));
+        const due = p.pop(t);
+        assert.equal(due.presence?.seq, f);
+      }
+      assert.equal(p.delay, 0);
+
+      p.reset();
+      const d = new Direction(PROFILES.playtest, 3);
+      const pending: { at: number; seq: number }[] = [];
+      let delivered = 0;
+      for (let f = 1; f <= 300; f++) {
+        const sent = f / FPS;
+        for (const at of d.fate(sent)) pending.push({ at, seq: f });
+        const now = f / FPS;
+        for (let i = pending.length - 1; i >= 0; i--) {
+          if (pending[i].at <= now) {
+            const ev = pending.splice(i, 1)[0];
+            p.pushPresence(now, mk(ev.seq));
+          }
+        }
+        const due = p.pop(now);
+        if (due.presence) delivered++;
+      }
+      assert.ok(p.delay > 0 && p.delay <= 0.1 + 1e-6, `adaptive delay ${(p.delay * 1000).toFixed(1)} ms`);
+      assert.ok(delivered > 250, `smoothly played ${delivered} frames`);
+
+      const beforePlayed = p.played;
+      for (let f = 301; f <= 360; f++) {
+        const now = (f + 30) / FPS;
+        p.pushPresence(now, mk(f));
+        p.pop(now);
+      }
+      assert.ok(p.played >= 350 && p.played > beforePlayed, `rebased after hitch (played ${p.played})`);
+      const est = p.partnerNow(390 / FPS, 0.03);
+      assert.ok(est !== null && Math.abs(est - 361.8) < 4, `partnerNow estimate ${est}`);
     },
   },
 ];

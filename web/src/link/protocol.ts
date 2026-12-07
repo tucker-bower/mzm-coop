@@ -148,7 +148,8 @@ export function localPair(delay = 0): [Link, Link] {
 
 /** Delivers what a local link has queued. Call once a frame. */
 export function pump(link: Link): void {
-  const l = link as unknown as { inbox?: { wait: number; f: () => void }[] };
+  const l = link as unknown as { inbox?: { wait: number; f: () => void }[]; pump?: () => void };
+  if (l.pump) return l.pump();
   if (!l.inbox) return;
   const due = l.inbox.filter((m) => m.wait-- <= 0);
   l.inbox = l.inbox.filter((m) => m.wait >= 0);
