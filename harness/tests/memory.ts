@@ -17,10 +17,9 @@ export const tests: Test[] = [
       const g = await gameAt();
       const mb = Mailbox.of(g);
       g.runFrame(0);
-      // Paint what we don't use (the gap after the mailbox, and after module state) with a canary.
+      // Paint the free EWRAM tail after the mailbox with a canary (gCoopState moved to COOP_EXT_RAM, #41).
       const spans: [number, number][] = [
-        [mb.layout.mailbox + mb.layout.linkSize, G.COOP_STATE],
-        [G.COOP_RAM_END, EWRAM_END],
+        [mb.layout.mailbox + mb.layout.linkSize, EWRAM_END],
       ];
       const canary = (a: number) => (a * 7 + 0x5a) & 0xff;
       const paint = () => {

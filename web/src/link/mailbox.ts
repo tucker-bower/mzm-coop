@@ -6,7 +6,7 @@ import { COOP_HERE_BOSS, COOP_HERE_SUB_SPRITES, COOP_SELF_BOSS, COOP_SELF_DYING,
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 23;
+export const COOP_VERSION = 24;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -49,6 +49,7 @@ export interface Layout {
   offDeathHold: number;
   offBossEvents: number;
   offSaveBg: number;
+  offPartnerDraw: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -58,6 +59,7 @@ export const FIELDS = [
   "offSuitSelf", "offToGame", "offToHost", "ringSize",
   "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
   "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize", "offDeathHold", "offBossEvents", "offSaveBg",
+  "offPartnerDraw",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -220,23 +222,33 @@ export class Mailbox {
 
   writePartner(bytes: Uint8Array): void {
     this.game.writeBytes(this.base + this.layout.offPartner, bytes.subarray(0, this.layout.samusSize));
+    this.game.write8(this.base + this.layout.offPartnerDraw + 4, 0);
   }
 
-  /** Moves the partner, as drawn and as the module sees them (prediction, D65). */
+  /** Sets where the partner is drawn (prediction/smoothing, D65) without mutating authoritative partner.data (#41). */
   writePartnerPosition(x: number, y: number): void {
-    const b = this.base + this.layout.offPartner;
-    this.game.write16(b + this.layout.offDataX, x & 0xffff);
-    this.game.write16(b + this.layout.offDataY, y & 0xffff);
+    const d = this.base + this.layout.offPartnerDraw;
+    this.game.write16(d, x & 0xffff);
+    this.game.write16(d + 2, y & 0xffff);
+    this.game.write8(d + 4, 1);
   }
 
-  /** Where the partner is, as this game draws them. */
+  /** Where the partner is drawn (predicted draw coords if active, else authoritative partner.data). */
   partnerPosition(): { x: number; y: number } {
+    const d = this.base + this.layout.offPartnerDraw;
+    if (this.game.read8(d + 4)) return { x: this.game.read16(d), y: this.game.read16(d + 2) };
+    return this.partnerAuthoritativePosition();
+  }
+
+  /** Authoritative partner position from their last presence record (never overwritten by prediction). */
+  partnerAuthoritativePosition(): { x: number; y: number } {
     const b = this.base + this.layout.offPartner;
     return { x: this.game.read16(b + this.layout.offDataX), y: this.game.read16(b + this.layout.offDataY) };
   }
 
   clearPartner(): void {
     this.game.write8(this.base + this.layout.offPartner + this.layout.offValid, 0);
+    this.game.write8(this.base + this.layout.offPartnerDraw + 4, 0);
   }
 
   /** Queues a command for the module; it runs at the next safe point in play. */

@@ -66,6 +66,7 @@ const struct CoopHeader gCoopHeader = {
     .offBossHere = OFF(bossHere),
     .offDeathHold = OFF(deathHold),
     .offSaveBg = OFF(saveBg),
+    .offPartnerDraw = OFF(partnerDrawX),
     .offSnapBoss = OFF(snapshot) + __builtin_offsetof(struct CoopSnapshot, boss),
     .bossSize = sizeof(struct CoopBossState),
 };
@@ -74,6 +75,9 @@ _Static_assert(sizeof(struct CoopLink) <= COOP_MAILBOX_MAX, "the mailbox must le
 _Static_assert(sizeof(struct CoopMsg) == 8, "a ring message is 8 bytes");
 /* The host finds each pair by its first field (mailbox.ts): the second follows it. */
 _Static_assert(__builtin_offsetof(struct CoopLink, suitPartner) == __builtin_offsetof(struct CoopLink, suitSelf) + 1, "suitPartner follows suitSelf");
+_Static_assert(__builtin_offsetof(struct CoopLink, partnerDrawY) == __builtin_offsetof(struct CoopLink, partnerDrawX) + 2 &&
+               __builtin_offsetof(struct CoopLink, partnerDrawValid) == __builtin_offsetof(struct CoopLink, partnerDrawX) + 4,
+               "mailbox.ts writes partnerDraw as u16 x, u16 y, u8 valid");
 _Static_assert(__builtin_offsetof(struct CoopRing, head) == 0 && __builtin_offsetof(struct CoopRing, tail) == 1 &&
                __builtin_offsetof(struct CoopRing, msg) == 4, "mailbox.ts reads a ring as head, tail, then messages at 4");
 

@@ -1,10 +1,10 @@
 /* The co-op module's layout: code and its header in unused cartridge space, its RAM
- * after the mailbox in the free tail of EWRAM (coop.h). Game symbols come from syms.ld,
- * generated from the decompilation's ELF by module/build.sh. */
+ * in the extension bank's 0-wait-state RAM (COOP_EXT_RAM + 0x100, after particle frames, #41).
+ * The mailbox stays in EWRAM's free tail (coop.h). Game symbols come from syms.ld. */
 INCLUDE syms.ld
 MEMORY {
     rom (rx) : ORIGIN = 0x08C00000, LENGTH = 1M
-    ram (rw) : ORIGIN = 0x0203FDC0, LENGTH = 0x240 /* COOP_MAILBOX + COOP_MAILBOX_MAX */
+    ram (rw) : ORIGIN = 0x01040100, LENGTH = 0x3FF00 /* COOP_EXT_RAM + 0x100..0x40000 */
 }
 SECTIONS {
     .text : {

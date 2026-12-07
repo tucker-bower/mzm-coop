@@ -76,7 +76,8 @@
 /* Rows 16-127 and palettes 8-63 are free for features to come. */
 
 /* The bank's RAM, as the module uses it. */
-#define COOP_EXT_PARTICLE_FRAMES (COOP_EXT_RAM + 0x0) /* u32 frame, u32 effect, per particle slot (16) */
+#define COOP_EXT_PARTICLE_FRAMES (COOP_EXT_RAM + 0x0) /* u32 frame, u32 effect, per particle slot (16 = 128 B) */
+/* COOP_EXT_RAM + 0x100..0x40000 (~255.75 KB): module .bss (gCoopState, boss HP rows, M5 rollback state, #41). */
 
 #define EXT_ADDR(off) (COOP_EXT_BASE + (off))
 #define EXT16(off) (*(vu16*) EXT_ADDR(off))

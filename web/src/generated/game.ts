@@ -419,7 +419,7 @@ export const VISITED_MINIMAP_TILES = 33780736;
 export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
-export const COOP_STATE = 0x203fdc0;
+export const COOP_STATE = 0x1040100;
 export const COOP_STATE_SIZE = 312;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x203ffe0;
+export const COOP_RAM_END = 0x1040320;

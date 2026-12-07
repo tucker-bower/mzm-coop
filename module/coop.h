@@ -20,12 +20,12 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 23
+#define COOP_VERSION 24
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
- * space"). The mailbox takes up to COOP_MAILBOX_MAX bytes; the module's RAM follows. */
+ * space"). The mailbox lives here; module .bss lives in COOP_EXT_RAM (#41). */
 #define COOP_MAILBOX 0x0203F300
-#define COOP_MAILBOX_MAX 0xAC0
+#define COOP_MAILBOX_MAX 0xD00
 
 /* A suit colour recolours Samus's warm armour colours, and only those (the visor, greys
  * and outlines stay): the gold ramp by the low nibble, the red ramp by the high one.
@@ -206,6 +206,10 @@ struct CoopLink {
     u8 bossTarget;       /* an authority's: whose Samus its boss goes for (as CoopBossState), by the module */
     u8 deathHold;        /* COOP_DEATH_*, by the host each frame */
     u16 saveBg[8];       /* the saver's gBg0-3 X and Y, by the host with COOP_CMD_SAVE (save.c) */
+    u16 partnerDrawX;    /* predicted/smoothed draw coords (partnerDrawValid != 0); leaves partner.data authoritative (#41) */
+    u16 partnerDrawY;
+    u8 partnerDrawValid;
+    u8 padDraw[3];
     struct CoopRing toGame;
     struct CoopRing toHost;
     struct CoopSamus self;    /* written by the module, read by the host */
@@ -255,6 +259,7 @@ struct CoopHeader {
     u16 offDeathHold;
     u16 offBossEvents;
     u16 offSaveBg;
+    u16 offPartnerDraw;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

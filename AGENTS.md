@@ -45,7 +45,7 @@ Git and PRs hold the history, so don't write session logs. Replace what's out of
 2. **Design bigger work.** For a new feature or anything hard to reverse, write a one-page `docs/design/<name>.md` with 2–3 options, a recommendation, risks and **testable acceptance criteria**. Bug fixes and small features need no design.
 3. **Build autonomously** on a branch named `coop-<short-name>`.
 4. **Open a PR** using the template below, with a `Fixes #n` line per issue.
-5. **Cut a release** after each milestone or cohesive fix batch: bump `package.json` version, prepend `CHANGELOG.md`, push a `vX.Y.Z` tag, and create a GitHub Release (`gh release create`). Pushing to `main` deploys the **dev preview** (`/mzm-coop/dev/`); pushing a `v*` tag promotes that release to the **live site** (`/mzm-coop/`) (D67).
+5. **Cut a release** after each milestone or cohesive fix batch: bump `package.json` version, prepend technical & player details to `CHANGELOG.md`, push a `vX.Y.Z` tag, and create a GitHub Release (`gh release create`). **GitHub Release notes are for non-technical players**: keep them concise and high-level ("Fixed a bug where...", "You can now..."), saving implementation details for `CHANGELOG.md`. Pushing to `main` deploys the **dev preview** (`/mzm-coop/dev/`); pushing a `v*` tag promotes that release to the **live site** (`/mzm-coop/`) (D67).
 6. **Playtest** at bigger releases: links to prod/dev, with a short sheet of what to try.
 
 ## Decisions

@@ -54,7 +54,8 @@ export const tests: Test[] = [
       needRom();
       const l = readLayout(coopRom())!;
       assert.equal(l.version, COOP_VERSION);
-      assert.ok(l.mailbox + l.linkSize <= G.COOP_STATE, "the mailbox ends before the module's RAM");
+      assert.ok(l.mailbox + l.linkSize <= 0x02040000, "the mailbox stays inside EWRAM's tail");
+      assert.ok(G.COOP_STATE >= 0x01040100 && G.COOP_RAM_END <= 0x01080000, "module RAM lives in COOP_EXT_RAM (#41)");
       // Every offset is inside the struct, and none is left at zero by a header/TS mismatch.
       const inSamus = new Set(["offValid", "offArea", "offRoom", "offPalette", "offData", "offPhysics", "offDataX", "offDataY", "offCamX", "offCamY"]);
       for (const f of FIELDS) {

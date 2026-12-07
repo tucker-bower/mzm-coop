@@ -140,8 +140,10 @@ void CoopDrawPartner(void) {
         return;
     }
 
-    x = (s16) (SUB_PIXEL_TO_PIXEL(p->data.xPosition) - SUB_PIXEL_TO_PIXEL(gBg1XPosition));
-    y = (s16) (SUB_PIXEL_TO_PIXEL(p->data.yPosition) - SUB_PIXEL_TO_PIXEL(gBg1YPosition) + SUB_PIXEL_TO_PIXEL(EIGHTH_BLOCK_SIZE));
+    u16 px = l->partnerDrawValid ? l->partnerDrawX : p->data.xPosition;
+    u16 py = l->partnerDrawValid ? l->partnerDrawY : p->data.yPosition;
+    x = (s16) (SUB_PIXEL_TO_PIXEL(px) - SUB_PIXEL_TO_PIXEL(gBg1XPosition));
+    y = (s16) (SUB_PIXEL_TO_PIXEL(py) - SUB_PIXEL_TO_PIXEL(gBg1YPosition) + SUB_PIXEL_TO_PIXEL(EIGHTH_BLOCK_SIZE));
     if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
         return;
     }

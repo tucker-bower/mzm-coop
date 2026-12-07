@@ -15,6 +15,11 @@ async function drawnError(predict: boolean, delay: number) {
     for (let i = 0; i < frames; i++) {
       step(0, keys);
       const drawn = a.mailbox.partnerPosition(), at = b.self();
+      if (predict && a.partnerPresence) {
+        const auth = a.mailbox.partnerAuthoritativePosition();
+        assert.equal(auth.x, a.partnerPresence.x, "prediction must not mutate authoritative partner.data.x (#41)");
+        assert.equal(auth.y, a.partnerPresence.y, "prediction must not mutate authoritative partner.data.y (#41)");
+      }
       const err = Math.hypot(drawn.x - at.x, drawn.y - at.y);
       sum += err;
       n++;
