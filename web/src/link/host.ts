@@ -102,6 +102,7 @@ export class CoopHost {
   private partnerButtons = new Uint16Array(G.COOP_INPUT_HIST);
   private partnerButtonSeq = new Int32Array(G.COOP_INPUT_HIST).fill(-1);
   private latestButtonSeq = -1;
+  private buttonAge = 0;
 
   constructor(game: Game, rules: Values, senior = true) {
     this.game = game;
@@ -149,6 +150,7 @@ export class CoopHost {
     this.partnerButtons.fill(0);
     this.partnerButtonSeq.fill(-1);
     this.latestButtonSeq = -1;
+    this.buttonAge = 0;
     this.enemies.newLink();
     this.together.newLink();
     this.jointSave.newLink();
@@ -205,7 +207,10 @@ export class CoopHost {
           this.partnerButtonSeq[slot] = s;
         }
       }
-      if (frame > this.latestButtonSeq) this.latestButtonSeq = frame;
+      if (frame > this.latestButtonSeq) {
+        this.latestButtonSeq = frame;
+        this.buttonAge = 0;
+      }
       const rawSamus = d.subarray(PRES_HEAD, tailOff);
       if (this.usePlayout) {
         this.playout.pushPresence(this.frames / FPS, { seq: frame, roomAge, verdict, scene, raw: rawSamus.slice() });
@@ -249,6 +254,7 @@ export class CoopHost {
     if (!held) this.game.runFrame(keys);
     this.frames++;
     this.partnerAge++;
+    this.buttonAge++;
     if (!this.mailbox.ready) return;
     if (!held) {
       const events = this.mailbox.events();
@@ -415,11 +421,10 @@ export class CoopHost {
     else this.prediction.reset();
   }
 
-  /** Active partner body mode for this frame. */
+  /** Active partner body mode for this frame (#10/#11): rollback when predict is on, live body when off. */
   private activeBodyMode(): number {
     if (this.partnerBodyMode !== "auto") return this.partnerBodyMode;
-    // #10: run the real second Samus locally / on low-latency links; #11 upgrades high-RTT to rollback.
-    return !this.predict || this.rttFrames <= 2 ? G.COOP_BODY_LIVE : G.COOP_BODY_OFF;
+    return this.predict ? G.COOP_BODY_ROLLBACK : G.COOP_BODY_LIVE;
   }
 
   /** Publishes the partner's button ring & simulation target to the mailbox (partner_body.c). */
@@ -431,7 +436,8 @@ export class CoopHost {
     }
     const authSeq = this.playedSeq;
     const latestSeq = mode === G.COOP_BODY_ROLLBACK ? Math.max(authSeq, this.latestButtonSeq) : authSeq;
-    const ahead = mode === G.COOP_BODY_ROLLBACK ? Math.max(0, Math.min(12, this.lead())) : 0;
+    // Buttons bypass playout, so rollback lead is half-RTT + buttonAge (no double-counted playout delay).
+    const ahead = mode === G.COOP_BODY_ROLLBACK ? Math.max(0, Math.min(16, Math.round(this.rttFrames / 2) + this.buttonAge)) : 0;
     const targetSeq = latestSeq + ahead;
     const buttons = new Uint16Array(G.COOP_INPUT_HIST);
     let confirmedMask = 0;
@@ -441,7 +447,7 @@ export class CoopHost {
       const slot = s & (G.COOP_INPUT_HIST - 1);
       if (s <= latestSeq && this.partnerButtonSeq[slot] === s) {
         buttons[slot] = this.partnerButtons[slot];
-        confirmedMask |= 1 << slot;
+        confirmedMask = (confirmedMask | (1 << slot)) >>> 0;
       } else {
         buttons[slot] = lastHeld;
       }

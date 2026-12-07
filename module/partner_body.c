@@ -29,8 +29,8 @@
 #include "temp_globals.h"
 
 #define COOP_BODY_RING 32       /* power of two: 32-frame rollback snapshot ring */
-#define COOP_BODY_MAX_STEPS 16  /* cap simulation steps per frame */
-#define COOP_BODY_EASE_SNAP 128 /* sub-pixels (2 blocks): snap visual ease above this */
+#define COOP_BODY_MAX_STEPS 24  /* cap simulation steps per frame */
+#define COOP_BODY_EASE_SNAP 256 /* sub-pixels (4 blocks): snap visual ease above this (doors/warps) */
 #define COOP_BODY_IDLE_DRIFT 8  /* sub-pixels (2 px): gently reseed if idle & off by >= 2 px */
 
 struct CoopSamusSnap {
@@ -484,8 +484,8 @@ void CoopPartnerBodyFrame(void) {
     if (targetSeq < authSeq) {
         targetSeq = authSeq;
     }
-    if (targetSeq > authSeq + 15) {
-        targetSeq = authSeq + 15;
+    if (targetSeq > authSeq + 24) {
+        targetSeq = authSeq + 24;
     }
     snapSubPx = (u32) (pi->snapPx ? pi->snapPx : 48) * 4;
     oldX = sBody.cur.data.xPosition;
@@ -503,67 +503,72 @@ void CoopPartnerBodyFrame(void) {
         sBody.easeX = 0;
         sBody.easeY = 0;
         hadVisual = FALSE;
-    } else if (authSeq != sBody.lastAuthSeq) {
-        /* A new authoritative presence arrived: p->data is partner's state entering authSeq (after authSeq - 1). */
-        u32 checkSeq = authSeq - 1;
-        const struct CoopBodyHist* h = &sBody.hist[checkSeq & (COOP_BODY_RING - 1)];
-        boolu32 needReseed = FALSE;
-        sBody.lastAuthSeq = authSeq;
+    } else {
+        /* 1. Rollback check (#11): rewind before drift check if any newly confirmed button differed. */
+        if (pi->mode == COOP_BODY_ROLLBACK && pi->latestSeq > 0 && sBody.seq >= sBody.lastAuthSeq) {
+            u32 from = sBody.seq > (COOP_INPUT_HIST - 2) ? sBody.seq - (COOP_INPUT_HIST - 2) : 1;
+            u32 upTo = pi->latestSeq < sBody.seq ? pi->latestSeq : sBody.seq;
+            u32 f;
+            for (f = from; f <= upTo; f++) {
+                u32 slot = f & (COOP_INPUT_HIST - 1);
+                if (!(pi->confirmedMask & (1u << slot))) {
+                    continue;
+                }
+                const struct CoopBodyHist* curH = &sBody.hist[f & (COOP_BODY_RING - 1)];
+                if (curH->valid && curH->seq == f && curH->usedButtons != (pi->buttons[slot] & KEY_MASK)) {
+                    const struct CoopBodyHist* prevH = &sBody.hist[(f - 1) & (COOP_BODY_RING - 1)];
+                    if (prevH->valid && prevH->seq == f - 1) {
+                        CoopCopy32(&sBody.cur, &prevH->snap, sizeof(sBody.cur));
+                        sBody.seq = f - 1;
+                        pi->rollbacks++;
+                        rewound = TRUE;
+                        break;
+                    }
+                }
+            }
+        }
 
-        if (!h->valid || h->seq != checkSeq) {
-            needReseed = TRUE;
-        } else {
-            s32 dx = (s32) h->snap.data.xPosition - (s32) p->data.xPosition;
-            s32 dy = (s32) h->snap.data.yPosition - (s32) p->data.yPosition;
-            if (dx < 0) dx = -dx;
-            if (dy < 0) dy = -dy;
+        /* 2. Drift / external-force check when a new authoritative presence arrives. */
+        if (authSeq != sBody.lastAuthSeq) {
+            u32 checkSeq = authSeq - 1;
+            const struct CoopBodyHist* h;
+            boolu32 needReseed = FALSE;
+            sBody.lastAuthSeq = authSeq;
 
-            if ((u32) dx > snapSubPx || (u32) dy > snapSubPx) {
+            /* If packets were dropped in LIVE mode, step through checkSeq first using the redundant button tail. */
+            if (checkSeq > sBody.seq && checkSeq - sBody.seq <= COOP_BODY_MAX_STEPS) {
+                RunSteps(p, pi, checkSeq);
+            }
+            h = &sBody.hist[checkSeq & (COOP_BODY_RING - 1)];
+
+            if (!h->valid || h->seq != checkSeq) {
                 needReseed = TRUE;
-            } else if (ExternalForcePose(p->data.pose) && h->snap.data.pose != p->data.pose) {
-                needReseed = TRUE;
-            } else if (p->data.xVelocity == 0 && p->data.yVelocity == 0 &&
-                       h->snap.data.xVelocity == 0 && h->snap.data.yVelocity == 0 &&
-                       (pi->buttons[authSeq & (COOP_INPUT_HIST - 1)] & KEY_MASK) == 0) {
-                if (++sBody.idleFrames >= 8 && (dx >= COOP_BODY_IDLE_DRIFT || dy >= COOP_BODY_IDLE_DRIFT)) {
+            } else if (!rewound || checkSeq <= sBody.seq) {
+                s32 dx = (s32) h->snap.data.xPosition - (s32) p->data.xPosition;
+                s32 dy = (s32) h->snap.data.yPosition - (s32) p->data.yPosition;
+                if (dx < 0) dx = -dx;
+                if (dy < 0) dy = -dy;
+
+                if ((u32) dx > snapSubPx || (u32) dy > snapSubPx) {
                     needReseed = TRUE;
+                } else if (ExternalForcePose(p->data.pose) && h->snap.data.pose != p->data.pose) {
+                    needReseed = TRUE;
+                } else if (p->data.xVelocity == 0 && p->data.yVelocity == 0 &&
+                           h->snap.data.xVelocity == 0 && h->snap.data.yVelocity == 0 &&
+                           (pi->buttons[authSeq & (COOP_INPUT_HIST - 1)] & KEY_MASK) == 0) {
+                    if (++sBody.idleFrames >= 8 && (dx >= COOP_BODY_IDLE_DRIFT || dy >= COOP_BODY_IDLE_DRIFT)) {
+                        needReseed = TRUE;
+                    }
+                } else {
+                    sBody.idleFrames = 0;
                 }
-            } else {
-                sBody.idleFrames = 0;
             }
-        }
 
-        if (needReseed) {
-            u16 prevBtn = pi->buttons[(authSeq - 1) & (COOP_INPUT_HIST - 1)] & KEY_MASK;
-            SeedBodyFromPartner(p, authSeq - 1, prevBtn);
-            pi->snaps++;
-            rewound = TRUE;
-        }
-    }
-
-    /* Rollback check (#11): if any confirmed button for an already-simulated frame differs, rewind. */
-    if (pi->mode == COOP_BODY_ROLLBACK && pi->latestSeq >= authSeq && sBody.seq >= authSeq) {
-        u32 from = sBody.seq > (COOP_INPUT_HIST - 1) ? sBody.seq - (COOP_INPUT_HIST - 1) : 1;
-        u32 upTo = pi->latestSeq < sBody.seq ? pi->latestSeq : sBody.seq;
-        u32 f;
-        if (from < authSeq) {
-            from = authSeq;
-        }
-        for (f = from; f <= upTo; f++) {
-            u32 slot = f & (COOP_INPUT_HIST - 1);
-            if (!(pi->confirmedMask & (1u << slot))) {
-                continue;
-            }
-            const struct CoopBodyHist* curH = &sBody.hist[f & (COOP_BODY_RING - 1)];
-            if (curH->valid && curH->seq == f && curH->usedButtons != (pi->buttons[slot] & KEY_MASK)) {
-                const struct CoopBodyHist* prevH = &sBody.hist[(f - 1) & (COOP_BODY_RING - 1)];
-                if (prevH->valid && prevH->seq == f - 1) {
-                    CoopCopy32(&sBody.cur, &prevH->snap, sizeof(sBody.cur));
-                    sBody.seq = f - 1;
-                    pi->rollbacks++;
-                    rewound = TRUE;
-                    break;
-                }
+            if (needReseed) {
+                u16 prevBtn = pi->buttons[(authSeq - 1) & (COOP_INPUT_HIST - 1)] & KEY_MASK;
+                SeedBodyFromPartner(p, authSeq - 1, prevBtn);
+                pi->snaps++;
+                rewound = TRUE;
             }
         }
     }

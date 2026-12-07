@@ -167,7 +167,7 @@ struct CoopSamus {
 };
 
 /* Partner button stream & body simulation control/outputs (partner_body.c, #10/#11). */
-#define COOP_INPUT_HIST 16 /* power of two: ring of partner GBA buttons indexed by (seq & 15) */
+#define COOP_INPUT_HIST 32 /* power of two: ring of partner GBA buttons indexed by (seq & 31) */
 #define COOP_BODY_OFF 0
 #define COOP_BODY_LIVE 1     /* #10: simulate up to latest confirmed seq */
 #define COOP_BODY_ROLLBACK 2 /* #11: predict ahead to targetSeq and rewind on misprediction */
@@ -176,8 +176,8 @@ struct CoopPartnerInput {
     u32 authSeq;       /* seq of the presence record currently in l->partner */
     u32 latestSeq;     /* newest confirmed partner button seq */
     u32 targetSeq;     /* target seq to simulate partner body through */
-    u16 buttons[COOP_INPUT_HIST]; /* GBA keypad mask at seq (seq & 15) */
-    u16 confirmedMask; /* bit (seq & 15): 1 = confirmed from wire, 0 = predicted */
+    u32 confirmedMask; /* bit (seq & 31): 1 = confirmed from wire, 0 = predicted */
+    u16 buttons[COOP_INPUT_HIST]; /* GBA keypad mask at seq (seq & 31) */
     u8 mode;           /* COOP_BODY_* */
     u8 snapPx;         /* drift snap threshold in pixels (0 -> default 48 px) */
     u16 bodyX;         /* output: partner body drawn xPosition (sub-pixels) */
@@ -186,7 +186,6 @@ struct CoopPartnerInput {
     u8 bodyActive;     /* output: 1 if partner body drove CoopDrawPartner this frame */
     u16 rollbacks;     /* output: rollback rewind count (#11) */
     u16 snaps;         /* output: drift/external-pose reseed count (#10/#11) */
-    u16 pad;
 };
 
 /* A boss fight's state outside its sprites (bosses.c): the authority's, sent with its

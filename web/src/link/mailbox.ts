@@ -251,7 +251,7 @@ export class Mailbox {
     for (let i = 0; i < G.COOP_INPUT_HIST; i++) {
       this.game.write16(p + G.PI_BUTTONS + i * 2, buttons[i] & 0x3ff);
     }
-    this.game.write16(p + G.PI_CONFIRMED_MASK, confirmedMask & 0xffff);
+    this.game.write32(p + G.PI_CONFIRMED_MASK, confirmedMask >>> 0);
     this.game.write8(p + G.PI_MODE, mode & 0xff);
     this.game.write8(p + G.PI_SNAP_PX, snapPx & 0xff);
   }

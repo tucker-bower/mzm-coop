@@ -287,3 +287,12 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
   - **Prod (`/`):** built from the latest `v*` release tag (`0.1.1`, `0.1.2`, …).
   - **Dev (`/dev/`):** built from `main` on every push (`<ver>-dev.<sha>`).
 - **Releases:** single version source of truth in `package.json` (injected as `__APP_VERSION__`), player-facing notes in `CHANGELOG.md`, and a GitHub Release per `v*` tag with linked issues and a short playtest sheet. PRs run typecheck, all ROM-free tests (`npm run test:ci`), and a web build without deploying.
+
+**D68: M5 partner body & rollback with free-cycles emulator window** (agent-default implementing Tucker's D65-reconsidered, 2026-12-07; #10, #11, #13, #41)
+- **What:**
+  1. Module `.bss` moved from EWRAM tail to 0-wait-state `COOP_EXT_RAM + 0x100` (~255.75 KB free), and `CoopLink.partnerDrawX/Y/Valid` decoupled drawing from authoritative `partner.data` (#41).
+  2. Adaptive `Playout` jitter buffer (80th-percentile jitter, 100 ms cap, 0.3 s hitch rebase) and seeded `netsim` profiles (`lan`, `country`, `playtest`, `wifi`, etc.) with browser `?netsim=` / *Simulate lag* debug setting (#13).
+  3. `module/partner_body.c` runs MZM's own `SamusUpdate()`, read-only collisions (skipping screw/speedboost block mutation), and `SamusUpdateGraphicsOam()` / `SamusUpdatePalette()` on an isolated copy of Samus's state in `COOP_EXT_RAM`, driven by an 8-frame redundant GBA button tail appended to `Fast.PRES` (`PROTOCOL = 13`, `COOP_VERSION = 25`), isolating audio via `gSoundQueue` + track header save/restore (#10).
+  4. 32-frame snapshot ring + 32-entry button ring rewinds and re-runs up to 16 frames ahead (`COOP_BODY_ROLLBACK` when *Partner ahead* is on, `COOP_BODY_LIVE` when off, D65 `predict.ts` as fallback during non-simulatable poses/doors), with 5/8 visual ease-out up to 4 blocks (#11).
+  5. `COOP_EXT_H_FREE` (`patches/mgba.patch`, `COOP_EXT_VERSION = 5`) suspends GBA cycle/event charging (capped at 500k cycles) during partner-body simulation and rollback re-runs so Kraid boss fight timing and slowdowns are untouched.
+- **Measured:** bit-exact 0 sub-pixel / 0 pose-mismatch locally (#10); 2.4–4.2× lower drawn error than D65 across `country`, `playtest`, `transatlantic`, `wifi`, and 100/200/300 ms RTT + 2% burst loss with 0 drift snaps and smoother max per-frame steps (#11).

@@ -2,12 +2,13 @@
 // is run ahead from their last presence by the game's own movement.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, Key } from "../lib.ts";
+import { needRom, linkedPair, Key, G } from "../lib.ts";
 
 /** B runs and jumps about while A stands; how far, on average, A draws B from where B is. */
 async function drawnError(predict: boolean, delay: number) {
   const { a, b, run, step, done } = await linkedPair(undefined, undefined, delay);
   a.predict = b.predict = predict;
+  a.partnerBodyMode = b.partnerBodyMode = G.COOP_BODY_OFF; // exercises the D65 prediction fallback directly
   run(130); // a few pings, for the round trip
   const moves: [number, number][] = [[40, Key.Right], [25, Key.Right | Key.A], [30, Key.Left], [20, Key.Left | Key.A], [30, 0], [30, Key.Right]];
   let sum = 0, n = 0, max = 0;
