@@ -534,8 +534,9 @@ void CoopBossesFrame(void) {
  * code in the guest's game; here we take the damage off. A kill goes through the game's
  * ProjectileDealDamage, so the boss plays its own death. */
 void CoopApplyBossHit(struct SpriteData* s, u32 damage, boolu32 killed) {
-    if (s->health == 0 || (s->properties & SP_DESTROYED)) {
-        return; /* already dying here */
+    if (s->health == 0 || (s->properties & SP_DESTROYED) ||
+        (!(s->properties & SP_SECONDARY_SPRITE) && s->spriteId == PSPRITE_MOTHER_BRAIN)) {
+        return; /* already dying here, or Mother Brain's projectile-immune primary body (#15) */
     }
     if (killed || damage >= s->health) {
         ProjectileDealDamage(s, s->health);

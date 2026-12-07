@@ -238,6 +238,7 @@ export const EVENT_ESCAPED_ZEBES = 65;
 export const EVENT_FULLY_POWERED_SUIT_OBTAINED = 67;
 export const EVENT_GRAVITY_SUIT_OBTAINED = 23;
 export const EVENT_HARD = 2;
+export const EVENT_IMAGO_COCOON_KILLED = 34;
 export const EVENT_IMAGO_KILLED = 35;
 export const EVENT_KRAID_KILLED = 30;
 export const EVENT_MECHA_RIDLEY_KILLED = 74;

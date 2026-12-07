@@ -185,6 +185,11 @@ static void ReportHits(void) {
         flags = c->flags & COOP_SLOT_SECONDARY ? COOP_HIT_SECONDARY : 0;
         damage = 0;
         if (same && (s->health < c->health || s->freezeTimer > c->freeze)) {
+            /* Mother Brain's primary sprite is always projectile-immune (only her secondary glass
+             * and eye take hits) and drops its own HP to 1 on death; never report it as a hit (#15). */
+            if (!(s->properties & SP_SECONDARY_SPRITE) && s->spriteId == PSPRITE_MOTHER_BRAIN) {
+                continue;
+            }
             if (s->health < c->health) {
                 damage = c->health - s->health;
                 if (s->health == 0 || (s->properties & SP_DESTROYED)) {
@@ -329,7 +334,9 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
             }
             c->flags &= ~COOP_SLOT_DYING;
         }
-        if (theirs && CoopBossSlot(snap->sprite, i) && (a->health == 0 || (a->properties & SP_DESTROYED)) &&
+        /* Only trigger DieHere when the authority's sprite actually died (SP_DESTROYED), not
+         * when a part starts at 0 HP before waking up (Mother Brain's eye inside her glass, #15). */
+        if (theirs && CoopBossSlot(snap->sprite, i) && (a->properties & SP_DESTROYED) &&
             (s->status & SPRITE_STATUS_EXISTS) && s->spriteId == a->spriteId && Kind(s) == Kind(a) && s->health != 0 &&
             !(s->properties & SP_DESTROYED)) {
             DieHere(s, c); /* it died there: it dies here, its own way */
