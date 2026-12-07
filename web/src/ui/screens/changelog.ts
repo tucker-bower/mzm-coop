@@ -1,0 +1,57 @@
+// Player-facing release highlights shown in Help -> What's new (#19).
+// Keep entries concise and non-technical; technical details live in CHANGELOG.md.
+export interface ReleaseNote {
+  version: string;
+  date: string;
+  items: string[];
+}
+
+export const WHATS_NEW: ReleaseNote[] = [
+  {
+    version: "0.3.0",
+    date: "2026-12-07",
+    items: [
+      "Zero Suit and Chozodia together: tripping a laser or pirate alarm alerts both players, security gates lock and clear together, and Ruins Test cutscenes play for both.",
+      "Abilities found while your partner is suitless now arrive automatically once the Fully Powered Suit returns.",
+      "Every boss is now verified start-to-finish together, fixing two Mother Brain bugs (instant eye kill and a freeze before the escape).",
+      "Fixed Kraid's body still appearing in his room after defeat, and guarded L-warp against elevators, morph tunnels, and suit mismatches.",
+      "Enemies and flying bosses now move smoothly ahead on higher-latency online links, and Help now includes this What's new page.",
+    ],
+  },
+  {
+    version: "0.2.0",
+    date: "2026-12-07",
+    items: [
+      "Smoother online play: your partner now runs MZM's real movement and animations locally with rollback, cutting lag drift 2-4x on slower connections.",
+      "Added an adaptive jitter buffer for steadier movement on Wi-Fi, plus a Simulate lag option in settings for testing.",
+    ],
+  },
+  {
+    version: "0.1.2",
+    date: "2026-12-06",
+    items: [
+      "Fixed randomizer ability-swap softlocks and infinite item respawns.",
+      "Hardened online messages, joint saves across room transitions, and the F9 bug-report relay.",
+      "Added third-party open-source license notices.",
+    ],
+  },
+  {
+    version: "0.1.1",
+    date: "2026-12-06",
+    items: [
+      "Fixed online rooms dropping after 25 seconds, freezing Rippers and Metroids as a guest, and boss doors unlocking early.",
+      "Enabled Saving refills partner by default and fixed several save, gamepad, and couch audio issues.",
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-12-06",
+    items: [
+      "First release: online and couch co-op in the browser, shared items, enemies, bosses, escapes, revives, joint saves, warp-to-partner, and built-in randomizer.",
+    ],
+  },
+];
+
+export function formatWhatsNew(): string {
+  return WHATS_NEW.map((r) => `v${r.version} (${r.date})\n${r.items.map((it) => `- ${it}`).join("\n")}`).join("\n");
+}

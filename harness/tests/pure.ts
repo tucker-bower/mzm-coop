@@ -7,6 +7,7 @@ import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step
 import { parseReliable, localPair, pump, Fast, PROTOCOL, type Helo } from "../../web/src/link/protocol.ts";
 import { Direction, PROFILES, simPair } from "../../web/src/link/netsim.ts";
 import { Playout, FPS } from "../../web/src/link/playout.ts";
+import { WHATS_NEW, formatWhatsNew } from "../../web/src/ui/screens/changelog.ts";
 import { recolor, type RingMsg } from "../../web/src/link/mailbox.ts";
 import { suitsFor, SUIT_COLOURS } from "../../web/src/settings.ts";
 import { Progress } from "../../web/src/link/progress.ts";
@@ -1094,6 +1095,20 @@ export const tests: Test[] = [
       assert.ok(p.played >= 350 && p.played > beforePlayed, `rebased after hitch (played ${p.played})`);
       const est = p.partnerNow(390 / FPS, 0.03);
       assert.ok(est !== null && Math.abs(est - 361.8) < 4, `partnerNow estimate ${est}`);
+    },
+  },
+  {
+    name: "changelog (#19): What's new includes current package.json version and formats cleanly",
+    run() {
+      const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
+      assert.ok(WHATS_NEW.some((r) => r.version === pkg.version), `WHATS_NEW missing ${pkg.version}`);
+      for (const r of WHATS_NEW) {
+        assert.match(r.version, /^\d+\.\d+\.\d+$/);
+        assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);
+        assert.ok(r.items.length > 0);
+      }
+      const txt = formatWhatsNew();
+      assert.ok(txt.includes(`v${pkg.version} (`));
     },
   },
 ];

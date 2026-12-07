@@ -7,6 +7,30 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
+M6 Complete — Zero Suit & Chozodia co-op, every boss beaten to completion, soft-lock audit & fixes, guest enemy extrapolation, Kraid dead-room fix, and in-app What's new (#8, #12, #15, #16, #17, #19):
+- **Zero Suit section & Chozodia co-op (#16, D69):**
+  - Shared ship-wide Chozodia stealth alarm (`gAlarmTimer` carried in `CoopSamus.alarmHalf` with zero wire growth; 30-frame start floor & 60-frame refresh hysteresis prevent latency ping-pong; `COOP_VERSION = 26`).
+  - Buffered `COOP_CMD_ABILITIES` in `gCoopState.pendingAbilities` while `SUIT_SUITLESS` and automatically applied once the suit returns (`module/progress.c`).
+  - Shared `CUTSCENE_BEFORE_RUINS_TEST` (`ON_THE_WAY`) and `CUTSCENE_GETTING_FULLY_POWERED` (`IN_ROOM`) in `web/src/link/together.ts`.
+  - Refused cross-suit L-warp (`SUIT_SUITLESS` vs suited) in `module/world.c` `Reachable()`.
+  - Added design doc (`docs/design/zero-suit.md`) and 5 harness tests (`harness/tests/zero_suit.ts`).
+- **Every boss beaten together & Mother Brain fixes (#15, D70):**
+  - Fixed Mother Brain one-shot eye bug (`module/enemies.c`): `ApplySnapshot` now requires `SP_DESTROYED` (not `health == 0`) before calling `DieHere()`, preventing false destruction of Mother Brain's unopened eye when the guest shatters the glass 1 frame ahead of the authority.
+  - Fixed Mother Brain post-death softlock: ignored projectile-immune primary `PSPRITE_MOTHER_BRAIN` (which drops its own HP to 1 on death) in `ReportHits` and `CoopApplyBossHit` so it is never forced into unhandled pose `0x62`.
+  - Added `harness/tests/bosses_all.ts` proving full victory & continuation for Mother Brain (glass -> eye -> Zebes escape), Mecha Ridley (cover -> core -> 15 s death -> Chozodia escape), Imago Cocoon (all 6 vines -> floor fall), Imago (kill -> Super Missile -> unlock), and clean re-entry for Ridley, Acid Worm, and Deorem.
+- **Two-player soft-lock audit & fixes (#17):**
+  - Preserved guest's own `gSubSpriteData1.work4` in Imago's room (`3:19`) in `module/bosses.c` so asymmetric Super Missile counts never lock doors.
+  - Refused L-warp while partner is riding an elevator (`SPOSE_USING_AN_ELEVATOR`), grabbed by a Chozo statue, or in an ungrounded 1-block morph/crawl tunnel (`module/world.c`).
+  - Released `Together` pull holds immediately if the partner falls mid-pull (`web/src/link/together.ts`).
+  - Added `docs/design/softlock-audit.md` checklist and 5 harness tests (`harness/tests/softlocks.ts`).
+- **Guest enemy & boss extrapolation (#12):**
+  - Added `CoopLink.enemyLead` (0 on LAN or *Partner ahead* off; `rttFrames/2 + playoutDelay` capped at 8 frames online) and `noinline ExtrapolateSlot()` in `module/enemies.c` with 5/8 ease-out and `gSubSpriteData1` shift for multi-part flying bosses (skipping drops and BG-locked bosses).
+  - Hardened `COOP_EXT_H_FREE` in `patches/mgba.patch` against `cycles >= nextEvent` hangs (saving/restoring `coopFreeNext`, raising `nextEvent`, and always decrementing budget).
+- **Kraid dead-room body fix (#8):** Despawned uninitialized `PSPRITE_KRAID` and hid `DCNT_BG2` when loading Room `1:30` with `EVENT_KRAID_KILLED` (`module/bosses.c`).
+- **In-app What's new (#19):** Added scrollable **What's new** page in Help (`web/src/ui/screens/help.ts`, `web/src/ui/screens/changelog.ts`) backed by a pure test keeping it in sync with `package.json`.
+
 ## [0.2.0] - 2026-12-07
 
 M5 Netplay & Rollback — partner as a real second Samus, 32-frame partner-body rollback, adaptive jitter buffer, and simulated-network test suite (D68):

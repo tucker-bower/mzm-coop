@@ -22,7 +22,7 @@ export class MainMenu implements Screen<MainChoice> {
       { label: "Randomizer", id: "rando", help: "Every item somewhere new: a seed you and your partner share." },
       { label: "Adventure settings", id: "adventure", help: "What is shared and how tough it is. Make and share presets." },
       { label: "Your settings", id: "you", help: "Your name, suit colour, picture, sound and controls." },
-      { label: "Help", id: "help", help: "How to play, the controls, and connection trouble." },
+      { label: "Help", id: "help", help: "How to play, controls, what's new, and connection trouble." },
       { label: "Change ROM", id: "rom", help: "Use a different Zero Mission file, such as one randomized elsewhere." },
     ];
     this.list = new List(items, 160, 74, 160, items.length);

@@ -4,6 +4,7 @@ import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
 import { hints, wrap } from "../widgets.ts";
 import { title, VERSION } from "./common.ts";
+import { formatWhatsNew } from "./changelog.ts";
 
 const HELP: Record<string, string> = {
   "How to play":
@@ -23,23 +24,44 @@ const HELP: Record<string, string> = {
   Online:
     "The host gets a join link to send (or a room code to type in). Play goes directly between you, with no server of ours.\n" +
     "If you can't connect: both of you try another network (a phone's hotspot works), or turn off a VPN. Some workplace and school networks block direct connections.",
+  "What's new": formatWhatsNew(),
   About:
     "Zero Mission Co-op " + VERSION + " (AGPL-3.0, github.com/tucker-bower/mzm-coop). Built on the metroidret decompilation of Metroid Zero Mission, mGBA (MPL-2.0) by endrift, and randomizer data from Archipelago MZM and MZMR (MIT). Third-party notices: /licenses/.\n" +
     "Something wrong? Press F9 while playing, say what happened, and press Enter: the bug report is sent to us (or your mail app opens to send it). " +
     "Your ROM never leaves your browser. Metroid is a trademark of Nintendo; this project is not affiliated with Nintendo. Buy the game.",
 };
 
+interface Line {
+  text: string;
+  ink: "normal" | "hot";
+}
+
+const VISIBLE_ROWS = 10;
+
 export class HelpScreen implements Screen<"done"> {
   private pages = Object.keys(HELP);
   private page = 0;
+  private scroll = 0;
+  private maxScroll = 0;
 
   update(app: App, actions: Action[]): "done" | undefined {
     for (const a of actions) {
       if (a === "back" || a === "ok") return "done";
-      if (a === "right" || a === "pageR") this.page = (this.page + 1) % this.pages.length;
-      if (a === "left" || a === "pageL") this.page = (this.page + this.pages.length - 1) % this.pages.length;
+      if (a === "right" || a === "pageR") {
+        this.page = (this.page + 1) % this.pages.length;
+        this.scroll = 0;
+      }
+      if (a === "left" || a === "pageL") {
+        this.page = (this.page + this.pages.length - 1) % this.pages.length;
+        this.scroll = 0;
+      }
+      if (a === "down") this.scroll = Math.min(this.maxScroll, this.scroll + 1);
+      if (a === "up") this.scroll = Math.max(0, this.scroll - 1);
     }
-    if (app.input.mouse.clicked) this.page = (this.page + 1) % this.pages.length;
+    if (app.input.mouse.clicked) {
+      this.page = (this.page + 1) % this.pages.length;
+      this.scroll = 0;
+    }
     return undefined;
   }
 
@@ -48,14 +70,21 @@ export class HelpScreen implements Screen<"done"> {
     const name = this.pages[this.page];
     s.textCentered(`${name}  (${this.page + 1}/${this.pages.length})`, s.w / 2, 36, "hot");
     s.panel(30, 58, 420, 180);
-    let y = 64;
+    const lines: Line[] = [];
     for (const para of HELP[name].split("\n")) {
-      for (const line of wrap(s, para, 400)) {
-        s.text(line, 40, y);
-        y += 16;
-      }
-      y += 6;
+      const heading = /^v\d+\.\d+\.\d+ /.test(para);
+      for (const line of wrap(s, para, 400)) lines.push({ text: line, ink: heading ? "hot" : "normal" });
     }
-    hints(s, [["◀▶", "Page"], ["Z", "Back"]]);
+    this.maxScroll = Math.max(0, lines.length - VISIBLE_ROWS);
+    if (this.scroll > this.maxScroll) this.scroll = this.maxScroll;
+    let y = 66;
+    for (const line of lines.slice(this.scroll, this.scroll + VISIBLE_ROWS)) {
+      s.text(line.text, 40, y, line.ink);
+      y += 16;
+    }
+    const bar: [string, string][] = [["◀▶", "Page"]];
+    if (this.maxScroll > 0) bar.push(["▲▼", "Scroll"]);
+    bar.push(["Z", "Back"]);
+    hints(s, bar);
   }
 }
