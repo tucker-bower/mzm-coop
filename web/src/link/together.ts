@@ -131,6 +131,7 @@ export class Together {
     const h = this.hold!;
     const p = now.partner;
     let done = this.t >= h.until || !p;
+    if (h.why === "pull") done ||= !!p && p.dying; // partner fell during pull: release at once (#17)
     if (h.why === "pull" && h.scene === 0) done ||= !!p && p.valid && p.area === now.me.area && p.room === now.me.room;
     if (h.why === "pull" || h.why === "start") done ||= now.partnerScene === h.scene && h.scene !== 0;
     if (h.why === "end") done ||= now.partnerScene !== h.scene;

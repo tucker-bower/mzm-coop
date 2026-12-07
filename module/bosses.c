@@ -466,9 +466,16 @@ static void KraidBody(void) {
 
 /* The guest: the authority's fight, taken in with its sprites (enemies.c ApplySnapshot). */
 void CoopApplyBossState(const struct CoopBossState* b) {
+    u8 imagoSupers = gSubSpriteData1.work4;
+
     gBossWork = b->work;
     if (b->sub1.pMultiOam == 0 || COOP_ROM_PTR(b->sub1.pMultiOam)) {
         gSubSpriteData1 = b->sub1;
+        /* Imago unlocks doors when gEquipment.maxSuperMissiles > gSubSpriteData1.work4.
+         * Keep our own starting Super Missile count so asymmetric tanks never lock doors (#17). */
+        if (gCurrentArea == AREA_RIDLEY && gCurrentRoom == 19) {
+            gSubSpriteData1.work4 = imagoSupers;
+        }
     }
     if (b->sub2.pMultiOam == 0 || COOP_ROM_PTR(b->sub2.pMultiOam)) {
         gSubSpriteData2 = b->sub2;

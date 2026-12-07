@@ -180,9 +180,28 @@ boolu32 CoopGoTo(const struct CoopSamus* p) {
     return TRUE;
 }
 
-/* A partner we can go to now: in play, in the same suit phase (no cross-suit warp, #16), in a room with a way in. */
+/* Poses where Samus occupies a 1-block tunnel: unsafe to land standing on if no ground spot is known (#17). */
+static boolu32 LowPose(u8 pose) {
+    if (pose == SPOSE_MORPH_BALL || pose == SPOSE_ROLLING || pose == SPOSE_MORPH_BALL_MIDAIR) {
+        return TRUE;
+    }
+    return pose >= SPOSE_CROUCHING_TO_CRAWL && pose <= SPOSE_SHOOTING_WHILE_CRAWLING;
+}
+
+/* A partner we can go to now: in play, in the same suit phase (#16), not mid-elevator or
+ * in an ungrounded 1-block tunnel (#17), in a room with a way in. */
 static boolu32 Reachable(const struct CoopSamus* p) {
+    const struct CoopState* s = &gCoopState;
+    boolu32 haveGround;
+
     if ((gEquipment.suitType == SUIT_SUITLESS) != (p->suitType == SUIT_SUITLESS)) {
+        return FALSE;
+    }
+    if (p->data.pose == SPOSE_USING_AN_ELEVATOR || p->data.pose == SPOSE_GRABBED_BY_CHOZO_STATUE) {
+        return FALSE;
+    }
+    haveGround = s->groundKnown && s->groundArea == p->area && s->groundRoom == p->room;
+    if (!haveGround && LowPose(p->data.pose)) {
         return FALSE;
     }
     return p->valid && !(p->flags & COOP_SELF_DYING) && p->area < AREAS - 1 && CoopRoomDoor(p->area, p->room) != UCHAR_MAX;
