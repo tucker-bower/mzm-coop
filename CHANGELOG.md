@@ -7,6 +7,15 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+M5 Netplay & Rollback — partner as a real second Samus, 32-frame partner-body rollback, adaptive jitter buffer, and simulated-network test suite (D68):
+- **Partner as a real second Samus (#10):** Added `module/partner_body.c` (`docs/design/partner-body.md`) running MZM's own `SamusUpdate()`, read-only collisions (skipping screw/speedboost room-block mutations), and `SamusUpdateGraphicsOam()` / `SamusUpdatePalette()` on an isolated Samus state copy in 0-wait-state `COOP_EXT_RAM`. Saves/restores `gSoundQueue` + track headers, equipment (synthetic `currentEnergy = 999` with partner's suit/abilities), screen shake, and scratch globals for zero leakage to local Samus. Appends an 8-frame redundant GBA button history tail to `Fast.PRES` (`PROTOCOL = 13`, `COOP_VERSION = 25`), falls back cleanly to `CoopLink.partner` during door fades/elevators/cutscenes/saving/dying, and snaps back on drift > 48 px or external-force poses.
+- **Partner-body rollback & free-cycles window (#11):** Added 32-frame snapshot ring (`COOP_BODY_RING = 32`) + 32-entry button ring (`COOP_INPUT_HIST = 32`, `u32 confirmedMask`) in `module/partner_body.c` (`docs/design/rollback.md`). When *Partner ahead* is on (`COOP_BODY_ROLLBACK`), simulates up to 16 frames ahead from `rttFrames/2 + buttonAge`, rewinds and re-runs when newly arrived confirmed buttons differ from predicted inputs (computing OAM/palette only on the final rendered frame), and applies 5/8 visual ease-out up to 4 blocks. Added `COOP_EXT_H_FREE` (`patches/mgba.patch`, `COOP_EXT_VERSION = 5`) suspending GBA cycle/event charging (capped at 500k cycles) during partner-body steps so Kraid boss fight timing/slowdowns stay untouched. Cuts drawn-position error by 2.4–4.2× vs D65 across 60–300 ms RTT + 2–3% burst loss with 0 drift snaps.
+- **Adaptive jitter buffer & netplay suite (#13):** Ported SOTN Co-op's `Playout` jitter buffer (`web/src/link/playout.ts`: 80th-percentile jitter, 100 ms cap, 0.3 s hitch rebase, frame-locked `PRES` + `SNAP` sequence numbers) and seeded `netsim` simulator (`web/src/link/netsim.ts`: `lan`, `city`, `country`, `transatlantic`, `wifi`, `cellular`, `playtest` profiles). Added **Simulate lag** debug setting (`web/src/settings.ts`) and `?netsim=<profile>` URL param (`web/src/play/lobby.ts`), `simLinkedPair` (`harness/lib.ts`), and `harness/tests/netplay.ts`, `partner_body.ts`, and `rollback.ts`.
+- **Pre-rollback foundation (#41):** Moved module `.bss` (`gCoopState`, boss HP rows, partner body & rollback ring) from EWRAM tail to `COOP_EXT_RAM + 0x100` (~255.75 KB free, 0 wait states), expanded `COOP_MAILBOX_MAX` to `0xD00`, and decoupled predicted draw coordinates (`partnerDrawX/Y/Valid`) from authoritative `partner.data.x/y`.
+- **Harness fix:** Closed dangling 5-minute seed-switch timer in `pure.ts` and added `process.exit(0)` in `harness/run.ts` `--child` workers.
+
 ## [0.1.2] - 2026-12-06
 
 Randomizer softlock fix, security & relay hardening, and third-party license notices:
