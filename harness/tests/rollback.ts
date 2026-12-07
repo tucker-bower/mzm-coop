@@ -68,14 +68,14 @@ export const tests: Test[] = [
     },
   },
   {
-    name: "Partner ahead off disables rollback cleanly (0 rollbacks, live body still active)",
+    name: "Rollback netcode off disables rollback cleanly (0 rollbacks, live body still active)",
     async run() {
       needRom();
       const prof: NetProfile = { delay: 50, jitter: 10, loss: 0.02, burst: 1.5 };
       const live = await runRoute(prof, "live");
       assert.ok(live.active, "live body active when predict is off");
-      assert.equal(live.rollbacks, 0, "no rollbacks when Partner ahead is off");
-      assert.equal(live.snaps, 0, "no drift snaps when Partner ahead is off");
+      assert.equal(live.rollbacks, 0, "no rollbacks when Rollback netcode is off");
+      assert.equal(live.snaps, 0, "no drift snaps when Rollback netcode is off");
     },
   },
 ];

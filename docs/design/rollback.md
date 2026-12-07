@@ -12,9 +12,9 @@ Instead of full-emulator savestate rollback (`mzc_save_state` is ~915 KB and rew
    - Every `PRES` packet appends the last 8 frames of the sender's GBA keypad mask (`u16 buttons[8]`, 16 bytes, newest first).
    - Buttons are ingested immediately on packet arrival (bypassing the `Playout` jitter buffer) into a 32-entry ring (`COOP_INPUT_HIST = 32`, `u32 confirmedMask`), covering > 500 ms of combined playout, jitter, and rollback depth without wrap collisions.
 2. **Lookahead Target (`CoopHost.updatePartnerBody`):**
-   - When *Partner ahead* (`predict`) is enabled, `CoopHost` selects `COOP_BODY_ROLLBACK` with `latestSeq = max(playedSeq, latestButtonSeq)` and `targetSeq = latestSeq + clamp(round(rttFrames / 2) + buttonAge, 0, 16)`.
+   - When *Rollback netcode* (`predict`) is enabled, `CoopHost` selects `COOP_BODY_ROLLBACK` with `latestSeq = max(playedSeq, latestButtonSeq)` and `targetSeq = latestSeq + clamp(round(rttFrames / 2) + buttonAge, 0, 16)`.
    - Unconfirmed frames `(latestSeq + 1 .. targetSeq)` repeat the last held button mask (`confirmedMask` bit = 0).
-   - When *Partner ahead* is disabled, `CoopHost` selects `COOP_BODY_LIVE` (confirmed frames only, zero prediction/rollback).
+   - When *Rollback netcode* is disabled, `CoopHost` selects `COOP_BODY_LIVE` (confirmed frames only, zero prediction/rollback).
 3. **32-Frame Snapshot Ring (`COOP_EXT_RAM`):**
    - `module/partner_body.c` stores 32 frames of `struct CoopBodyHist` (`seq`, `usedButtons`, `valid`, `struct CoopSamusSnap` ~672 B; ~22 KB total in 0-wait-state `COOP_EXT_RAM`).
    - Each frame in `CoopPartnerBodyFrame()`:
@@ -44,5 +44,5 @@ Instead of full-emulator savestate rollback (`mzc_save_state` is ~915 KB and rew
 
 1. At 100 ms, 200 ms, and 300 ms RTT with jitter and 2% burst loss, rollback drawn-position error is under 50% of D65's mean error, with zero drift snaps and smoother max per-frame steps (`harness/tests/rollback.ts`).
 2. Rollback rewinds actually execute on mispredicted turns/jumps (`rollbacks > 0`) and never leak audio, energy, or position to local Samus.
-3. Disabling *Partner ahead* (`predict = false`) switches cleanly to `COOP_BODY_LIVE` with 0 rollbacks.
+3. Disabling *Rollback netcode* (`predict = false`) switches cleanly to `COOP_BODY_LIVE` with 0 rollbacks.
 4. Kraid boss fight lag stays within budget (`bosses: neither game lags in Kraid's fight`) and full `npm test` + `browser_smoke --online` pass.

@@ -211,7 +211,7 @@ export const PLAYER: SettingDef[] = [
     help: "How two games share the screen on the couch." },
   { id: "showFps", page: "Picture", label: "Show speed", kind: toggle, default: 0, live: true,
     help: "Frames per second and the link's delay, top right." },
-  { id: "predict", page: "Picture", label: "Partner ahead", kind: toggle, default: 1, live: true,
+  { id: "predict", page: "Picture", label: "Rollback netcode", kind: toggle, default: 1, live: true,
     help: "Online: simulates your partner ahead to where they are now and rolls back smoothly when they turn or jump, instead of waiting for the network." },
   { id: "netsim", page: "Picture", label: "Simulate lag", kind: { type: "choice", options: [
     { value: 0, label: "Off" }, { value: 1, label: "City" }, { value: 2, label: "Country" },
