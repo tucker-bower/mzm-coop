@@ -275,3 +275,8 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 
 **D55 confirmed: the Acid Worm's acid as built** (Tucker, 2026-12-06; issue #7)
 - **Tucker:** the defaults all sound good. So: one shared flood that catches both players; only the Samus the worm is going for can trigger the raise; more floods with two players is fine; no grace period for a player who arrives mid-flood. Jitter under latency is left for a playtest.
+
+**D65 reconsidered: rollback as SOTN Co-op does it, after all** (Tucker, 2026-12-06; #10, #11)
+- D65's reason against rollback was wrong. SOTN Co-op never re-runs the partner's whole game: it runs the partner's *body* in your game (its M13: the partner's player state swapped in, the character's own code run with their buttons, swapped back) and rolls back only that body (its D226/D227). Our partner is still a drawing from their presence, so there was nothing to re-run; that's the real gap.
+- **Tucker:** smooth, responsive netplay is integral to the product.
+- **Plan:** the partner as a real body running Samus's code (#10), then its rollback (#11), measured by a netplay test suite (#13). D65's prediction stays as the fallback and the *Partner ahead* setting. Our own mGBA can give the re-runs cycles the game doesn't pay for, which SOTN Co-op's emulator couldn't.

@@ -12,10 +12,12 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `aim.c` | Regular enemies go for the nearer Samus (D47) |
 | `progress.c` | Reporting this file's items and abilities; adding the partner's (D26) |
 | `shots.c` | Publishing this player's projectiles with their presence; drawing the partner's in the bank, as the game draws its own |
-| `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37); Deorem's eye shown to its AI in the game's scale (D42) |
+| `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37); Deorem's eye shown to its AI in the game's scale (D42); the Ruins Test fought together (D62); the hook list `rando.c` uses too |
+| `power_bomb.c` | The partner's power bomb blast played in your game when you share a room, seen only (D54) |
+| `rando.c` | The randomizer's abilities (D66): around each sprite that hands one out, swaps what it gave for the seed's item from the table in the ROM, and its message banner |
 | `damage.c` | Damage taken: rescales each drop in Samus's energy (D37) |
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |
-| `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared |
+| `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared; down in a boss fight, the game's Game Over screen until the partner wins (D63) |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
 | `escape.c` | Escapes together (D46): the partner's escape time and state (`COOP_CMD_ESCAPE`), and the gunship and escape ship held until both are aboard |
 | `broken_blocks.c` | Blocks that never reform (D45): the partner's put in this game's per-area lists the game's way (`COOP_CMD_BROKEN`), and out of the room Samus is in |

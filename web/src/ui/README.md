@@ -1,0 +1,11 @@
+# web/src/ui
+
+The menus, drawn in the game's own font at 480x270 (like SOTN Co-op's launcher). Screens are in [screens/](screens/README.md).
+
+| File | What it does |
+|---|---|
+| `app.ts` | The canvas and the app loop: screens run one at a time (`app.run(screen)`), toasts, scaling to a whole multiple |
+| `input.ts` | Keyboard, controllers and the mouse as menu actions |
+| `surface.ts` | The pixel surface menus draw on: text, panels, images |
+| `widgets.ts` | Lists, toggles, sliders and text wrapping |
+| `rom_drop.ts` | The first visit: drop your ROM (kept only in this browser) |

@@ -17,3 +17,8 @@ gh variable set MZM_REPORT_RELAY --body "https://mzm-coop-report-relay.<you>.wor
 The next deploy of the page sends reports through it. Reports go to the inbox SOTN Co-op
 uses. Their subjects start `[MZM]` and never say "bug report", so SOTN Co-op's nightly
 fetcher (`subject:(Bug report)`) leaves them alone. `tools/open_report.ts` unpacks one.
+
+| File | Holds |
+|---|---|
+| `worker.js` | The Worker: accepts a report from the Pages site only, caps its size, and sends it through Resend labelled `[MZM]` (D61) |
+| `wrangler.toml` | The Worker's name and settings for `wrangler deploy` |

@@ -65,9 +65,12 @@ Play goes directly between your two browsers. Some workplace, school and mobile 
 ## Known limitations
 
 - Two players only, and desktop browsers only for now.
+- Online, your partner is drawn a little ahead of their last update, from their speed; true rollback is being built.
+- Some strict networks (workplaces, some mobile hotspots) can't connect yet.
+- Randomizer: abilities and tanks each stay in their own kind of place, and a statue's ball looks like its old item until taken.
 - Clearing your browser's site data deletes saves you haven't downloaded.
 
-What's being worked on: [docs/ROADMAP.md](docs/ROADMAP.md).
+What's being worked on: [docs/ROADMAP.md](docs/ROADMAP.md) and the [issues](https://github.com/tucker-bower/mzm-coop/issues).
 
 ## About
 

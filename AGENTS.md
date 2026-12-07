@@ -2,7 +2,8 @@
 
 This file is how we work together. It's ported from SOTN Co-op's, where it held up over 400+ PRs. Before doing anything, read:
 1. `docs/TECHNICAL_SUMMARY.md`: what we've built and how it works.
-2. The tracker (GitHub issues, once the repo is on GitHub): where we are and what's next.
+2. The tracker ([GitHub issues](https://github.com/tucker-bower/mzm-coop/issues)): where we are and what's next.
+3. `docs/HANDOFF.md`: what's true right now, where to start, and gotchas.
 
 Then run `scripts/doctor.sh`, which checks the toolchain, the ROM and the build. Setup is in `DEVELOPER_GUIDE.md`. If `LOCAL.md` exists, read it too: it's git-ignored and covers this machine.
 
@@ -13,7 +14,8 @@ Each fact has one home. Read these only when the task needs them, and search the
 |---|---|---|
 | `docs/TECHNICAL_SUMMARY.md` | What exists and how it works | The architecture changes |
 | GitHub issues | All project tracking: bugs, features, test gaps, open decisions | As the work moves |
-| `docs/ROADMAP.md` | The final goal, and the milestones built so far | The goal changes |
+| `docs/ROADMAP.md` | The final goal, the milestones, and the plan's order | The goal or the order changes |
+| `docs/HANDOFF.md` | What's true now and where the next agent starts | At a handoff (replace it) |
 | `docs/DECISION_LOG.md` | Why we chose what we chose (Dnn) | A decision is made |
 | `docs/research.md` | What we've learned: game internals, tools, hard-won lessons | You learn something a future agent would otherwise rediscover |
 | `docs/design/` | Designs for bigger work, with acceptance criteria | Before and while building it |
