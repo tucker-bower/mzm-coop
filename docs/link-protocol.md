@@ -1,6 +1,6 @@
 # Link protocol
 
-What two games say to each other. Version `PROTOCOL = 13` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
+What two games say to each other. Version `PROTOCOL = 14` (`web/src/link/protocol.ts`). A partner on another version is refused at HELO with a message to reload.
 
 ## Channels
 
@@ -45,7 +45,7 @@ Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 | PONG | 3 | the PING's f64 + u32, echoed (verified against the sender's last PING) |
 | SNAP | 4 | The room authority's shared sprites, every frame: u32 seq (host-owned, D34), u8 area, room, spriteset, flags, u32 slot mask, then 56 bytes per slot in the mask. Byte 8's bit 0 (`COOP_SNAP_BOSS`) adds a 96-byte boss block (`CoopBossState`: present, target Samus, the frame counters, `gBossWork`, `gSubSpriteData1` and 2, liquid offset) at the end (D36, D55, D58). The newest is kept |
 
-PRES goes every frame (481 bytes: 9-byte header + 456-byte `CoopSamus` + 16-byte button history, ~28.9 KB/s); SNAP, from an authority with a guest, about 56 bytes per enemy (a typical room: 0.2–0.6 KB, up to ~35 KB/s). Fast messages over 2 KB are dropped. Presence and snapshots pass through an adaptive jitter buffer (`Playout`, capped at 100 ms); the 8-frame button history is ingested immediately for partner-body rollback. A ping goes every 60 frames, and its round trip is shown with the FPS.
+PRES goes every frame (487 bytes: 9-byte header + 462-byte `CoopSamus` + 16-byte button history, ~29.2 KB/s); SNAP, from an authority with a guest, about 56 bytes per enemy (a typical room: 0.2–0.6 KB, up to ~35 KB/s). Fast messages over 2 KB are dropped. Presence and snapshots pass through an adaptive jitter buffer (`Playout`, capped at 100 ms); the 8-frame button history is ingested immediately for partner-body rollback. A ping goes every 60 frames, and its round trip is shown with the FPS.
 
 ## Signalling
 

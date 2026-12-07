@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 26
+#define COOP_VERSION 27
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox lives here; module .bss lives in COOP_EXT_RAM (#41). */
@@ -42,6 +42,7 @@ enum CoopRole {
 #define COOP_OPT_SHOW_PARTNER (1 << 0)
 #define COOP_OPT_LINKED (1 << 1)       /* a partner heard lately: L on the map goes to them (world.c) */
 #define COOP_OPT_SAVE_REFILL (1 << 2)  /* "Saving refills partner", with a partner linked: a station save fills both (save.c) */
+#define COOP_OPT_PARTNER_SOUNDS (1 << 3) /* "Partner's sounds": play partner Samus SFX in shared rooms (sounds.c, #22) */
 #define COOP_HERE_BOSS (1 << 0)        /* CoopLink.bossHere: a boss fight is on in this room */
 #define COOP_HERE_SUB_SPRITES (1 << 1) /* shared sprites here are placed from gSubSpriteData (D58) */
 #define COOP_SELF_BOSS (1 << 0)   /* a living boss is in this player's room (bosses.c) */
@@ -121,6 +122,7 @@ struct CoopRing {
 /* One of the player's projectiles, for the partner to draw (shots.c). */
 #define COOP_SHOTS 16 /* MAX_AMOUNT_OF_PROJECTILES */
 #define COOP_PARTICLES 8 /* of the game's 16: the player's own effects (shots.c) */
+#define COOP_PARTNER_SFX 2 /* whitelisted Samus SFX captured per frame (sounds.c, #22) */
 /* A shot or an effect: 8 bytes, as the mailbox is tight. */
 struct CoopShot {
     u32 frame; /* its OAM frame now, from ROM_START (24 bits: a part count, then 3 halfwords
@@ -164,6 +166,10 @@ struct CoopSamus {
     struct ScrewSpeedAnimation screwSpeed;
     struct CoopShot shot[COOP_SHOTS];
     struct CoopShot particle[COOP_PARTICLES]; /* frame, position (room, sub-pixels), PARTICLE_STATUS_* */
+    /* Partner's sounds (#22, sounds.c). */
+    u16 sfx[COOP_PARTNER_SFX];
+    u8 sfxSeq;
+    u8 padSfx;
 };
 
 /* Partner button stream & body simulation control/outputs (partner_body.c, #10/#11). */

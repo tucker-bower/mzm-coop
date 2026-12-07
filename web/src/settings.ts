@@ -221,6 +221,8 @@ export const PLAYER: SettingDef[] = [
     help: "The game's sound." },
   { id: "menuMusic", page: "Sound", label: "Menu music", kind: toggle, default: 1, live: true,
     help: "The title theme behind the menus." },
+  { id: "partnerSounds", page: "Sound", label: "Partner's sounds", kind: toggle, default: 1, live: true,
+    help: "Hear your partner's shots, jumps, morphs, bombs and pickups when you share a room, quieter by distance." },
   { id: "couchAudio", page: "Sound", label: "Couch sound", kind: { type: "choice", options: [
     { value: 0, label: "Player 1" }, { value: 1, label: "Player 2" }, { value: 2, label: "Both" }] }, default: 0, live: true,
     help: "Whose game you hear on the couch. F1 swaps while playing." },

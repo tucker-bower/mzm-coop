@@ -13,7 +13,7 @@ import { validEscape, type EscapeMsg } from "./escape.ts";
 import { validWord, type WorldMsg } from "./world.ts";
 import { sanitizeRules, SUIT_COLOURS } from "../settings.ts";
 
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;

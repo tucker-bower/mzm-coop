@@ -16,6 +16,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `netplay.ts` | Simulated bad connections (`lan`, `country`, `playtest`, `wifi`): partner lag, drawn error, shared enemy convergence, hitch rebase (#13) |
 | `doors.ts` | The partner through door fades (D52) |
 | `shots.ts`, `power_bomb.ts` | The partner's shots, effects and power bombs (D50, D53, D54) |
+| `sounds.ts` | Partner's sounds in your room, attenuated by distance, zero echo (#22, D71) |
 | `progress.ts` | Shared progression by real pickups (M2, D26) |
 | `world.ts`, `blocks.ts` | The shared world and blocks (D43, D45) |
 | `map_partner.ts`, `go.ts` | The partner on the map; L to go to them (D40, D44) |

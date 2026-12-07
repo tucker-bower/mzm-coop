@@ -205,6 +205,13 @@ struct CoopState {
     u8 hasPendingAbilities;
     u8 padZero;
     u16 alarmSyncs;         /* times Chozodia's alarm was taken from the partner (tests) */
+    /* sounds.c (#22, D71) */
+    u8 lastPartnerSfxSeq;
+    u8 partnerSfxSynced;
+    u16 partnerSoundsPlayed; /* partner SFX played in this game (tests) */
+    u8 partnerSfxVol[9];     /* desired distance volume (0x14..0x2C) per track, 0 = local */
+    u8 padSfxState[3];
+    const u8* partnerSfxHdr[9];
 };
 extern struct CoopState gCoopState;
 
@@ -261,6 +268,11 @@ boolu32 CoopPartnerBodyVisual(const struct SamusPhysics** outPh, const u16** out
 void CoopWriteShots(struct CoopSamus* s);
 void CoopDrawPartnerShots(void);
 u32 CoopBeamLook(void);
+
+/* sounds.c */
+void CoopSoundsCapture(void);
+void CoopSoundsPlay(void);
+void CoopSoundsFrame(void);
 
 /* progress.c */
 void CoopProgressReset(void);

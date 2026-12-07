@@ -49,6 +49,8 @@ export class CoopHost {
   rttFrames = 0;
   /** Draw the partner where they are by now, not where their last presence said (D65). */
   predict = true;
+  /** Play the partner's Samus sounds in your game when you share a room (#22, D71). */
+  partnerSounds = true;
   readonly prediction = new Prediction();
   /** Adaptive jitter buffer for partner presence and enemy snapshots (#13). */
   usePlayout = true;
@@ -270,7 +272,8 @@ export class CoopHost {
       }
       const linked = this.players() > 1;
       this.mailbox.options = (this.rules.showPartner ? G.COOP_OPT_SHOW_PARTNER : 0) | (linked ? G.COOP_OPT_LINKED : 0) |
-        (linked && (this.rules.saveRefill ?? 1) ? G.COOP_OPT_SAVE_REFILL : 0);
+        (linked && (this.rules.saveRefill ?? 1) ? G.COOP_OPT_SAVE_REFILL : 0) |
+        (linked && this.partnerSounds ? G.COOP_OPT_PARTNER_SOUNDS : 0);
       const [mine, theirs] = suitsFor(this.suit, this.partner?.suit ?? this.suit, this.senior);
       this.mailbox.setSuits(SUIT_COLOURS[mine].code, this.partner ? SUIT_COLOURS[theirs].code : 0);
     }

@@ -273,6 +273,7 @@ void CoopFrame(void) {
     if (gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
         CoopWorldFrame();
         SyncChozodiaAlarm(l);
+        CoopSoundsFrame();
     }
     CoopPowerBombFrame();
     if (CoopReviveFrame()) {
@@ -323,6 +324,8 @@ void CoopVBlank(void) {
     if (gCoopLink.magic != COOP_MAGIC) {
         return;
     }
+    CoopSoundsCapture();
+    CoopSoundsPlay();
     CoopRecolorSelf();
     CoopExtBegin();
     EXT16(COOP_EXT_HEADER + COOP_EXT_H_FADE) = 0; /* playing: the game's palettes as they are */

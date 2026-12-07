@@ -139,6 +139,7 @@ export const COOP_HP_WINDOWS = 13;
 export const COOP_INPUT_HIST = 32;
 export const COOP_ITEM_REFILL = 1;
 export const COOP_OPT_LINKED = 2;
+export const COOP_OPT_PARTNER_SOUNDS = 8;
 export const COOP_OPT_SAVE_REFILL = 4;
 export const COOP_OPT_SHOW_PARTNER = 1;
 export const COOP_RANDO_MAGIC0 = 1129142861;
@@ -186,6 +187,8 @@ export const COOP_STATE_PARTNER_BLASTS = 676;
 export const COOP_STATE_PARTNER_MAP_X = 656;
 export const COOP_STATE_PARTNER_MAP_Y = 657;
 export const COOP_STATE_PARTNER_POWER_BOMBS = 674;
+export const COOP_STATE_PARTNER_SFX_VOL = 706;
+export const COOP_STATE_PARTNER_SOUNDS = 704;
 export const COOP_STATE_RANDO_SWAPS = 692;
 export const COOP_STATE_REVIVES = 624;
 export const COOP_STATE_SHIP_WAITS = 668;
@@ -450,6 +453,6 @@ export const WORLD_AREAS = 7;
 
 /** The module's RAM: gCoopState, after the mailbox in EWRAM's tail. */
 export const COOP_STATE = 0x1040100;
-export const COOP_STATE_SIZE = 704;
+export const COOP_STATE_SIZE = 756;
 /** Where the module's RAM ends: gCoopState, then bosses.c's stats rows. */
-export const COOP_RAM_END = 0x1045bc0;
+export const COOP_RAM_END = 0x1045bf4;

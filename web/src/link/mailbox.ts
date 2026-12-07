@@ -7,7 +7,7 @@ import { COOP_HERE_BOSS, COOP_HERE_SUB_SPRITES, COOP_SELF_BOSS, COOP_SELF_DYING,
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 26;
+export const COOP_VERSION = 27;
 const MSG_BYTES = 8;
 
 export interface Layout {
