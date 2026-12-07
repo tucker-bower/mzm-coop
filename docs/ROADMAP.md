@@ -2,17 +2,17 @@
 
 The goal: *Metroid: Zero Mission* played together in the browser, feeling as if the game were made for two (SOTN Co-op's design, moved to the GBA). Each milestone gets a one-page design with testable acceptance criteria before the code.
 
-| # | Milestone | Done when |
-|---|---|---|
-| M0 | Core, page and toolchain | The game plays in a browser; the module runs in it; a determinism test passes |
-| M1 | Link and presence: couch and online, the partner on screen and on the map | Two games show each other in the same room, online and couch |
-| M2 | Shared progression, live | "A finds it, and B has it within N frames" for each kind, on vanilla and a randomizer seed |
-| M3 | Warp, revives, joint saves | Warp to the partner; die and get up beside them; save, reload, swap who hosts |
-| M4 | Shared rooms: the same enemies | One enemy, killed once, gone in both games |
-| M5 | The partner as a real second Samus, with rollback online | The partner's missile kills the enemy in both games |
-| M6 | Bosses, escapes and the story together, the Zero Suit section included | Every boss beatable together; both escape together; no soft locks |
-| M7 | Release 1.0 | A full playthrough by two people, online |
-| Later | Phones, more than two players, PvP, then *Metroid Fusion* | — |
+| # | Milestone | Design | Done when |
+|---|---|---|---|
+| M0 | Core, page and toolchain | [M0](design/M0-core-and-toolchain.md) | The game plays in a browser; the module runs in it; a determinism test passes |
+| M1 | Link and presence: couch and online, the partner on screen and on the map | [M1](design/M1-link-and-presence.md) | Two games show each other in the same room, online and couch |
+| M2 | Shared progression, live | [M2](design/M2-shared-progression.md) | "A finds it, and B has it within N frames" for each kind, on vanilla and a randomizer seed |
+| M3 | Warp, revives, joint saves | [M3](design/M3-warp-revives-saves.md) | Warp to the partner; die and get up beside them; save, reload, swap who hosts |
+| M4 | Shared rooms: the same enemies | [M4](design/M4-shared-enemies.md) | One enemy, killed once, gone in both games |
+| M5 | The partner as a real second Samus, with rollback online | [M5](design/M5-partner-body-rollback.md) | The partner's missile kills the enemy in both games |
+| M6 | Bosses, escapes and the story together, the Zero Suit section included | [M6](design/M6-story-together.md) | Every boss beatable together; both escape together; no soft locks |
+| M7 | Release 1.0 | [M7](design/M7-release.md) | A full playthrough by two people, online |
+| Later | Phones, more than two players, PvP, then *Metroid Fusion* | — | — |
 
 ## Principles
 
