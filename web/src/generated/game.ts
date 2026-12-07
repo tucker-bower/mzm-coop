@@ -66,6 +66,8 @@ export const sPrimarySpriteStats = 0x082b0d68;
 export const sBeamPal = 0x083270e8;
 export const sPlasmaBeamGfx_Top = 0x08329ed4;
 export const sPlasmaBeamGfx_Charged_Bottom = 0x0832a4d4;
+export const sNumberOfTanksPerArea = 0x083459a0;
+export const sChozoStatueTargets = 0x0840df78;
 
 /** Sizes of game objects in bytes, as the game was built (agbcc). */
 export const GAME_SIZES: Record<string, number> = {
@@ -94,7 +96,7 @@ export const BOSS_WORK_SIZE = 48;
 export const CLIP_BEHAVIOR_ENERGY_TANK = 56;
 export const CLIP_BEHAVIOR_MISSILE_TANK = 57;
 export const CLIP_BEHAVIOR_POWER_BOMB_TANK = 59;
-export const COOP_AI_HOOKS = 57;
+export const COOP_AI_HOOKS = 67;
 export const COOP_AI_SECONDARY = 256;
 export const COOP_BOSS_STATE_SIZE = 96;
 export const COOP_CMD_ABILITIES = 2;

@@ -24,7 +24,7 @@ const HELP: Record<string, string> = {
     "The host gets a join link to send (or a room code to type in). Play goes directly between you, with no server of ours.\n" +
     "If you can't connect: both of you try another network (a phone's hotspot works), or turn off a VPN. Some workplace and school networks block direct connections.",
   About:
-    "Zero Mission Co-op " + VERSION + ". Built on the metroidret decompilation of Metroid Zero Mission, and mGBA by endrift. " +
+    "Zero Mission Co-op " + VERSION + " (AGPL-3.0, github.com/tucker-bower/mzm-coop). Built on the metroidret decompilation of Metroid Zero Mission, mGBA (MPL-2.0) by endrift, and randomizer data from Archipelago MZM and MZMR (MIT). Third-party notices: /licenses/.\n" +
     "Something wrong? Press F9 while playing, say what happened, and press Enter: the bug report is sent to us (or your mail app opens to send it). " +
     "Your ROM never leaves your browser. Metroid is a trademark of Nintendo; this project is not affiliated with Nintendo. Buy the game.",
 };

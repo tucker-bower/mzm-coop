@@ -151,14 +151,23 @@ export function reportEmail(name: string, version: string, note: string, gz: Uin
   };
 }
 
-/** Emails a report through the relay. Returns null, or what went wrong, for the player. */
+/** Emails a report through the relay (the Worker builds the Resend envelope server-side, #23).
+ *  Returns null, or what went wrong, for the player. */
 export async function sendReport(name: string, version: string, note: string, gz: Uint8Array,
   relay = REPORT_RELAY, post: typeof fetch = fetch): Promise<string | null> {
   if (!relay) return "no relay";
   if (gz.length > MAX_SEND) return "it's too big to send";
   try {
-    const r = await post(relay, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(reportEmail(name, version, note, gz)) });
+    const r = await post(relay, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain",
+        "X-Report-Name": name,
+        "X-Report-Version": version,
+        "X-Report-Note": encodeURIComponent(note.slice(0, 300)),
+      },
+      body: toBase64(gz),
+    });
     if (!r.ok) {
       logLine(`report: the mail service said ${r.status}: ${(await r.text()).slice(0, 200)}`);
       return `the mail service said ${r.status}`;

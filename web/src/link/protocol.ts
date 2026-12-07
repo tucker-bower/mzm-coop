@@ -5,12 +5,13 @@
 
 import type { ProgressMsg } from "./progress.ts";
 import type { HitMsg } from "./enemies.ts";
-import type { TogetherMsg } from "./together.ts";
+import { ON_THE_WAY, type TogetherMsg } from "./together.ts";
 import type { SavedMsg } from "./joint_save.ts";
 import { CELLS_PER_MSG, type BlocksMessage } from "./room_blocks.ts";
 import { validBroken, BROKEN_PER_MSG, type BrokenMsg } from "./never_reform.ts";
 import { validEscape, type EscapeMsg } from "./escape.ts";
 import { validWord, type WorldMsg } from "./world.ts";
+import { sanitizeRules, SUIT_COLOURS } from "../settings.ts";
 
 export const PROTOCOL = 12;
 
@@ -71,25 +72,37 @@ export function parseReliable(text: string): Reliable | null {
   try {
     const m = JSON.parse(text) as Reliable;
     if (!m || typeof m !== "object" || Array.isArray(m) || !KNOWN.has((m as { t: unknown }).t as string)) return null;
-    if (m.t === "chat" && typeof m.text !== "string") return null;
+    if (m.t === "chat" && (typeof m.text !== "string" || m.text.length > 200)) return null;
+    if (m.t === "bye" && m.reason !== undefined && (typeof m.reason !== "string" || m.reason.length > 120)) return null;
+    if (m.t === "rules") {
+      const clean = sanitizeRules(m.rules);
+      if (!clean) return null;
+      m.rules = clean;
+    }
     const bytes = (a: unknown, n: number) => Array.isArray(a) && a.length === n && a.every((v) => isInt(v, 0, 255));
-    if (m.t === "item" && !ITEM_FIELDS.every((f) => isInt(m[f], 0, 255))) return null;
+    if (m.t === "item" && (!ITEM_FIELDS.every((f) => isInt(m[f], 0, 255)) || m.area >= 7)) return null;
     if (m.t === "abil" && !bytes(m.bits, 4)) return null;
     if (m.t === "hit" && !bytes(m.a, 7)) return null;
-    if (m.t === "pull" && !bytes(m.a, 3)) return null;
+    if (m.t === "pull" && (!bytes(m.a, 3) || m.a[0] >= 7 || (m.a[2] !== 0 && !ON_THE_WAY.has(m.a[2])))) return null;
     if (m.t === "pulled" && typeof m.ok !== "boolean") return null;
-    if (m.t === "saved" && (!bytes(m.a, 2) || !isInt(m.r, 0, 1) || !Array.isArray(m.bg) || m.bg.length !== 8 || !m.bg.every((v) => isInt(v, 0, 0xffff)))) return null;
+    if (m.t === "saved" && (!bytes(m.a, 2) || m.a[0] >= 7 || !isInt(m.r, 0, 1) || !Array.isArray(m.bg) || m.bg.length !== 8 || !m.bg.every((v) => isInt(v, 0, 0xffff)))) return null;
     if (m.t === "world" && (!Array.isArray(m.w) || m.w.length > 512 || !m.w.every(validWord))) return null;
     if (m.t === "escape" && !validEscape(m)) return null;
     if (m.t === "broken" && (!Array.isArray(m.b) || m.b.length > BROKEN_PER_MSG || !m.b.every(validBroken))) return null;
-    if (m.t === "blocks?" && !bytes(m.a, 2)) return null;
-    if (m.t === "cells" && (!bytes(m.a, 2) || !Array.isArray(m.c) || m.c.length % 3 || m.c.length > 3 * CELLS_PER_MSG ||
+    if (m.t === "blocks?" && (!bytes(m.a, 2) || m.a[0] >= 7)) return null;
+    if (m.t === "cells" && (!bytes(m.a, 2) || m.a[0] >= 7 || !Array.isArray(m.c) || m.c.length % 3 || m.c.length > 3 * CELLS_PER_MSG ||
       !m.c.every((v) => isInt(v, 0, 0xffff)))) return null;
-    if (m.t === "blocks" && (!bytes(m.a, 2) || !isInt(m.w, 1, 255) || !isInt(m.h, 1, 255) || !isInt(m.at, 0, 255 * 255) ||
-      typeof m.bg1 !== "string" || typeof m.clip !== "string")) return null;
-    if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 8 * 64 || !m.items.every((i) => bytes(i, 5)))) return null;
+    if (m.t === "blocks" && (!bytes(m.a, 2) || m.a[0] >= 7 || !isInt(m.w, 1, 255) || !isInt(m.h, 1, 255) || !isInt(m.at, 0, 255 * 255) ||
+      typeof m.bg1 !== "string" || typeof m.clip !== "string" || m.bg1.length > 12000 || m.clip.length > 12000)) return null;
+    if (m.t === "sync" && (!bytes(m.bits, 4) || !Array.isArray(m.items) || m.items.length > 7 * 64 || !m.items.every((i) => bytes(i, 5) && i[0] < 7))) return null;
     if (m.t === "helo") {
-      if (typeof m.v !== "number" || typeof m.rom !== "string" || typeof m.name !== "string" || typeof m.suit !== "number") return null;
+      if (!isInt(m.v, 0, 1000) || typeof m.rom !== "string" || m.rom.length > 128 || typeof m.name !== "string" ||
+        !isInt(m.suit, 0, SUIT_COLOURS.length - 1) || typeof m.host !== "boolean") return null;
+      if (m.rules !== undefined) {
+        const clean = sanitizeRules(m.rules);
+        if (!clean) return null;
+        m.rules = clean;
+      }
       if (m.rando !== undefined && (typeof m.rando !== "string" || m.rando.length > 64)) return null;
       m.name = m.name.slice(0, 12);
     }

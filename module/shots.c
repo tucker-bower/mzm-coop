@@ -165,7 +165,7 @@ static void DrawShot(const struct CoopShot* s, u32 bg1Priority) {
     s32 x, y;
     u32 flags = COOP_EXT_LIST_GAME;
 
-    if ((u32) src < ROM_START || (u32) src >= ROM_END || ((u32) src & 1)) {
+    if (!COOP_ROM_PTR(src)) {
         return; /* not a frame in the ROM: never read from the partner's word alone */
     }
     x = SUB_PIXEL_TO_PIXEL_(s->x) - SUB_PIXEL_TO_PIXEL(gBg1XPosition);
@@ -179,7 +179,8 @@ static void DrawShot(const struct CoopShot* s, u32 bg1Priority) {
     if (status & PROJ_STATUS_Y_FLIP) {
         flags |= COOP_EXT_LIST_YFLIP;
     }
-    CoopExtList(src, x, y, flags, COOP_EXT_LOOK(0, (status & PROJ_STATUS_ABOVE_BG1) ? 0 : bg1Priority + 1, 0, 0));
+    CoopExtList(src, x, y, flags,
+                COOP_EXT_LOOK(0, (status & PROJ_STATUS_ABOVE_BG1) ? 0 : (bg1Priority < 3 ? bg1Priority + 1 : 3), 0, 0));
 }
 
 /* One effect, as ParticleDraw does it. */
@@ -189,7 +190,7 @@ static void DrawParticle(const struct CoopShot* s, u32 onTop) {
     s32 x, y;
     u32 priority = 0;
 
-    if ((u32) src < ROM_START || (u32) src >= ROM_END || ((u32) src & 1)) {
+    if (!COOP_ROM_PTR(src)) {
         return;
     }
     x = SUB_PIXEL_TO_PIXEL_(s->x) - SUB_PIXEL_TO_PIXEL(gBg1XPosition);

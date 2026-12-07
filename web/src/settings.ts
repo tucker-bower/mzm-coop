@@ -142,6 +142,18 @@ export function clamp(def: SettingDef, v: number): number {
   return Math.min(k.max, Math.max(k.min, Math.round(v / k.step) * k.step));
 }
 
+/** Validates and clamps an untrusted rules object from the wire (#23). Null if not an object. */
+export function sanitizeRules(raw: unknown): Values | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const out: Values = {};
+  for (const d of ADVENTURE) {
+    const v = r[d.id];
+    if (typeof v === "number" && Number.isFinite(v)) out[d.id] = clamp(d, v);
+  }
+  return out;
+}
+
 export function describe(def: SettingDef, v: number): string {
   const k = def.kind;
   if (k.type === "toggle") return v ? "On" : "Off";

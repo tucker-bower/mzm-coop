@@ -7,6 +7,18 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-06
+
+Randomizer softlock fix, security & relay hardening, and third-party license notices:
+- **Randomizer (#32):** Fixed ability-swap cycle softlocks and infinite item respawns by wrapping all 14 ability sprites (including all 11 Chozo statues and their balls/parts) with virtual equipment bit projection; added Deorem second-location (Brinstar room 19) support; fixed per-frame `bannerTimer` decay; replaced hardcoded ROM table offsets in `web/src/rando/rom.ts` with generated ELF symbols (D24).
+- **Security & protocol hardening (#23):**
+  - **mGBA extension bank (`patches/mgba.patch`):** Fixed `uint32_t` wraparound overflow in `COOP_EXT_OP_COPY`, capped `_coopExtList` loop at 64 objects (prevents 65,535-iteration DoS), and clamped fade level to `<= 32`.
+  - **Module ROM pointer checks:** Validated wire-supplied OAM/graphics pointers in `partner.c`, `shots.c`, `enemies.c`, and `bosses.c` (with a 0-wait-state `CoopCopy32` keeping Kraid guest lag green); fixed shot priority wraparound.
+  - **Wire protocol & host:** Validated `helo.suit` (integer), `helo.host`, `rules` schema (host-only, clamped), `pull` scene allowlist, `pulled` single-extension guard, `PONG` echo matching, `hit`/`blocks` role checks, `blocks?` rate limit, and bounded `outbox`/`partnerItems`/`never_reform` maps; clamped predicted `x/y >= 0`.
+  - **Bug-report relay (`tools/report-relay/worker.js`):** Rebuilt and redeployed so the Worker constructs the Resend email (`from`, fixed `to`, `[MZM]` subject) server-side from raw base64 + metadata headers, validates base64 & byte limit in a `TransformStream`, enforces per-IP rate limiting, and never reflects raw Resend error bodies.
+- **Joint saves (#38):** Cached partner presence per room in `JointSave` so saves aren't dropped if the saver leaves the room before `saved` arrives, and waited for an empty command outbox before queuing `COOP_CMD_SAVE`.
+- **Third-party licenses (#30):** Added `licenses/` (MPL-2.0 for mGBA with source-offer notice, MIT for Archipelago MZM, MZMR, and Emscripten), copied into `dist/licenses/`, and updated Help -> About with AGPL-3.0 and source links.
+
 ## [0.1.1] - 2026-12-06
 
 Playtest showstoppers, memory/save reliability, and test-gate fixes:

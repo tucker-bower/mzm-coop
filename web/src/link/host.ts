@@ -87,6 +87,8 @@ export class CoopHost {
    *  jumps back when a game is reset or reloaded (and the partner would then ignore us). */
   private presenceSeq = 0;
   private pingSent = 0;
+  private lastPingMs = -1;
+  private lastPingFrame = -1;
   private presenceBuf: Uint8Array | null = null;
 
   constructor(game: Game, rules: Values, senior = true) {
@@ -132,14 +134,21 @@ export class CoopHost {
     this.enemies.newLink();
     this.together.newLink();
     this.jointSave.newLink();
+    this.revive.newLink();
     this.blocks.newLink();
     this.world.newLink();
     this.broken.newLink();
     this.escape.newLink();
+    this.prediction.reset();
+    this.partnerVxBefore = 0;
+    this.partnerAccel = 0;
+    this.partnerPlace = -1;
+    this.lastPingMs = -1;
+    this.lastPingFrame = -1;
     link.onFast = (d) => this.receiveFast(d);
     link.onReliable = (m) => {
-      if (m.t === "helo") this.partner = { name: m.name, suit: m.suit };
-      if (m.t === "rules") this.rules = { ...this.rules, ...m.rules };
+      if (m.t === "helo" && !this.partner) this.partner = { name: m.name, suit: m.suit };
+      if (m.t === "rules" && !this.senior) this.rules = { ...this.rules, ...m.rules };
       if (m.t === "item" || m.t === "abil" || m.t === "sync") this.progress.receive(m as ProgressMsg, this.mailbox, this.rules);
       if (m.t === "hit") this.enemies.receiveHit(m as HitMsg, this.mailbox);
       if (m.t === "pull" || m.t === "pulled") this.together.receive(m as TogetherMsg);
@@ -147,7 +156,7 @@ export class CoopHost {
       if (m.t === "world") this.world.receive(m as WorldMsg, this.mailbox);
       if (m.t === "broken") this.broken.receive(m as BrokenMsg, this.mailbox);
       if (m.t === "escape") this.escape.receive(m as EscapeMsg, this.mailbox);
-      if (m.t === "blocks?" || m.t === "blocks" || m.t === "cells") this.blocks.receive(m as BlocksMessage, this.game, this.mailbox, this.self());
+      if (m.t === "blocks?" || m.t === "blocks" || m.t === "cells") this.blocks.receive(m as BlocksMessage, this.game, this.mailbox, this.self(), this.enemies.role);
       this.onReliable(m);
     };
     // Catch the partner up on everything this game has (idempotent on their side).
@@ -179,8 +188,13 @@ export class CoopHost {
       this.link?.sendFast(pong);
     } else if (d[0] === Fast.PONG && d.length === PING_SIZE) {
       const v = new DataView(d.buffer, d.byteOffset + 1, 12);
-      this.rttMs = performance.now() - v.getFloat64(0, true);
-      this.rttFrames = Math.max(0, this.frames - v.getUint32(8, true));
+      const sentMs = v.getFloat64(0, true);
+      const sentFrame = v.getUint32(8, true);
+      if (sentMs === this.lastPingMs && sentFrame === this.lastPingFrame) {
+        this.rttMs = Math.max(0, performance.now() - sentMs);
+        this.rttFrames = Math.max(0, this.frames - sentFrame);
+        this.lastPingMs = -1;
+      }
     }
   }
 
@@ -238,7 +252,7 @@ export class CoopHost {
     for (const n of this.go.notes.splice(0)) this.notes.push(n);
     if (partner) this.jointSave.step(this.mailbox, me, partner, raw);
     for (const n of this.jointSave.notes.splice(0)) this.notes.push(n);
-    this.mailbox.deathHold = this.revive.step({ me, partner, partnerAge: this.partnerAge, revive: !!(this.rules.revive ?? 1) });
+    this.mailbox.deathHold = this.revive.step({ me, partner, partnerAge: this.partnerAge, revive: !!(this.rules.revive ?? 1), linked: !!this.link?.open });
     for (const n of this.revive.notes.splice(0)) this.notes.push(n);
     if (!held) {
       this.enemies.step(this.game, this.mailbox, me, partner, this.partnerRoomAge, this.partnerVerdict, this.senior,
@@ -265,10 +279,13 @@ export class CoopHost {
     link.sendFast(pkt);
     if (this.frames - this.pingSent >= 60) {
       this.pingSent = this.frames;
+      const nowMs = performance.now();
+      this.lastPingMs = nowMs;
+      this.lastPingFrame = this.frames;
       const ping = new Uint8Array(PING_SIZE);
       ping[0] = Fast.PING;
       const v = new DataView(ping.buffer, 1, 12);
-      v.setFloat64(0, performance.now(), true);
+      v.setFloat64(0, nowMs, true);
       v.setUint32(8, this.frames, true);
       link.sendFast(ping);
     }
@@ -301,7 +318,10 @@ export class CoopHost {
   private predictArrive(): void {
     const r = this.partnerRecord!, l = this.mailbox.layout;
     const place = r[l.offValid] ? (r[l.offArea] << 8) | r[l.offRoom] : -1;
-    if (place !== this.partnerPlace) this.prediction.reset();
+    if (place !== this.partnerPlace) {
+      this.prediction.reset();
+      this.partnerVxBefore = 0;
+    }
     this.partnerPlace = place;
     // Speeding up, from this record and the one before: it goes on until the cap.
     const vx = new DataView(r.buffer, r.byteOffset, r.byteLength).getInt16(l.offData + G.SD_X_VELOCITY, true);
@@ -320,7 +340,7 @@ export class CoopHost {
     const m = this.partnerMotion();
     if (!m) return;
     const p = this.prediction.frame(m, this.lead());
-    this.mailbox.writePartnerPosition(p.x, p.y);
+    this.mailbox.writePartnerPosition(Math.max(0, Math.min(0xffff, p.x)), Math.max(0, Math.min(0xffff, p.y)));
   }
 
   /** Players in this adventure now: this one, and a partner heard from in the last ten

@@ -23,6 +23,8 @@ export interface DeathNow {
   partnerAge: number;
   /** The "Revive at partner" rule. */
   revive: boolean;
+  /** False when cleanly unlinked (drops stale `last` immediately). */
+  linked?: boolean;
 }
 
 export class Revive {
@@ -35,8 +37,16 @@ export class Revive {
   private told = "";
   private partnerWasDown = false;
 
+  newLink(): void {
+    this.last = null;
+    this.down = false;
+    this.told = "";
+    this.partnerWasDown = false;
+  }
+
   /** Each frame: what the module does at the end of this game's death (COOP_DEATH_*). */
   step(now: DeathNow): number {
+    if (now.linked === false) this.last = null;
     if (now.partner) this.last = now.partner;
     const p = now.partner ?? (now.partnerAge < SILENCE ? this.last : null);
     this.watchPartner(now.me, p);

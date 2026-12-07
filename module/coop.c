@@ -245,6 +245,7 @@ void CoopFrame(void) {
         return; /* revived: the room is loading */
     }
     CoopDamageFrame();
+    CoopRandoFrame();
     CoopEnemiesFrame();
     CoopBossesFrame();
     CoopSaveFrame();

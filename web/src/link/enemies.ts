@@ -99,6 +99,7 @@ export class EnemySync {
 
   /** The partner's hit on our sprites. The module checks it's still the same sprite in the same room. */
   receiveHit(m: HitMsg, mailbox: Mailbox): void {
+    if (this.role !== G.COOP_ROLE_AUTHORITY) return;
     this.stats.hitsIn++;
     mailbox.command(G.COOP_CMD_HIT, ...m.a);
   }

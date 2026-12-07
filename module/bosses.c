@@ -117,8 +117,11 @@ const u16 gCoopAIHooked[COOP_AI_HOOKS] = {
     S(SSPRITE_RUINS_TEST_SYMBOL), S(SSPRITE_RUINS_TEST_SHOOTABLE_SYMBOL), S(SSPRITE_RUINS_TEST_GHOST),
     S(SSPRITE_RUINS_TEST_GHOST_OUTLINE), S(SSPRITE_RUINS_TEST_LIGHTNING), S(SSPRITE_RUINS_TEST_REFLECTION_COVER),
     S(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_START), S(SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END),
-    /* D66: what hands out abilities, and its banner, for the randomizer (rando.c) */
-    S(SSPRITE_CHOZO_BALL), PSPRITE_CHOZO_STATUE_SPACE_JUMP, PSPRITE_CHOZO_STATUE_GRAVITY,
+    /* D66: what checks or hands out abilities, and its banner, for the randomizer (rando.c) */
+    S(SSPRITE_CHOZO_BALL), S(SSPRITE_CHOZO_STATUE_PART), S(SSPRITE_UNKNOWN_ITEM_CHOZO_STATUE_PART),
+    PSPRITE_CHOZO_STATUE_LONG, PSPRITE_CHOZO_STATUE_ICE, PSPRITE_CHOZO_STATUE_WAVE, PSPRITE_CHOZO_STATUE_BOMB,
+    PSPRITE_CHOZO_STATUE_SPEEDBOOSTER, PSPRITE_CHOZO_STATUE_HIGH_JUMP, PSPRITE_CHOZO_STATUE_SCREW,
+    PSPRITE_CHOZO_STATUE_VARIA, PSPRITE_CHOZO_STATUE_SPACE_JUMP, PSPRITE_CHOZO_STATUE_GRAVITY,
     PSPRITE_CHOZO_STATUE_PLASMA_BEAM, PSPRITE_MORPH_BALL, PSPRITE_CHARGE_BEAM, PSPRITE_POWER_GRIP,
     PSPRITE_MESSAGE_BANNER,
 #undef S
@@ -452,8 +455,12 @@ static void KraidBody(void) {
 /* The guest: the authority's fight, taken in with its sprites (enemies.c ApplySnapshot). */
 void CoopApplyBossState(const struct CoopBossState* b) {
     gBossWork = b->work;
-    gSubSpriteData1 = b->sub1;
-    gSubSpriteData2 = b->sub2;
+    if (b->sub1.pMultiOam == 0 || COOP_ROM_PTR(b->sub1.pMultiOam)) {
+        gSubSpriteData1 = b->sub1;
+    }
+    if (b->sub2.pMultiOam == 0 || COOP_ROM_PTR(b->sub2.pMultiOam)) {
+        gSubSpriteData2 = b->sub2;
+    }
     gCoopState.target = b->target;
     gCoopState.rngFrame8 = b->frame8;
     gCoopState.rngFrame16 = b->frame16;

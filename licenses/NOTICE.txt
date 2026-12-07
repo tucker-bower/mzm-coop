@@ -1,0 +1,27 @@
+Zero Mission Co-op — Third-Party Licenses and Source Offer
+==========================================================
+
+Zero Mission Co-op is licensed under the GNU Affero General Public License v3.0
+(AGPL-3.0). Full source code: https://github.com/tucker-bower/mzm-coop
+
+This web distribution incorporates the following third-party software and data:
+
+1. mGBA (https://github.com/mgba-emu/mgba)
+   Copyright (c) 2013-2025 Jeffrey Pfau (endrift) and contributors.
+   Licensed under the Mozilla Public License Version 2.0 (see MPL-2.0-mGBA.txt).
+   Modified files: our extension bank patch is published in full at
+   https://github.com/tucker-bower/mzm-coop/blob/main/patches/mgba.patch
+   and built via https://github.com/tucker-bower/mzm-coop/blob/main/core/build.sh.
+
+2. Archipelago Metroid: Zero Mission World
+   (https://github.com/lilDavid/Archipelago-Metroid-Zero-Mission)
+   Copyright (c) 2024 lilDavid, NoiseCrush.
+   Licensed under the MIT License (see MIT-Archipelago-MZM.txt).
+
+3. MZMR (https://github.com/biosp4rk/mzmr)
+   Copyright (c) 2023 biospark.
+   Licensed under the MIT License (see MIT-MZMR.txt).
+
+4. Emscripten Runtime (https://emscripten.org)
+   Copyright (c) 2010-2025 Emscripten authors.
+   Licensed under the MIT / University of Illinois NCSA License (see MIT-Emscripten.txt).

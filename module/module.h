@@ -9,6 +9,17 @@
  * step through such tables by the game's stride. Test `struct sizes` checks each one we
  * use against the game's own object sizes. */
 #define COOP_DOOR_STRIDE 12
+/* Safe ROM pointer check for wire-supplied OAM/graphics pointers (#23): past GBA header, even-aligned. */
+#define COOP_ROM_PTR(p) (((u32)(p)) >= 0x08000200 && ((u32)(p)) < 0x0A000000 && !(((u32)(p)) & 1))
+/* Word copy inside the 0-wait-state FAST window (avoids retail ROM memcpy wait states). */
+static void CoopCopy32(void* dst, const void* src, u32 bytes) {
+    u32* d = (u32*) dst;
+    const u32* s = (const u32*) src;
+    u32 n = bytes >> 2;
+    while (n--) {
+        *d++ = *s++;
+    }
+}
 
 /* The module's own RAM (module.ld): after the mailbox, at the end of EWRAM. */
 /* What enemies.c remembers of each sprite slot between frames. */
@@ -28,7 +39,7 @@ struct CoopSlot {
 #define COOP_SLOT_HELD_FREEZE (1 << 4) /* held waiting for the authority to freeze it */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
-#define COOP_AI_HOOKS 57
+#define COOP_AI_HOOKS 67
 #define COOP_SHARED_IDS 96 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 /* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
  * elevators, gates, event triggers or scenery. */
@@ -210,6 +221,7 @@ enum CoopRandoItem {
     RANDO_ITEMS
 };
 boolu32 CoopRandoAI(u32 key, void (*ai)(void));
+void CoopRandoFrame(void);
 
 void CoopGameOverFrame(void);
 boolu32 CoopLeaveDownScreen(void);

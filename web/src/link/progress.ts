@@ -123,8 +123,9 @@ export class Progress {
   }
 
   private takeItem(m: ItemMsg, mailbox: Mailbox, rules: Values): void {
+    if (m.area >= 7) return;
     const k = key(m.area, m.room, m.x, m.y);
-    if (!rules.shareTanks || this.partnerItems.has(k)) return;
+    if (!rules.shareTanks || this.partnerItems.has(k) || this.partnerItems.size >= 7 * 64) return;
     this.partnerItems.set(k, m);
     this.giveItem(m, mailbox, rules);
   }

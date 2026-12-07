@@ -94,7 +94,7 @@ export const tests: Test[] = [
         if (rom[p.clip] !== retail[p.clip]) changed++;
       }
       assert.ok(changed > 30, `${changed} tanks changed kind`);
-      const perArea = Array.from(rom.subarray(0x3459a0, 0x3459a0 + 28));
+      const perArea = Array.from(rom.subarray(G.sNumberOfTanksPerArea - ROM_BASE, G.sNumberOfTanksPerArea - ROM_BASE + 28));
       assert.equal(perArea.reduce((x, y) => x + y, 0), 86, "per-area counts sum to the tanks");
       const t = G.COOP_RANDO_TABLE - ROM_BASE, v = new DataView(rom.buffer);
       assert.equal(v.getUint32(t, true), G.COOP_RANDO_MAGIC0);
@@ -104,7 +104,8 @@ export const tests: Test[] = [
         .find((r) => r[0] === morph.area && r[1] === morph.room)!;
       assert.deepEqual(row.slice(2), [ITEMS.indexOf("Morph"), ITEMS.indexOf(s.items[morph.n])]);
       const long = PLACES.find((p) => s.items[p.n] === "Long")!;
-      assert.deepEqual(Array.from(rom.subarray(0x40df78 + 6, 0x40df78 + 9)), [long.area, long.mapX, long.mapY], "the Long Beam hint");
+      const hints = G.sChozoStatueTargets - ROM_BASE;
+      assert.deepEqual(Array.from(rom.subarray(hints + 6, hints + 9)), [long.area, long.mapX, long.mapY], "the Long Beam hint");
       // Only the retail ROM: a tank not where it should be is refused.
       const odd = retail.slice();
       odd[PLACES[1].clip] = 0;
@@ -171,6 +172,53 @@ export const tests: Test[] = [
       assert.equal(equip(b.game).suit & G.SMF_MORPH_BALL, 0, "the partner hasn't the Morph Ball");
       assert.equal(b.game.read16(G.COOP_STATE + G.COOP_STATE_RANDO_SWAPS), 0, "the partner's game swapped nothing: it was given the item");
       done();
+    },
+  },
+  {
+    name: "rando: full ability swap cycle (Morph <-> Long) neither softlocks the Chozo statue nor respawns the pedestal (#32)",
+    async run() {
+      needRom();
+      const morph = PLACES.find((p) => p.item === "Morph")!, long = PLACES.find((p) => p.item === "Long")!;
+      const g = await randoGame(handmade({ [morph.n]: "Long", [long.n]: "Morph" }));
+      // 1. Collect Long Beam from Morph Ball's pedestal.
+      onMorphBall(g);
+      playUntil(g, () => (g.read8(G.gEquipment + G.EQ_BEAMS_ON) & G.BBF_LONG_BEAM) !== 0);
+      assert.ok(equip(g).beams & G.BBF_LONG_BEAM, "got Long Beam at Morph's room");
+      assert.equal(equip(g).suit & G.SMF_MORPH_BALL, 0, "still no Morph Ball");
+      // 2. Leave and re-enter Morph Ball's room: the pedestal must NOT respawn!
+      warp(g, 0, 1);
+      warp(g, morph.area, morph.room);
+      for (let i = 0; i < 30; i++) g.runFrame(0);
+      const hasSprite = (id: number, secondary = false) => {
+        for (let i = 0; i < G.SPRITE_SLOTS; i++) {
+          const s = G.gSpriteData + i * G.SPRITE_SIZE;
+          if ((g.read16(s + G.SP_STATUS) & 1) && g.read8(s + G.SP_ID) === id &&
+              Boolean(g.read8(s + G.SP_PROPERTIES) & G.SP_PROPS_SECONDARY) === secondary) return s;
+        }
+        return 0;
+      };
+      assert.equal(hasSprite(G.PSPRITE_MORPH_BALL), 0, "Morph Ball pedestal did not respawn");
+      // 3. Enter Long Beam's Chozo Statue room while ALREADY owning Long Beam: the Chozo Ball MUST spawn!
+      warp(g, long.area, long.room);
+      for (let i = 0; i < 30; i++) g.runFrame(0);
+      const ball = hasSprite(G.SSPRITE_CHOZO_BALL, true);
+      assert.ok(ball !== 0, "Chozo Ball spawned at Long Beam statue despite already owning Long Beam");
+      // 4. Crack the Chozo Ball shell, let it reveal, then walk Samus into it.
+      const bx = g.read16(ball + G.SP_X), by = g.read16(ball + G.SP_Y);
+      g.write8(ball + G.SP_POSE, G.SPRITE_POSE_DESTROYED);
+      for (let i = 0; i < 60; i++) g.runFrame(0);
+      g.write16(G.gSamusData + G.SD_X, bx);
+      g.write16(G.gSamusData + G.SD_Y, by + 32);
+      playUntil(g, () => (equip(g).suit & G.SMF_MORPH_BALL) !== 0);
+      assert.ok(equip(g).suit & G.SMF_MORPH_BALL, "got Morph Ball from Long Beam's Chozo Statue");
+      assert.ok(equip(g).beams & G.BBF_LONG_BEAM, "kept Long Beam");
+      assert.equal(g.read16(G.COOP_STATE + G.COOP_STATE_RANDO_SWAPS), 2, "two swaps total");
+      // 5. Re-enter Long Beam's room: the Chozo Ball must NOT respawn now that Morph Ball is owned.
+      warp(g, 0, 1);
+      warp(g, long.area, long.room);
+      for (let i = 0; i < 30; i++) g.runFrame(0);
+      assert.equal(hasSprite(G.SSPRITE_CHOZO_BALL, true), 0, "Chozo Ball did not respawn after collection");
+      g.destroy();
     },
   },
 ];

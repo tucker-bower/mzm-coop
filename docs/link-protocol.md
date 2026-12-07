@@ -15,7 +15,7 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 
 | `t` | Fields | When |
 |---|---|---|
-| `helo` | `v` protocol, `rom` SHA-1 of the co-op ROM, `name` (≤12), `suit`, `host`, `rules` (host only) | First thing, both sides. A different `rom` is refused: for a randomizer both need the same seed |
+| `helo` | `v` protocol, `rom` SHA-1 of the co-op ROM, `name` (≤12), `suit`, `host`, `rules` (host only), `rando?` (seed name, D66) | First thing, both sides. A different `rom` is refused unless a joiner switches to the host's built-in randomizer seed |
 | `start` | | Host pressed Start in the lobby |
 | `rules` | `rules`: changed adventure settings | Host changed settings live |
 | `chat` | `text` | Reserved |
@@ -41,11 +41,11 @@ Anything else, or anything malformed, is dropped (`parseReliable`, tested).
 | Type | Byte 0 | Then |
 |---|---|---|
 | PRES | 1 | u32 sequence (the host's own, D34), u16 frames in this room, u8 enemies verdict (from the senior: 0 apart, 1 senior runs the room, 2 junior does), u8 the scene playing (`gCurrentCutscene`, D35), then the raw `CoopSamus` bytes from the sender's mailbox (`samusSize` from the ROM header). Its `flags` say whether a boss fight is on (`COOP_SELF_BOSS`) and whether the player is dying or has fallen (`COOP_SELF_DYING`, `COOP_SELF_FALLEN`, D38); its `bossEvents` are the bosses that file has killed, which the receiver sets in its own (a union, D26) |
-| PING | 2 | f64 sender's `performance.now()` |
-| PONG | 3 | the PING's f64, echoed |
-| SNAP | 4 | The room authority's shared sprites, every frame: u32 seq (its module frame), u8 area, room, spriteset, pad, u32 slot mask, then 56 bytes per slot in the mask. Byte 8's bit 0 (`COOP_SNAP_BOSS`) adds a 96-byte boss block (`CoopBossState`: present, target Samus, the frame counters, `gBossWork`, `gSubSpriteData1` and 2) at the end (D36). The newest is kept |
+| PING | 2 | f64 sender's `performance.now()`, u32 sender's host frame (13 bytes total, D65) |
+| PONG | 3 | the PING's f64 + u32, echoed (verified against the sender's last PING) |
+| SNAP | 4 | The room authority's shared sprites, every frame: u32 seq (host-owned, D34), u8 area, room, spriteset, flags, u32 slot mask, then 56 bytes per slot in the mask. Byte 8's bit 0 (`COOP_SNAP_BOSS`) adds a 96-byte boss block (`CoopBossState`: present, target Samus, the frame counters, `gBossWork`, `gSubSpriteData1` and 2, liquid offset) at the end (D36, D55, D58). The newest is kept |
 
-PRES goes every frame (~250 bytes, ~15 KB/s); SNAP, from an authority with a guest, about 56 bytes per enemy (a typical room: 0.2-0.6 KB, up to 30 KB/s). Fast messages over 2 KB are dropped. The receiver keeps only the newest by frame number, since the channel is unordered. A ping goes every 60 frames, and its round trip is shown with the FPS.
+PRES goes every frame (441 bytes: 9-byte header + 432-byte `CoopSamus`, ~26.5 KB/s); SNAP, from an authority with a guest, about 56 bytes per enemy (a typical room: 0.2–0.6 KB, up to ~35 KB/s). Fast messages over 2 KB are dropped. The receiver keeps only the newest by frame number, since the channel is unordered. A ping goes every 60 frames, and its round trip is shown with the FPS.
 
 ## Signalling
 
@@ -54,5 +54,3 @@ PRES goes every frame (~250 bytes, ~15 KB/s); SNAP, from an authority with a gue
 ## Progression (M2, `web/src/link/progress.ts`, D26)
 
 Progress is a union that only grows: the items each player took, by location, and their ability bits. Every message can arrive any number of times. The receiver's module adds an item only if it isn't in this file's collected list (then the tank's capacity, by the game's own table and cap, and its block vanishes if the receiver is in that room), and ORs ability bits in. Nothing is a delta, so nothing double-counts and nothing echoes: an item the module adds is marked as already reported. Current energy and ammo are topped up only with "Tanks refill: Both". Commands wait until the receiver is in play and not in a banner. When a file starts on either side, the host gives its game all the partner's items and bits again.
-
-Planned: `map` and `event`.

@@ -17,10 +17,10 @@ const TANK_ORDER: Item[] = ["Energy", "Missile", "Super", "Power"];
 const TANK_BG1: Partial<Record<Item, number>> = { Missile: 0x48, Energy: 0x49, Power: 0x4a, Super: 0x4b };
 /** The Imago larva's tank has a second block, its right half (MZMR FinalChanges). */
 const LARVA_PLACE = 50, LARVA_RIGHT_CLIP = 0x67a199;
-/** sNumberOfTanksPerArea: per area, energy, missile, super, power bomb. */
-const TANKS_PER_AREA = 0x3459a0;
-/** sChozoStatueTargets: 12 bytes each; the target's area, x and y at 6, 7 and 8. */
-const HINT_TARGETS = 0x40df78;
+/** sNumberOfTanksPerArea: per area, energy, missile, super, power bomb (generated from ELF, D24). */
+const TANKS_PER_AREA = G.sNumberOfTanksPerArea - ROM_BASE;
+/** sChozoStatueTargets: 12 bytes each; the target's area, x and y at 6, 7 and 8 (generated from ELF, D24). */
+const HINT_TARGETS = G.sChozoStatueTargets - ROM_BASE;
 /** The hints, in that table's order (TARGET_*), for the abilities they point to. */
 const HINTED: Item[] = ["Long", "Bomb", "Ice", "Speed", "Hi", "Varia", "Wave", "Screw"];
 
@@ -48,7 +48,7 @@ export function randomizeRom(retail: Uint8Array, seed: Seed): Uint8Array {
 
   // The abilities' table, for the module.
   const t = G.COOP_RANDO_TABLE - ROM_BASE;
-  if (rom.subarray(t, t + 16 + 4 * G.COOP_RANDO_MAX).some((b) => b !== 0xff)) throw new RomError("the ROM's free space isn't free");
+  if (rom.subarray(t, t + 12 + 4 * G.COOP_RANDO_MAX + 64).some((b) => b !== 0xff)) throw new RomError("the ROM's free space isn't free");
   const entries = PLACES.filter((p) => !isTank(p.item));
   if (entries.length > G.COOP_RANDO_MAX) throw new RomError("too many abilities for the table");
   const v = new DataView(rom.buffer, rom.byteOffset);
@@ -64,7 +64,8 @@ export function randomizeRom(retail: Uint8Array, seed: Seed): Uint8Array {
     rom[o + 3] = ITEMS.indexOf(seed.items[p.n]);
   });
   // The seed's name after the table, for anyone reading the ROM.
-  const name = new TextEncoder().encode(`mzm-coop rando ${seed.version} ${seed.seed}\0`).subarray(0, 64);
+  const name = new TextEncoder().encode(`mzm-coop rando ${seed.version} ${seed.seed}`).subarray(0, 63);
+  rom.fill(0, t + 12 + G.COOP_RANDO_MAX * 4, t + 12 + G.COOP_RANDO_MAX * 4 + 64);
   rom.set(name, t + 12 + G.COOP_RANDO_MAX * 4);
 
   // Hints: each to where its ability is now.

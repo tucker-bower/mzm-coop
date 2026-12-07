@@ -241,7 +241,7 @@ export class Mailbox {
 
   /** Queues a command for the module; it runs at the next safe point in play. */
   command(type: number, ...args: number[]): void {
-    this.outbox.push({ type, args });
+    if (this.outbox.length < 4096) this.outbox.push({ type, args });
     this.flush();
   }
 

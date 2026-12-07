@@ -968,15 +968,18 @@ export const tests: Test[] = [
       assert.equal(email.attachments[0].filename, "r1.json.gz");
       assert.equal(Buffer.from(email.attachments[0].content, "base64").toString("hex"), "010203");
       assert.ok(email.text.includes("the door stuck") && email.text.includes("mzm-coop"));
-      // Sending: what the relay is given, and what the player is told.
-      let sent: { url: string; body: any } | null = null;
+      // Sending: what the relay is given (base64 body + metadata headers), and what the player is told.
+      let sent: { url: string; headers: Record<string, string>; body: string } | null = null;
       const ok = (async (url: string, init: RequestInit) => {
-        sent = { url, body: JSON.parse(String(init.body)) };
-        return new Response("{}", { status: 200 });
+        sent = { url, headers: init.headers as Record<string, string>, body: String(init.body) };
+        return new Response("{\"ok\":true}", { status: 200 });
       }) as typeof fetch;
-      assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(4), "https://relay.test", ok), null);
+      assert.equal(await sendReport("r1", "0.1.2", "door stuck", new Uint8Array([1, 2, 3]), "https://relay.test", ok), null);
       assert.equal(sent!.url, "https://relay.test");
-      assert.equal(sent!.body.subject, reportSubject("r1", "0.1.0"));
+      assert.equal(sent!.headers["X-Report-Name"], "r1");
+      assert.equal(sent!.headers["X-Report-Version"], "0.1.2");
+      assert.equal(decodeURIComponent(sent!.headers["X-Report-Note"]), "door stuck");
+      assert.equal(Buffer.from(sent!.body, "base64").toString("hex"), "010203");
       assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(4), "", ok), "no relay");
       assert.equal(await sendReport("r1", "0.1.0", "", new Uint8Array(MAX_SEND + 1), "https://relay.test", ok), "it's too big to send");
       const refused = (async () => new Response("no", { status: 422 })) as unknown as typeof fetch;
@@ -988,6 +991,35 @@ export const tests: Test[] = [
       assert.equal(url.pathname, REPORT_EMAIL);
       assert.equal(url.searchParams.get("subject"), reportSubject("r1", "0.1.0"));
       assert.ok(url.searchParams.get("body")!.includes("r1.json.gz"));
+    },
+  },
+  {
+    name: "security (#23): malformed helo suit/host, unvalidated rules, bad pull scene, and repeated pulled are rejected",
+    run() {
+      // Float suit crashes SUIT_COLOURS[1.5] without integer validation.
+      assert.equal(parseReliable(JSON.stringify({ t: "helo", v: 12, rom: "abc", name: "x", suit: 1.5, host: true })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "helo", v: 12, rom: "abc", name: "x", suit: 99, host: true })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "helo", v: 12, rom: "abc", name: "x", suit: 0, host: "yes" })), null);
+      // Rules message is sanitized & clamped, non-object rejected.
+      assert.equal(parseReliable(JSON.stringify({ t: "rules", rules: "evil" })), null);
+      const r = parseReliable(JSON.stringify({ t: "rules", rules: { enemyHp: 99999, evil: 1 } })) as { t: "rules"; rules: Record<string, number> };
+      assert.ok(r && r.rules.enemyHp === 400 && !("evil" in r.rules));
+      // Pull rejects out-of-range area and arbitrary non-shared cutscenes.
+      assert.equal(parseReliable(JSON.stringify({ t: "pull", a: [7, 0, 0] })), null);
+      assert.equal(parseReliable(JSON.stringify({ t: "pull", a: [0, 0, 1] })), null);
+      assert.ok(parseReliable(JSON.stringify({ t: "pull", a: [0, 0, 0] })) !== null);
+      // Repeated pulled messages cannot extend hold indefinitely.
+      const tog = new Together();
+      const mb = { command() {}, flush() {} } as unknown as Mailbox;
+      const bossMe = { valid: true, area: 1, room: 5, boss: true, dying: false, fallen: false, x: 0, y: 0, pose: 0, camX: 0, camY: 0, bossEvents: 0 };
+      const other = { valid: true, area: 0, room: 0, boss: false, dying: false, fallen: false, x: 0, y: 0, pose: 0, camX: 0, camY: 0, bossEvents: 0 };
+      tog.step({ scene: 0, me: bossMe, partner: other, partnerScene: 0, area: 1, door: 2 }, mb, true);
+      assert.ok(tog.held, "holding for pull");
+      tog.receive({ t: "pulled", ok: true });
+      const firstUntil = tog.hold!.until;
+      for (let i = 0; i < 100; i++) tog.step({ scene: 0, me: bossMe, partner: other, partnerScene: 0, area: 1, door: 2 }, mb, false);
+      tog.receive({ t: "pulled", ok: true });
+      assert.equal(tog.hold!.until, firstUntil, "second pulled cannot extend hold");
     },
   },
 ];

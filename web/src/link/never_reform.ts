@@ -75,9 +75,10 @@ export class NeverReform {
 
   receive(m: BrokenMsg, mailbox: Mailbox): void {
     for (const b of m.b) {
+      if (b[0] >= 7) continue;
       const k = key(b);
-      this.theirs.add(k);
-      if (this.given.has(k)) continue;
+      if (this.theirs.size < 7 * 512) this.theirs.add(k);
+      if (this.given.has(k) || this.given.size >= 7 * 256) continue;
       this.given.set(k, b);
       this.stats.taken++;
       mailbox.command(G.COOP_CMD_BROKEN, ...b);

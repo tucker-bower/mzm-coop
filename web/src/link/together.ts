@@ -26,7 +26,7 @@ export interface PulledMsg {
 export type TogetherMsg = PullMsg | PulledMsg;
 
 /** Scenes that start on the way into a room: the warp plays them on the way. */
-const ON_THE_WAY = new Set<number>([
+export const ON_THE_WAY = new Set<number>([
   G.CUTSCENE_KRAID_RISING, G.CUTSCENE_MOTHER_BRAIN_CLOSE_UP, G.CUTSCENE_RIDLEY_IN_SPACE,
   G.CUTSCENE_RIDLEY_LANDING, G.CUTSCENE_ENTER_TOURIAN, G.CUTSCENE_MECHA_RIDLEY_SEES_SAMUS,
 ]);
@@ -77,6 +77,7 @@ export class Together {
   /** Pulls made and taken, for tests. */
   stats = { pulls: 0, pulled: 0, refused: 0 };
   private t = 0;
+  private gotAnswer = false;
   private lastScene = 0;
   /** The shared scene this game is in, once the partner was seen in it too. */
   private shared = 0;
@@ -92,6 +93,7 @@ export class Together {
 
   newLink(): void {
     this.hold = null;
+    this.gotAnswer = false;
     this.pending = null;
     this.shared = 0;
     this.following = 0;
@@ -100,9 +102,14 @@ export class Together {
   receive(m: TogetherMsg): void {
     if (m.t === "pull") this.pending = { a: m.a, since: this.t };
     else if (this.hold?.why === "pull") {
-      if (m.ok) this.hold.until = this.t + WAIT.arrive;
-      else {
+      if (m.ok) {
+        if (!this.gotAnswer) {
+          this.gotAnswer = true;
+          this.hold.until = this.t + WAIT.arrive;
+        }
+      } else {
         this.hold = null;
+        this.gotAnswer = false;
         this.notes.push("Your partner is busy: on you go alone.");
       }
     }
@@ -160,6 +167,7 @@ export class Together {
   }
 
   private pull(a: PullMsg["a"]): void {
+    this.gotAnswer = false;
     this.stats.pulls++;
     this.send({ t: "pull", a });
     this.wait("pull", a[2], WAIT.answer);

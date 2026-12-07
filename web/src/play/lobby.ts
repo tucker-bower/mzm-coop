@@ -11,6 +11,7 @@ import type { Device } from "../ui/input.ts";
 import { keyName, type KeyBindings } from "../controls.ts";
 import { gMainGameMode, GM_FILE_SELECT } from "../generated/game.ts";
 import { saveSeedChoice, type GameRom, type RomMaker } from "./game_rom.ts";
+import { sanitizeRules } from "../settings.ts";
 
 /** "W A S D", as the couch message names a layout's directions. */
 function moveKeys(k: KeyBindings): string {
@@ -205,7 +206,10 @@ export class Lobby {
         link = await (hosting ? hostRoom(code, abort.signal) : joinRoom(code, abort.signal));
         wait.status = "Linked. Checking your games match";
         partner = await handshake(link, helo(), 10000, hosting ? undefined : switchSeed);
-        if (!hosting && partner.rules) host.rules = { ...host.rules, ...partner.rules };
+        if (!hosting && partner.rules) {
+          const clean = sanitizeRules(partner.rules);
+          if (clean) host.rules = { ...host.rules, ...clean };
+        }
         host.partner = { name: partner.name, suit: partner.suit };
         host.attach(link);
         if (hosting) {

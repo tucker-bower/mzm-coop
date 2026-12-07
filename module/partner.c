@@ -55,6 +55,9 @@ static void CopyRecolored(u16* dst, const u16* src, u32 count, u32 suit) {
 /* One of Samus's OAM lists, as the bank's objects: her sheet's tiles are the partner's sheet's,
  * her palettes theirs. `lowByteCount`: how the game reads that list's count. */
 static void DrawList(const u16* src, s32 x, s32 y, u32 priority, u32 lowByteCount) {
+    if (!COOP_ROM_PTR(src)) {
+        return;
+    }
     CoopExtList(src, x, y, lowByteCount ? COOP_EXT_LIST_LOW_BYTE_COUNT : 0,
                 COOP_EXT_LOOK(COOP_EXT_SHEET_ROW(0) * 32, priority, COOP_EXT_SAMUS_PALETTE(0),
                               COOP_EXT_SAMUS_PALETTE(0) + 1));
@@ -62,7 +65,7 @@ static void DrawList(const u16* src, s32 x, s32 y, u32 priority, u32 lowByteCoun
 
 /* Copies graphics meant for `offset` in Samus's sheet to the partner's, in the bank. */
 static void CopyToSheet(const void* src, u32 offset, u32 size) {
-    if (offset + size > 0x1000) {
+    if (!COOP_ROM_PTR(src) || offset + size > 0x1000) {
         return;
     }
     CoopExtCopy(src, COOP_EXT_VRAM + COOP_EXT_SHEET_ROW(0) * 0x400 + offset, size);
@@ -83,7 +86,7 @@ boolu32 CoopDrawingPartner(void) {
  * applied (ColorFadingUpdate: colorArray[fadeTimer - 1], fadeTimer then counted on). Returns
  * whether the partner is drawn. */
 boolu32 CoopDoorFade(void) {
-    const struct ColorFadingData* d = &sColorFadingData[gColorFading.type];
+    const struct ColorFadingData* d;
     const struct ColorFadingColorInfo* info;
     u32 kind, level, t;
 
@@ -91,7 +94,11 @@ boolu32 CoopDoorFade(void) {
     if (!CoopDrawingPartner()) {
         return FALSE;
     }
-    if (gColorFading.type >= COLOR_FADING_COUNT || d->fadeFunction == COLOR_FADING_FUNCTION_EMPTY || !(d->objColorMask & 1)) {
+    if (gColorFading.type >= COLOR_FADING_COUNT) {
+        return TRUE;
+    }
+    d = &sColorFadingData[gColorFading.type];
+    if (d->fadeFunction == COLOR_FADING_FUNCTION_EMPTY || !(d->objColorMask & 1)) {
         return TRUE;
     }
     info = &sColorFadingColorInfo[gColorFading.useSecondColorSet ? d->secondColorSet : d->firstColorSet];

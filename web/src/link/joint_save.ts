@@ -28,11 +28,14 @@ export class JointSave {
   stats = { saved: 0, joint: 0 };
   /** The partner's save waiting for this game to be in play, and their presence there. */
   private pending: { area: number; room: number; bg: number[]; refill: number; place: Uint8Array | null } | null = null;
+  /** Partner's last valid raw presence per (area, room), in case they leave the save room before `saved` arrives (#38). */
+  private roomPlaces = new Map<number, Uint8Array>();
   /** Reads this game's background positions (set by the host). */
   readBg: () => number[] = () => [0, 0, 0, 0, 0, 0, 0, 0];
 
   newLink(): void {
     this.pending = null;
+    this.roomPlaces.clear();
   }
 
   event(ev: { type: number; args: number[] }): void {
@@ -48,17 +51,24 @@ export class JointSave {
   }
 
   receive(m: SavedMsg): void {
-    this.pending = { area: m.a[0], room: m.a[1], bg: m.bg, refill: m.r, place: null };
+    const key = (m.a[0] << 8) | m.a[1];
+    this.pending = { area: m.a[0], room: m.a[1], bg: m.bg, refill: m.r, place: this.roomPlaces.get(key)?.slice() ?? null };
   }
 
   /** Each frame, after the partner's presence is in. `raw`: its bytes, when one came. */
   step(mailbox: Mailbox, me: Presence, partner: Presence | null, raw: Uint8Array | null): void {
+    if (raw && partner && partner.valid && partner.area < 7) {
+      const key = (partner.area << 8) | partner.room;
+      this.roomPlaces.delete(key);
+      this.roomPlaces.set(key, raw.slice());
+      if (this.roomPlaces.size > 16) this.roomPlaces.delete(this.roomPlaces.keys().next().value!);
+    }
     const p = this.pending;
     if (!p) return;
     // The partner's presence while they're still in the save room is the place to save at.
     if (raw && partner && partner.valid && partner.area === p.area && partner.room === p.room) p.place = raw.slice();
-    // (The module runs it only in play, so not while this player is down or mid-door.)
-    if (!p.place || !me.valid) return;
+    // Wait until this game is in play and the command outbox is clear so PRES doesn't race with COOP_CMD_SAVE.
+    if (!p.place || !me.valid || mailbox.pending > 0) return;
     mailbox.writePartner(p.place);
     mailbox.saveBg = p.bg;
     mailbox.command(G.COOP_CMD_SAVE, p.refill);

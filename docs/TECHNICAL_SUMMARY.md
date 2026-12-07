@@ -17,7 +17,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 
 - **Core** (`core/`): mGBA built to WebAssembly by `core/build.sh`, wrapped by `core/coop_core.c`. The `mzc_*` API covers lifecycle, a frame with keys, video, audio, memory regions, savestates and battery saves. `web/src/core.ts` is the TypeScript side: `Core.newGame(rom)` returns a `Game`. Our mGBA has an **extension bank** (`patches/mgba.patch`, D49, [design](design/extension-bank.md)): 512 KB at 0x01000000 with its own sprite tiles, palettes and objects drawn with the game's, a command processor (copies, whole sprite frames, remaps) that costs the game no time, RAM for the mod, a cycle clock, and a window where the mod's code runs with no wait states (D51).
 - **Module** (`module/`): C and a little assembly, built with `make` against the decompilation's headers and symbols (`module/build.sh`), linked at 0x08C00000. A file per feature:
-  - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence; the map-screen and demo cases have hooks too) and `CoopVBlank` (the game's vblank handler, then the drawing).
+  - `coop.c`: the mailbox header, `CoopFrame` (each in-game frame, hooked into the main loop's in-game case: run the host's commands, report progress, write this Samus's presence; the map-screen, demo and game-over cases have hooks too) and `CoopVBlank` (the game's vblank handler, then the drawing).
   - `partner.c`: draws the partner from the mailbox in the extension bank (their own sheet and palettes: every room, nothing of the game's touched), and recolours both Samuses to their suit colours.
   - `ext.c`: the extension bank's drawing each vblank, as commands (D49).
   - Through a door, `CoopVBlankLoad` (the game's loading-time vblank, hooked) draws the partner on through your room's fade out and the next one's fade in, the bank's palettes faded to the level the game just applied (D52).
@@ -42,7 +42,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 - **Mailbox** (`module/coop.h`, `web/src/link/mailbox.ts`): presence both ways, plus a command ring (host to game) and an event ring (game to host). The module's header at 0x08C00000 lists the offsets, so the host reads them rather than hard-coding them (D25).
 - **Host** (`web/src/link/host.ts`): `CoopHost.step(keys)` runs one frame, then: passes progress both ways, sets the suit colours, sends this player's presence and a ping each second, and writes a newly arrived partner presence into the mailbox. A partner unheard for two seconds is cleared. `together.ts` pulls the partner into boss rooms and scenes, and holds this game (doesn't run its frame) while waiting for them (D35). `revive.ts` decides what a death becomes: up beside the partner, down while they fight a boss, or the Game Over (D38). `joint_save.ts` passes station saves to the partner's game, and the session writes saves to the browser at once (D39). `go.ts` says when a partner is linked, for L on the map (D40). `world.ts` reads the shared world's bit sets twice a second and trades what's new (D43); `room_blocks.ts` gives a room's late arrival its blocks (D42) and passes a shared room's block changes live; `never_reform.ts` trades never-reform blocks (D45); `escape.ts` trades escape timers and who's aboard (D46).
 - **Randomizer** (`web/src/rando/`, D66): `logic.ts` sweeps the logic (`logic.json`, from the Archipelago world) for what a set of items reaches; `fill.ts` makes a seed by assumed fill and writes its spoiler log; `rom.ts` writes a seed into a copy of the retail ROM (tank blocks, per-area counts, hints, and the abilities' table for `rando.c`) before the co-op patch goes on. `play/game_rom.ts` makes the ROM a game runs from the player's ROM and seed; `play/rando_menu.ts` is the menu. The generators are in `tools/rando/`.
-- **Save files** (`web/src/play/saves.ts`, `ui/screens/saves.ts`): the saves this browser keeps, downloaded as `.sav` files or replaced from checked ones (D41). It writes only the mailbox.
+- **Save files** (`web/src/play/saves.ts`, `ui/screens/saves.ts`): the saves this browser keeps, downloaded as `.sav` files or replaced from checked ones (D41).
 - **Progress** (`web/src/link/progress.ts`): sends the module's item and ability events to the partner; turns the partner's into commands; sends everything again (a `sync`) on link and on each file start (D26).
 - **Enemies** (`web/src/link/enemies.ts`, D29, [design](design/shared-enemies.md)): decides who is the room's authority (the senior decides: whoever came in first), sends the authority's shared sprite slots every frame (`SNAP`), writes the newest into a guest's mailbox, and passes the guest's hits back.
 - **Link** (`web/src/link/`): `protocol.ts` defines the messages and `localPair()`; `rtc.ts` is WebRTC with ntfy.sh signalling. See [link-protocol.md](link-protocol.md).
@@ -52,9 +52,9 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 
 | What | Where | Size |
 |---|---|---|
-| Module code | ROM 0x08C00000 | ~15 KB |
+| Module code | ROM 0x08C00000 | ~18.6 KB |
 | Mailbox (`CoopLink`) | EWRAM 0x0203F300 | 0xA44 of 0xAC0 |
-| Module RAM (`gCoopState`) | EWRAM 0x0203FDC0 | 0x210 of 0x240 |
+| Module RAM (`gCoopState`) | EWRAM 0x0203FDC0 | 0x220 of 0x240 |
 | Partner graphics | extension bank tile rows 0-3 (a Samus sheet) | 4 KB of 128 KB |
 | Partner palettes | extension bank palettes 0-1 | 64 B of 2 KB |
 | Partner, shot and effect objects | extension bank objects | up to ~60 of 256 |
@@ -74,6 +74,6 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
 
 Three tiers (AGENTS.md):
 - `npm run test:pure`: settings, protocol, progress union, suit colours, struct sizes. No ROM, no emulator.
-- `npm test` (`harness/run.ts`): 38 tests in Node, headless, a child process per file in parallel, skipping what passed on this build. Game tests need `roms/mzm_us.gba` and are skipped without it. Two linked games come from `linkedPair()`; rooms are reached with the module's warp; set-up state is kept as in-memory checkpoints.
+- `npm test` (`harness/run.ts`): 170+ tests across 27 files in Node, headless, a child process per file in parallel, skipping what passed on this build. Game tests need `roms/mzm_us.gba` and are skipped without it. Two linked games come from `linkedPair()`; rooms are reached with the module's warp; set-up state is kept as in-memory checkpoints.
 - `npm run smoke` (`tools/browser_smoke.ts`): drives the built page in headless Chromium and saves screenshots to `.env/out/web/`. With `-- --online` it links two tabs through the real signalling server.
 - `npm run typecheck`; `npm run doctor` for the toolchain.

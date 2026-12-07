@@ -103,14 +103,19 @@ export class RoomBlocks {
   private last: RoomMaps | null = null;
   /** Cells sent to this game from the partner's and not yet in it: not ours to send. */
   private pending = new Map<number, number>();
+  private lastAnswer = -100;
+  private frames = 0;
 
   newLink(): void {
     this.asked = false;
     this.last = null;
+    this.pending.clear();
+    this.lastAnswer = -100;
   }
 
   /** Each frame: the late one asks for the room's blocks; both send what changed. */
   step(game: Game, me: Presence, partner: Presence | null, role: number, playing: boolean): void {
+    this.frames++;
     if (!me.valid) return;
     const key = (me.area << 8) | me.room;
     if (key !== this.roomKey) {
@@ -177,7 +182,7 @@ export class RoomBlocks {
   }
 
   /** The partner's question (answered with this game's maps, if it's in that room), answer or cells. */
-  receive(m: BlocksMessage, game: Game, mailbox: Mailbox, me: Presence | null): void {
+  receive(m: BlocksMessage, game: Game, mailbox: Mailbox, me: Presence | null, role: number = G.COOP_ROLE_GUEST): void {
     if (!me?.valid || m.a[0] !== me.area || m.a[1] !== me.room) return;
     const maps = readMaps(game);
     if (!maps) return;
@@ -189,6 +194,8 @@ export class RoomBlocks {
       return;
     }
     if (m.t === "blocks?") {
+      if (this.frames - this.lastAnswer < 30) return;
+      this.lastAnswer = this.frames;
       this.stats.answered++;
       for (let at = 0; at < maps.w * maps.h; at += BLOCKS_PER_MSG) {
         const end = Math.min(at + BLOCKS_PER_MSG, maps.w * maps.h);
@@ -197,6 +204,7 @@ export class RoomBlocks {
       }
       return;
     }
+    if (role !== G.COOP_ROLE_GUEST) return;
     if (m.w !== maps.w || m.h !== maps.h) return;
     const bg1 = fromB64(m.bg1), clip = fromB64(m.clip);
     if (!bg1 || !clip || bg1.length !== clip.length || m.at + bg1.length > maps.w * maps.h) return;

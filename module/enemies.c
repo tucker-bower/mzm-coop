@@ -249,7 +249,10 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
             ignore = 0;
             samusBits = 0;
         }
-        *s = *a;
+        if (a->pOam != 0 && !COOP_ROM_PTR(a->pOam)) {
+            continue; /* refuse untrusted non-ROM OAM pointer (#23) */
+        }
+        CoopCopy32(s, a, sizeof(*s));
         s->standingOnSprite = standing;
         s->ignoreSamusCollisionTimer = ignore;
         s->status = (s->status & ~(SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP)) | samusBits;

@@ -1,14 +1,14 @@
 /* The randomizer's abilities (D66). A randomized ROM (web/src/rando/) moves tanks itself, by
- * rewriting their blocks in the room data; abilities come from sprites, whose code decides
- * the item, so the ROM carries a table (COOP_RANDO_TABLE) and the module swaps them here.
+ * rewriting their blocks in the room data; abilities come from sprites, whose code checks
+ * gEquipment for their vanilla ability on spawn and sets it on pickup.
  *
- * Each sprite that hands out an ability (the Chozo statues' balls, the unknown-item statues,
- * the Morph Ball, the Charge Beam, the Power Grip) runs as the game has it, and if it gave
- * an ability, the table's item for this room is given instead. Its message banner, spawned
- * then or soon after, is changed to the new item's, and the game's own banner code then
- * turns it on (gCurrentItemBeingAcquired, the status screen), as for the item it names.
- * The game's events stay as it sets them: they're the place's (a statue used, a room's
- * state after it), which is how the randomizer's logic counts them too.
+ * In split pools, the 14 ability locations hold a bijection of the 14 abilities, so a location
+ * has been collected iff Samus already owns the ability placed there (`to = Placed(from)`).
+ * Wrapping every ability sprite (all 11 Chozo statues + their balls/parts, Morph Ball,
+ * Charge Beam, Power Grip) projects `from`'s equipment bit to match whether Samus owns `to`
+ * while the sprite's AI runs, restores the real bits afterwards, and grants `to` (swapping
+ * the banner) if the AI newly set `from`'s bit. This prevents both cycle softlocks (a statue
+ * refusing to spawn because its vanilla item was found elsewhere) and infinite respawns.
  */
 #include "module.h"
 #include "gba.h"
@@ -56,14 +56,23 @@ static boolu32 TableValid(void) {
            t->version == COOP_RANDO_VERSION && t->count <= COOP_RANDO_MAX;
 }
 
-/* The ability these new bits are, or 0. */
-static u32 AbilityOf(u32 beam, u32 suit) {
-    u32 i;
-    for (i = RANDO_LONG; i < RANDO_ITEMS; i++) {
-        if ((sAbilities(i).beam && sAbilities(i).beam == beam && !suit) ||
-            (sAbilities(i).suit && sAbilities(i).suit == suit && !beam)) {
-            return i;
-        }
+/* The vanilla ability associated with a primary sprite id, or 0 for none (e.g. hint statues). */
+static u32 VanillaOf(u32 primaryId) {
+    switch (primaryId) {
+        case PSPRITE_CHOZO_STATUE_LONG: return RANDO_LONG;
+        case PSPRITE_CHARGE_BEAM: return RANDO_CHARGE;
+        case PSPRITE_CHOZO_STATUE_ICE: return RANDO_ICE;
+        case PSPRITE_CHOZO_STATUE_WAVE: return RANDO_WAVE;
+        case PSPRITE_CHOZO_STATUE_PLASMA_BEAM: return RANDO_PLASMA;
+        case PSPRITE_CHOZO_STATUE_BOMB: return RANDO_BOMB;
+        case PSPRITE_CHOZO_STATUE_VARIA: return RANDO_VARIA;
+        case PSPRITE_CHOZO_STATUE_GRAVITY: return RANDO_GRAVITY;
+        case PSPRITE_MORPH_BALL: return RANDO_MORPH;
+        case PSPRITE_CHOZO_STATUE_SPEEDBOOSTER: return RANDO_SPEED;
+        case PSPRITE_CHOZO_STATUE_HIGH_JUMP: return RANDO_HI;
+        case PSPRITE_CHOZO_STATUE_SCREW: return RANDO_SCREW;
+        case PSPRITE_CHOZO_STATUE_SPACE_JUMP: return RANDO_SPACE;
+        case PSPRITE_POWER_GRIP: return RANDO_GRIP;
     }
     return 0;
 }
@@ -74,11 +83,17 @@ static u32 Placed(u32 from) {
     u32 i;
     for (i = 0; i < t->count; i++) {
         const struct CoopRandoEntry* e = &t->entries[i];
-        if (e->area == gCurrentArea && e->room == gCurrentRoom && e->from == from) {
-            return e->to < RANDO_ITEMS && e->to != from ? e->to : 0;
+        boolu32 sameRoom = e->area == gCurrentArea &&
+                           (e->room == gCurrentRoom || (from == RANDO_CHARGE && gCurrentArea == 0 && gCurrentRoom == 19));
+        if (sameRoom && e->from == from) {
+            return e->to >= RANDO_LONG && e->to < RANDO_ITEMS && e->to != from ? e->to : 0;
         }
     }
     return 0;
+}
+
+static boolu32 HasAbility(u32 item) {
+    return (gEquipment.beamBombs & sAbilities(item).beam) != 0 || (gEquipment.suitMisc & sAbilities(item).suit) != 0;
 }
 
 static void Give(u32 item) {
@@ -94,29 +109,40 @@ static void Give(u32 item) {
     }
 }
 
-/* An item sprite's AI, then the swap if it gave an ability. */
-static void ItemAI(void (*ai)(void)) {
+/* Runs an ability/statue sprite with `from`'s equipment bit projected from whether Samus owns `to`. */
+static void ItemAI(u32 from, void (*ai)(void)) {
     struct Equipment* e = &gEquipment;
-    u32 beam = e->beamBombs, suit = e->suitMisc, from, to;
+    u32 to = from ? Placed(from) : 0;
+    u8 realBeam, realSuit, fromBeam, fromSuit;
+    boolu32 hadTo, gotFrom;
 
+    if (to < RANDO_LONG) {
+        ai();
+        return;
+    }
+    realBeam = e->beamBombs;
+    realSuit = e->suitMisc;
+    fromBeam = sAbilities(from).beam;
+    fromSuit = sAbilities(from).suit;
+    hadTo = HasAbility(to);
+    if (hadTo) {
+        e->beamBombs |= fromBeam;
+        e->suitMisc |= fromSuit;
+    } else {
+        e->beamBombs &= ~fromBeam;
+        e->suitMisc &= ~fromSuit;
+    }
     ai();
-    beam = e->beamBombs & ~beam;
-    suit = e->suitMisc & ~suit;
-    if (!(beam | suit)) {
-        return;
+    gotFrom = !hadTo && ((e->beamBombs & fromBeam) != 0 || (e->suitMisc & fromSuit) != 0);
+    e->beamBombs = realBeam;
+    e->suitMisc = realSuit;
+    if (gotFrom) {
+        Give(to);
+        gCoopState.bannerFrom = sAbilities(from).message;
+        gCoopState.bannerTo = sAbilities(to).message;
+        gCoopState.bannerTimer = BANNER_WAIT;
+        gCoopState.randoSwaps++;
     }
-    from = AbilityOf(beam, suit);
-    to = from ? Placed(from) : 0;
-    if (to < RANDO_LONG) { /* none, or a tank: this table moves abilities only (tanks are in the rooms) */
-        return;
-    }
-    e->beamBombs &= ~beam;
-    e->suitMisc &= ~suit;
-    Give(to);
-    gCoopState.bannerFrom = sAbilities(from).message;
-    gCoopState.bannerTo = sAbilities(to).message;
-    gCoopState.bannerTimer = BANNER_WAIT;
-    gCoopState.randoSwaps++;
 }
 
 /* A banner, before its first frame: the swapped item's, if it's the one we wait for. */
@@ -128,28 +154,35 @@ static void BannerAI(void (*ai)(void)) {
     ai();
 }
 
+void CoopRandoFrame(void) {
+    if (gCoopState.bannerTimer) {
+        gCoopState.bannerTimer--;
+    }
+}
+
 /* From CoopBossAI, for the sprites it wraps for us. TRUE when it ran the AI. */
 boolu32 CoopRandoAI(u32 key, void (*ai)(void)) {
-    switch (key) {
-        case SSPRITE_CHOZO_BALL | COOP_AI_SECONDARY:
-        case PSPRITE_CHOZO_STATUE_SPACE_JUMP:
-        case PSPRITE_CHOZO_STATUE_GRAVITY:
-        case PSPRITE_CHOZO_STATUE_PLASMA_BEAM:
-        case PSPRITE_MORPH_BALL:
-        case PSPRITE_CHARGE_BEAM:
-        case PSPRITE_POWER_GRIP:
-            if (TableValid()) {
-                ItemAI(ai);
-            } else {
-                ai();
-            }
-            return TRUE;
-        case PSPRITE_MESSAGE_BANNER:
-            if (gCoopState.bannerTimer) {
-                gCoopState.bannerTimer--;
-            }
-            BannerAI(ai);
-            return TRUE;
+    u32 from;
+
+    if (key == PSPRITE_MESSAGE_BANNER) {
+        BannerAI(ai);
+        return TRUE;
     }
-    return FALSE;
+    if (key == (SSPRITE_CHOZO_BALL | COOP_AI_SECONDARY) ||
+        key == (SSPRITE_CHOZO_STATUE_PART | COOP_AI_SECONDARY) ||
+        key == (SSPRITE_UNKNOWN_ITEM_CHOZO_STATUE_PART | COOP_AI_SECONDARY)) {
+        u32 slot = gCurrentSprite.primarySpriteRamSlot;
+        from = slot < COOP_SPRITES ? VanillaOf(gSpriteData[slot].spriteId) : 0;
+    } else {
+        from = (key & COOP_AI_SECONDARY) ? 0 : VanillaOf(key);
+        if (!from) {
+            return FALSE;
+        }
+    }
+    if (TableValid() && from) {
+        ItemAI(from, ai);
+    } else {
+        ai();
+    }
+    return TRUE;
 }
