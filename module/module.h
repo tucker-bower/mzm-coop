@@ -238,6 +238,12 @@ boolu32 CoopDoorFade(void);
 boolu32 CoopDrawingPartner(void);
 void CoopRecolorSelf(void);
 
+/* partner_body.c */
+void CoopPartnerBodyReset(void);
+void CoopPartnerBodyFrame(void);
+boolu32 CoopPartnerBodyVisual(const struct SamusPhysics** outPh, const u16** outPal,
+                              u16* outPalSize, u8* outOnTop, u16* outX, u16* outY);
+
 /* shots.c */
 void CoopWriteShots(struct CoopSamus* s);
 void CoopDrawPartnerShots(void);

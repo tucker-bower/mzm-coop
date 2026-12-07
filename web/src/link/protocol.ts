@@ -13,13 +13,15 @@ import { validEscape, type EscapeMsg } from "./escape.ts";
 import { validWord, type WorldMsg } from "./world.ts";
 import { sanitizeRules, SUIT_COLOURS } from "../settings.ts";
 
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 /** Fast messages: the first byte is the type. */
 export const Fast = { PRES: 1, PING: 2, PONG: 3, SNAP: 4 } as const;
 /** PRES: type, u32 sequence, u16 frames in this room, u8 enemies verdict (enemies.ts), u8 the
- *  scene playing (together.ts), then CoopSamus. */
+ *  scene playing (together.ts), CoopSamus, then PRES_INPT_FRAMES u16 GBA button masks (newest first). */
 export const PRES_HEAD = 9;
+export const PRES_INPT_FRAMES = 8;
+export const PRES_INPT_BYTES = PRES_INPT_FRAMES * 2;
 
 export interface Helo {
   t: "helo";

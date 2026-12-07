@@ -20,7 +20,7 @@
 #include "structs/sprite.h"
 
 #define COOP_MAGIC 0x4F435A4D /* "MZCO" */
-#define COOP_VERSION 24
+#define COOP_VERSION 25
 #define COOP_ROM_BASE 0x08C00000
 /* The last 3.25 KB of EWRAM: nothing in the game touches it (docs/research.md, "Free
  * space"). The mailbox lives here; module .bss lives in COOP_EXT_RAM (#41). */
@@ -153,8 +153,40 @@ struct CoopSamus {
     u8 pad;
     u16 powerBombX;   /* the last one's centre, in the room (sub-pixels) */
     u16 powerBombY;
+    /* Partner body simulation state (#10/#11, partner_body.c). */
+    u16 buttons;         /* gButtonInput on this frame */
+    u16 preventMovement; /* gPreventMovementTimer */
+    u8 frame8;           /* gFrameCounter8Bit */
+    u8 suitType;         /* gEquipment.suitType */
+    u8 beamBombsAct;     /* gEquipment.beamBombsActivation */
+    u8 suitMiscAct;      /* gEquipment.suitMiscActivation */
+    struct WeaponInfo weapon;
+    struct ScrewSpeedAnimation screwSpeed;
     struct CoopShot shot[COOP_SHOTS];
     struct CoopShot particle[COOP_PARTICLES]; /* frame, position (room, sub-pixels), PARTICLE_STATUS_* */
+};
+
+/* Partner button stream & body simulation control/outputs (partner_body.c, #10/#11). */
+#define COOP_INPUT_HIST 16 /* power of two: ring of partner GBA buttons indexed by (seq & 15) */
+#define COOP_BODY_OFF 0
+#define COOP_BODY_LIVE 1     /* #10: simulate up to latest confirmed seq */
+#define COOP_BODY_ROLLBACK 2 /* #11: predict ahead to targetSeq and rewind on misprediction */
+
+struct CoopPartnerInput {
+    u32 authSeq;       /* seq of the presence record currently in l->partner */
+    u32 latestSeq;     /* newest confirmed partner button seq */
+    u32 targetSeq;     /* target seq to simulate partner body through */
+    u16 buttons[COOP_INPUT_HIST]; /* GBA keypad mask at seq (seq & 15) */
+    u16 confirmedMask; /* bit (seq & 15): 1 = confirmed from wire, 0 = predicted */
+    u8 mode;           /* COOP_BODY_* */
+    u8 snapPx;         /* drift snap threshold in pixels (0 -> default 48 px) */
+    u16 bodyX;         /* output: partner body drawn xPosition (sub-pixels) */
+    u16 bodyY;         /* output: partner body drawn yPosition (sub-pixels) */
+    u8 bodyPose;       /* output: partner body pose */
+    u8 bodyActive;     /* output: 1 if partner body drove CoopDrawPartner this frame */
+    u16 rollbacks;     /* output: rollback rewind count (#11) */
+    u16 snaps;         /* output: drift/external-pose reseed count (#10/#11) */
+    u16 pad;
 };
 
 /* A boss fight's state outside its sprites (bosses.c): the authority's, sent with its
@@ -210,6 +242,7 @@ struct CoopLink {
     u16 partnerDrawY;
     u8 partnerDrawValid;
     u8 padDraw[3];
+    struct CoopPartnerInput partnerInput;
     struct CoopRing toGame;
     struct CoopRing toHost;
     struct CoopSamus self;    /* written by the module, read by the host */
@@ -260,6 +293,8 @@ struct CoopHeader {
     u16 offBossEvents;
     u16 offSaveBg;
     u16 offPartnerDraw;
+    u16 offButtons;
+    u16 offPartnerInput;
 };
 
 #define gCoopLink (*(struct CoopLink*) COOP_MAILBOX)

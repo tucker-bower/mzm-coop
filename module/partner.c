@@ -124,7 +124,10 @@ boolu32 CoopDoorFade(void) {
 void CoopDrawPartner(void) {
     struct CoopLink* l = &gCoopLink;
     const struct CoopSamus* p = &l->partner;
-    const struct SamusPhysics* ph = &p->physics;
+    const struct SamusPhysics* ph;
+    const u16* srcPal;
+    u16 palSize, px, py;
+    u8 onTop;
     s32 x, y;
     u32 priority, first;
     u16* pal;
@@ -140,8 +143,14 @@ void CoopDrawPartner(void) {
         return;
     }
 
-    u16 px = l->partnerDrawValid ? l->partnerDrawX : p->data.xPosition;
-    u16 py = l->partnerDrawValid ? l->partnerDrawY : p->data.yPosition;
+    if (!CoopPartnerBodyVisual(&ph, &srcPal, &palSize, &onTop, &px, &py)) {
+        ph = &p->physics;
+        srcPal = p->palette;
+        palSize = p->paletteSize;
+        onTop = p->onTop;
+        px = l->partnerDrawValid ? l->partnerDrawX : p->data.xPosition;
+        py = l->partnerDrawValid ? l->partnerDrawY : p->data.yPosition;
+    }
     x = (s16) (SUB_PIXEL_TO_PIXEL(px) - SUB_PIXEL_TO_PIXEL(gBg1XPosition));
     y = (s16) (SUB_PIXEL_TO_PIXEL(py) - SUB_PIXEL_TO_PIXEL(gBg1YPosition) + SUB_PIXEL_TO_PIXEL(EIGHTH_BLOCK_SIZE));
     if (x < -64 || x > SCREEN_SIZE_X + 64 || y < -64 || y > SCREEN_SIZE_Y + 64) {
@@ -159,11 +168,11 @@ void CoopDrawPartner(void) {
     CopyToSheet(ph->pScrewShinesparkGfx, 0xC40, ph->screwShinesparkGfxSize);
 
     pal = (u16*) EXT_ADDR(COOP_EXT_PALETTE + COOP_EXT_SAMUS_PALETTE(0) * 32);
-    CopyRecolored(pal, p->palette, 16, l->suitPartner);
-    CopyRecolored(pal + 16, p->paletteSize > 32 ? p->palette + 16 : p->palette, 16, l->suitPartner);
+    CopyRecolored(pal, srcPal, 16, l->suitPartner);
+    CopyRecolored(pal + 16, palSize > 32 ? srcPal + 16 : srcPal, 16, l->suitPartner);
 
     /* The same order as SamusDraw, behind everything the game drew this frame. */
-    priority = p->onTop ? 1 : 2;
+    priority = onTop ? 1 : 2;
     first = CoopExtCount();
     if (ph->unk_36 & 0x20) {
         DrawList(ph->pScrewSpeedOam, x, y, priority, FALSE);

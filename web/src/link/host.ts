@@ -17,7 +17,7 @@ import { Prediction, type Motion } from "./predict.ts";
 import { Playout, FPS } from "./playout.ts";
 import type { Game } from "../core.ts";
 import { Mailbox, type Presence } from "./mailbox.ts";
-import { Fast, PRES_HEAD, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
+import { Fast, PRES_HEAD, PRES_INPT_FRAMES, PRES_INPT_BYTES, PROTOCOL, type Helo, type Link, type Reliable } from "./protocol.ts";
 import { SUIT_COLOURS, suitsFor, enemyHealth, type Values } from "../settings.ts";
 import { gMainGameMode, gCurrentCutscene, gCurrentArea, gLastDoorUsed } from "../generated/game.ts";
 import * as G from "../generated/game.ts";
@@ -53,6 +53,8 @@ export class CoopHost {
   /** Adaptive jitter buffer for partner presence and enemy snapshots (#13). */
   usePlayout = true;
   readonly playout = new Playout();
+  /** Partner body simulation mode (#10/#11): "auto" selects live body locally, or override with COOP_BODY_*. */
+  partnerBodyMode: number | "auto" = "auto";
   /** The partner's last record, as it came (the predictor runs from it each frame). */
   private partnerRecord: Uint8Array | null = null;
   private partnerPlace = -1;
@@ -95,6 +97,11 @@ export class CoopHost {
   private lastPingMs = -1;
   private lastPingFrame = -1;
   private presenceBuf: Uint8Array | null = null;
+  /** Redundant button rings (16 frames) for partner_body.c (#10/#11). */
+  private selfButtons = new Uint16Array(G.COOP_INPUT_HIST);
+  private partnerButtons = new Uint16Array(G.COOP_INPUT_HIST);
+  private partnerButtonSeq = new Int32Array(G.COOP_INPUT_HIST).fill(-1);
+  private latestButtonSeq = -1;
 
   constructor(game: Game, rules: Values, senior = true) {
     this.game = game;
@@ -139,6 +146,9 @@ export class CoopHost {
     this.playedSeq = -1;
     this.incoming = null;
     this.playout.reset();
+    this.partnerButtons.fill(0);
+    this.partnerButtonSeq.fill(-1);
+    this.latestButtonSeq = -1;
     this.enemies.newLink();
     this.together.newLink();
     this.jointSave.newLink();
@@ -178,13 +188,27 @@ export class CoopHost {
   private receiveFast(d: Uint8Array): void {
     if (d.length < 1) return;
     if (d[0] === Fast.PRES) {
-      if (d.length !== PRES_HEAD + this.mailbox.layout.samusSize) return;
+      const samusSize = this.mailbox.layout.samusSize;
+      const tailOff = PRES_HEAD + samusSize;
+      if (d.length !== tailOff + PRES_INPT_BYTES) return;
       const frame = (d[1] | (d[2] << 8) | (d[3] << 16) | (d[4] << 24)) >>> 0;
       const roomAge = d[5] | (d[6] << 8);
       const verdict = d[7] <= 2 ? d[7] : 0;
       const scene = d[8];
+      // Record redundant 8-frame button history immediately for partner_body.c (#10/#11).
+      for (let k = 0; k < PRES_INPT_FRAMES; k++) {
+        const s = frame - k;
+        if (s < 1) break;
+        const slot = s & (G.COOP_INPUT_HIST - 1);
+        if (s >= this.partnerButtonSeq[slot]) {
+          this.partnerButtons[slot] = d[tailOff + k * 2] | (d[tailOff + k * 2 + 1] << 8);
+          this.partnerButtonSeq[slot] = s;
+        }
+      }
+      if (frame > this.latestButtonSeq) this.latestButtonSeq = frame;
+      const rawSamus = d.subarray(PRES_HEAD, tailOff);
       if (this.usePlayout) {
-        this.playout.pushPresence(this.frames / FPS, { seq: frame, roomAge, verdict, scene, raw: d.subarray(PRES_HEAD).slice() });
+        this.playout.pushPresence(this.frames / FPS, { seq: frame, roomAge, verdict, scene, raw: rawSamus.slice() });
       } else {
         // Unordered channel: keep only the newest.
         if (frame <= this.latestFrame && this.latestFrame - frame < 1 << 30) return;
@@ -192,7 +216,7 @@ export class CoopHost {
         this.partnerRoomAge = roomAge;
         this.partnerVerdict = verdict;
         this.partnerScene = scene;
-        this.incoming = d.subarray(PRES_HEAD);
+        this.incoming = rawSamus;
         this.partnerAge = 0;
       }
     } else if (d[0] === Fast.SNAP) {
@@ -276,6 +300,7 @@ export class CoopHost {
       this.partnerRecord = null;
       this.prediction.reset();
     }
+    this.updatePartnerBody();
     this.predictFrame();
     const partner = this.link?.open ? this.partnerPresence : null;
     const me = this.self();
@@ -302,7 +327,8 @@ export class CoopHost {
     const link = this.link;
     if (!link?.open) return;
     const n = this.mailbox.layout.samusSize;
-    if (!this.presenceBuf) this.presenceBuf = new Uint8Array(PRES_HEAD + n);
+    const total = PRES_HEAD + n + PRES_INPT_BYTES;
+    if (!this.presenceBuf || this.presenceBuf.length !== total) this.presenceBuf = new Uint8Array(total);
     const pkt = this.presenceBuf;
     pkt[0] = Fast.PRES;
     const f = this.presenceSeq = (this.presenceSeq + 1) >>> 0;
@@ -310,7 +336,17 @@ export class CoopHost {
     pkt[5] = this.enemies.roomAge & 0xff; pkt[6] = this.enemies.roomAge >> 8;
     pkt[7] = this.senior ? this.enemies.verdict : 0;
     pkt[8] = scene;
-    pkt.set(this.mailbox.readSelf(), PRES_HEAD);
+    const raw = this.mailbox.readSelf();
+    pkt.set(raw, PRES_HEAD);
+    // Append redundant 8-frame GBA button tail (newest first) for partner_body.c (#10/#11).
+    const btn = this.mailbox.readSelfButtons();
+    this.selfButtons[f & (G.COOP_INPUT_HIST - 1)] = btn;
+    const tail = PRES_HEAD + n;
+    for (let k = 0; k < PRES_INPT_FRAMES; k++) {
+      const b = f > k ? this.selfButtons[(f - k) & (G.COOP_INPUT_HIST - 1)] : 0;
+      pkt[tail + k * 2] = b & 0xff;
+      pkt[tail + k * 2 + 1] = (b >>> 8) & 0xff;
+    }
     link.sendFast(pkt);
     if (this.frames - this.pingSent >= 60) {
       this.pingSent = this.frames;
@@ -379,9 +415,43 @@ export class CoopHost {
     else this.prediction.reset();
   }
 
-  /** Each frame: the partner drawn where the prediction puts them (the module reads x and y). */
+  /** Active partner body mode for this frame. */
+  private activeBodyMode(): number {
+    if (this.partnerBodyMode !== "auto") return this.partnerBodyMode;
+    // #10: run the real second Samus locally / on low-latency links; #11 upgrades high-RTT to rollback.
+    return !this.predict || this.rttFrames <= 2 ? G.COOP_BODY_LIVE : G.COOP_BODY_OFF;
+  }
+
+  /** Publishes the partner's button ring & simulation target to the mailbox (partner_body.c). */
+  private updatePartnerBody(): void {
+    const mode = this.activeBodyMode();
+    if (mode === G.COOP_BODY_OFF || !this.link?.open || !this.partnerPresence || this.playedSeq < 1) {
+      this.mailbox.writePartnerInput(0, 0, 0, this.partnerButtons, 0, G.COOP_BODY_OFF);
+      return;
+    }
+    const authSeq = this.playedSeq;
+    const latestSeq = mode === G.COOP_BODY_ROLLBACK ? Math.max(authSeq, this.latestButtonSeq) : authSeq;
+    const ahead = mode === G.COOP_BODY_ROLLBACK ? Math.max(0, Math.min(12, this.lead())) : 0;
+    const targetSeq = latestSeq + ahead;
+    const buttons = new Uint16Array(G.COOP_INPUT_HIST);
+    let confirmedMask = 0;
+    const lastHeld = this.partnerButtons[latestSeq & (G.COOP_INPUT_HIST - 1)];
+    const start = Math.max(1, targetSeq - (G.COOP_INPUT_HIST - 1));
+    for (let s = start; s <= targetSeq; s++) {
+      const slot = s & (G.COOP_INPUT_HIST - 1);
+      if (s <= latestSeq && this.partnerButtonSeq[slot] === s) {
+        buttons[slot] = this.partnerButtons[slot];
+        confirmedMask |= 1 << slot;
+      } else {
+        buttons[slot] = lastHeld;
+      }
+    }
+    this.mailbox.writePartnerInput(authSeq, latestSeq, targetSeq, buttons, confirmedMask, mode);
+  }
+
+  /** Each frame: the partner drawn where the prediction puts them (fallback when partner body is off). */
   private predictFrame(): void {
-    if (!this.predict || !this.link?.open) return;
+    if (this.activeBodyMode() !== G.COOP_BODY_OFF || !this.predict || !this.link?.open) return;
     const m = this.partnerMotion();
     if (!m) return;
     const p = this.prediction.frame(m, this.lead());

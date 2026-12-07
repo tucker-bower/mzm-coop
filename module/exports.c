@@ -372,4 +372,22 @@ void Exports(void) {
     EXPORT(DEOREM_POSE_CALL_SPAWN_CHARGE_BEAM, 0x60); /* deorem.c: its death starts here */
     EXPORT(PSPRITE_MORPH_BALL, PSPRITE_MORPH_BALL);
     EXPORT(SSPRITE_CHOZO_BALL, SSPRITE_CHOZO_BALL);
+    /* Partner body (#10/#11) */
+    EXPORT(COOP_INPUT_HIST, COOP_INPUT_HIST);
+    EXPORT(COOP_BODY_OFF, COOP_BODY_OFF);
+    EXPORT(COOP_BODY_LIVE, COOP_BODY_LIVE);
+    EXPORT(COOP_BODY_ROLLBACK, COOP_BODY_ROLLBACK);
+    OFFSET(PI_AUTH_SEQ, struct CoopPartnerInput, authSeq);
+    OFFSET(PI_LATEST_SEQ, struct CoopPartnerInput, latestSeq);
+    OFFSET(PI_TARGET_SEQ, struct CoopPartnerInput, targetSeq);
+    OFFSET(PI_BUTTONS, struct CoopPartnerInput, buttons);
+    OFFSET(PI_CONFIRMED_MASK, struct CoopPartnerInput, confirmedMask);
+    OFFSET(PI_MODE, struct CoopPartnerInput, mode);
+    OFFSET(PI_SNAP_PX, struct CoopPartnerInput, snapPx);
+    OFFSET(PI_BODY_X, struct CoopPartnerInput, bodyX);
+    OFFSET(PI_BODY_Y, struct CoopPartnerInput, bodyY);
+    OFFSET(PI_BODY_POSE, struct CoopPartnerInput, bodyPose);
+    OFFSET(PI_BODY_ACTIVE, struct CoopPartnerInput, bodyActive);
+    OFFSET(PI_ROLLBACKS, struct CoopPartnerInput, rollbacks);
+    OFFSET(PI_SNAPS, struct CoopPartnerInput, snaps);
 }

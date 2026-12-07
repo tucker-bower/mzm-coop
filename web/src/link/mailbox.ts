@@ -2,11 +2,12 @@
 // header in the ROM, so it is written once, in C; test `mailbox layout` checks it.
 // The host writes only this struct; the module changes the game (D25).
 import type { Game } from "../core.ts";
+import * as G from "../generated/game.ts";
 import { COOP_HERE_BOSS, COOP_HERE_SUB_SPRITES, COOP_SELF_BOSS, COOP_SELF_DYING, COOP_SELF_FALLEN, COOP_SNAP_BOSS } from "../generated/game.ts";
 
 export const COOP_MAGIC = 0x4f435a4d;
 export const COOP_ROM_BASE = 0x08c00000;
-export const COOP_VERSION = 24;
+export const COOP_VERSION = 25;
 const MSG_BYTES = 8;
 
 export interface Layout {
@@ -50,6 +51,8 @@ export interface Layout {
   offBossEvents: number;
   offSaveBg: number;
   offPartnerDraw: number;
+  offButtons: number;
+  offPartnerInput: number;
 }
 
 /** CoopHeader's u16 fields after magic, version, linkSize and mailbox, in order. */
@@ -59,7 +62,7 @@ export const FIELDS = [
   "offSuitSelf", "offToGame", "offToHost", "ringSize",
   "offRole", "offEnemyHealth", "offSnapshot", "spriteSize", "offSharedMask", "offPartnerShotOam", "offShotCount", "offSelfFlags",
   "offDamageTaken", "offAggro", "offBossHere", "offSnapBoss", "bossSize", "offDeathHold", "offBossEvents", "offSaveBg",
-  "offPartnerDraw",
+  "offPartnerDraw", "offButtons", "offPartnerInput",
 ] as const;
 const HEADER_BYTES = 12 + FIELDS.length * 2;
 /** CoopSnapshot: seq, area, room, spriteset, pad, mask, then the sprites (coop.c checks). */
@@ -233,8 +236,43 @@ export class Mailbox {
     this.game.write8(d + 4, 1);
   }
 
-  /** Where the partner is drawn (predicted draw coords if active, else authoritative partner.data). */
+  /** This player's GBA keypad mask recorded on this frame (partner_body.c, #10). */
+  readSelfButtons(): number {
+    return this.game.read16(this.base + this.layout.offSelf + this.layout.offButtons);
+  }
+
+  /** Writes partner button ring & simulation target for partner_body.c (#10/#11). */
+  writePartnerInput(authSeq: number, latestSeq: number, targetSeq: number, buttons: Uint16Array,
+    confirmedMask: number, mode: number, snapPx = 48): void {
+    const p = this.base + this.layout.offPartnerInput;
+    this.game.write32(p + G.PI_AUTH_SEQ, authSeq >>> 0);
+    this.game.write32(p + G.PI_LATEST_SEQ, latestSeq >>> 0);
+    this.game.write32(p + G.PI_TARGET_SEQ, targetSeq >>> 0);
+    for (let i = 0; i < G.COOP_INPUT_HIST; i++) {
+      this.game.write16(p + G.PI_BUTTONS + i * 2, buttons[i] & 0x3ff);
+    }
+    this.game.write16(p + G.PI_CONFIRMED_MASK, confirmedMask & 0xffff);
+    this.game.write8(p + G.PI_MODE, mode & 0xff);
+    this.game.write8(p + G.PI_SNAP_PX, snapPx & 0xff);
+  }
+
+  /** Reads partner_body.c's simulation outputs (position, pose, active flag, rollbacks, snaps). */
+  readPartnerBody(): { x: number; y: number; pose: number; active: boolean; rollbacks: number; snaps: number } {
+    const p = this.base + this.layout.offPartnerInput;
+    return {
+      x: this.game.read16(p + G.PI_BODY_X),
+      y: this.game.read16(p + G.PI_BODY_Y),
+      pose: this.game.read8(p + G.PI_BODY_POSE),
+      active: this.game.read8(p + G.PI_BODY_ACTIVE) !== 0,
+      rollbacks: this.game.read16(p + G.PI_ROLLBACKS),
+      snaps: this.game.read16(p + G.PI_SNAPS),
+    };
+  }
+
+  /** Where the partner is drawn (partner body if active, else predicted draw coords, else authoritative partner.data). */
   partnerPosition(): { x: number; y: number } {
+    const b = this.readPartnerBody();
+    if (b.active) return { x: b.x, y: b.y };
     const d = this.base + this.layout.offPartnerDraw;
     if (this.game.read8(d + 4)) return { x: this.game.read16(d), y: this.game.read16(d + 2) };
     return this.partnerAuthoritativePosition();
@@ -249,6 +287,9 @@ export class Mailbox {
   clearPartner(): void {
     this.game.write8(this.base + this.layout.offPartner + this.layout.offValid, 0);
     this.game.write8(this.base + this.layout.offPartnerDraw + 4, 0);
+    const p = this.base + this.layout.offPartnerInput;
+    this.game.write8(p + G.PI_MODE, G.COOP_BODY_OFF);
+    this.game.write8(p + G.PI_BODY_ACTIVE, 0);
   }
 
   /** Queues a command for the module; it runs at the next safe point in play. */

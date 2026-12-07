@@ -8,6 +8,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `module.h` | What the module's files share: its RAM (`gCoopState`), prototypes, the game's door stride |
 | `coop.c` | The header, the command and event rings, `CoopFrame` and `CoopVBlank` |
 | `partner.c` | Drawing the partner in the extension bank; suit colours for both Samuses |
+| `partner_body.c` | The partner as a real second Samus: swaps Samus state from `COOP_EXT_RAM`, runs MZM's own Samus update + read-only collisions + 32-frame rollback snapshot ring (#10, #11) |
 | `ext.h`, `ext.c` | The extension bank (D49): its layout (mirroring `patches/mgba.patch`) and each vblank's drawing as commands |
 | `aim.c` | Regular enemies go for the nearer Samus (D47) |
 | `progress.c` | Reporting this file's items and abilities; adding the partner's (D26) |

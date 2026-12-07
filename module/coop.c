@@ -67,6 +67,8 @@ const struct CoopHeader gCoopHeader = {
     .offDeathHold = OFF(deathHold),
     .offSaveBg = OFF(saveBg),
     .offPartnerDraw = OFF(partnerDrawX),
+    .offButtons = SOFF(buttons),
+    .offPartnerInput = OFF(partnerInput),
     .offSnapBoss = OFF(snapshot) + __builtin_offsetof(struct CoopSnapshot, boss),
     .bossSize = sizeof(struct CoopBossState),
 };
@@ -126,6 +128,7 @@ static void InitLink(void) {
     gCoopState.magic = COOP_MAGIC;
     CoopEnemiesReset();
     CoopBossesReset();
+    CoopPartnerBodyReset();
 }
 
 /* Queues an event for the host. FALSE if the ring is full: try again next frame. */
@@ -223,6 +226,14 @@ static void WritePresence(struct CoopLink* l) {
     s->bossEvents = CoopBossEvents();
     s->beamLook = CoopBeamLook();
     CoopPowerBombWrite(s);
+    s->buttons = gButtonInput;
+    s->preventMovement = gPreventMovementTimer;
+    s->frame8 = gFrameCounter8Bit;
+    s->suitType = gEquipment.suitType;
+    s->beamBombsAct = gEquipment.beamBombsActivation;
+    s->suitMiscAct = gEquipment.suitMiscActivation;
+    s->weapon = gSamusWeaponInfo;
+    CoopCopy32(&s->screwSpeed, &gScrewSpeedAnimation, sizeof(s->screwSpeed));
 }
 
 /* Main loop, before InGameMainLoop. */
@@ -255,6 +266,7 @@ void CoopFrame(void) {
     CoopSaveFrame();
     CoopTrackPartnerMap();
     CoopProgressReport();
+    CoopPartnerBodyFrame();
     WritePresence(l);
 }
 

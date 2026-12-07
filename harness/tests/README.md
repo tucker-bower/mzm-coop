@@ -10,6 +10,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `memory.ts` | The mailbox and module RAM stay free in every area |
 | `ext.ts` | The extension bank (D49) |
 | `presence.ts` | The partner drawn in your game, in place and in colour |
+| `partner_body.ts` | The partner as a real second Samus: physics fidelity (run, jump, morph, wall-jump), zero leakage, drift snap recovery, fallback (#10) |
 | `predict.ts` | The partner drawn where they are by now over a slow link (D65) |
 | `netplay.ts` | Simulated bad connections (`lan`, `country`, `playtest`, `wifi`): partner lag, drawn error, shared enemy convergence, hitch rebase (#13) |
 | `doors.ts` | The partner through door fades (D52) |
