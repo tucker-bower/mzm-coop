@@ -1,12 +1,12 @@
-// The settings screen (ui/screens/README.md, #42 D73):
-// - "you" -> SETTINGS (player-local preferences + Controls)
-// - "world" -> WORLD SETTINGS (scoped to a World Save; optional Confirm button or read-only Joiner mode)
+// The settings screen (ui/screens/README.md, #42 D73, D74):
+// - "you" -> SETTINGS (player-local preferences + Controls + Change ROM)
+// - "world" -> WORLD SETTINGS (scoped to a World Save; optional Confirm row or read-only Joiner view)
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
 import { List, helpBar, prompts, type Item } from "../widgets.ts";
 import { drawGlyph, glyphWidth, type PromptAction } from "../glyphs.ts";
-import { ADVENTURE, PLAYER, BUILT_IN_PRESETS, CUSTOM, applyLevel, describe, step, presetCode, presetFromCode, save, type SettingDef, type Values, type Preset } from "../../settings.ts";
+import { ADVENTURE, PLAYER, CUSTOM, applyLevel, defaults, describe, step, save, type SettingDef, type Values } from "../../settings.ts";
 import { title } from "./common.ts";
 import { TextEntry } from "./text_entry.ts";
 import { GBA_KEYS, bind, describeBinding, resetLayout, type Layout } from "../../controls.ts";
@@ -35,7 +35,7 @@ export interface SettingsScreenOpts {
 
 export type SettingsResult = "done" | "confirm" | "cancel" | "changeRom";
 
-/** Edits a list of settings, page by page. With presets, World settings. */
+/** Edits player Settings or per-save World settings, page by page. */
 export class SettingsScreen implements Screen<SettingsResult> {
   private pages: string[];
   private page = 0;
@@ -43,7 +43,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
   private defs: SettingDef[];
   private values: Values;
   private heading: string;
-  private presets: boolean;
+  private isWorld: boolean;
   private confirmLabel?: string;
   private readOnlyBy?: string;
   private subtitle?: string;
@@ -57,7 +57,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
 
   constructor(app: App, which: "world" | "you", opts: SettingsScreenOpts = {}) {
     this.app = app;
-    this.presets = which === "world";
+    this.isWorld = which === "world";
     this.defs = which === "world" ? ADVENTURE : PLAYER;
     this.values = opts.values ?? (which === "world" ? app.settings.adventure : app.settings.player);
     this.confirmLabel = opts.confirmLabel;
@@ -66,36 +66,14 @@ export class SettingsScreen implements Screen<SettingsResult> {
     this.romNote = opts.romNote;
     this.heading = which === "world" ? "WORLD SETTINGS" : "SETTINGS";
     this.pages = [...new Set(this.defs.map((d) => d.page))];
-    if (this.presets && !this.readOnlyBy) this.pages.unshift("Presets");
-    if (!this.presets) this.pages.push("Controls");
+    if (!this.isWorld) this.pages.push("Controls");
     this.build();
-  }
-
-  private allPresets(): Preset[] {
-    return [...BUILT_IN_PRESETS, ...this.app.settings.presets];
-  }
-
-  private currentPreset(): string {
-    const match = this.allPresets().find((p) => this.defs.every((d) => (p.values[d.id] ?? d.default) === this.values[d.id]));
-    return match ? match.name : "Custom";
   }
 
   private build(): void {
     const page = this.pages[this.page];
     let items: Item[];
-    if (page === "Presets") {
-      items = [
-        ...(this.confirmLabel ? [{ label: this.confirmLabel, id: "confirm", fixed: true, ink: "good" as const,
-          help: "Lock in these World settings and continue." }] : []),
-        { label: "Preset", value: this.currentPreset(), id: "preset", help: "Left and right choose a preset. Each sets every World setting at once." },
-        { label: "Save as a new preset", id: "save", help: "Keeps these settings under a name, in this browser." },
-        { label: "Copy preset code", id: "copy", help: "A short code with these settings, to paste to a friend." },
-        { label: "Paste preset code", id: "paste", help: "Use the settings in a code a friend sent you." },
-        { label: "Delete this preset", id: "delete", disabled: !this.app.settings.presets.some((p) => p.name === this.currentPreset()),
-          help: "Removes a preset you made. The built-in ones stay." },
-        { label: "Back to defaults", id: "defaults", help: "The Co-op preset: everything as we tuned it." },
-      ];
-    } else if (page === "Controls") {
+    if (page === "Controls") {
       const layout = LAYOUTS[this.layout], c = this.app.settings.controls;
       items = [
         { label: "Layout", value: layout.name, id: "layout", help: `Left and right choose a layout. ${layout.help}` },
@@ -119,7 +97,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
         fixed: Boolean(this.readOnlyBy),
         id: d.id,
       }));
-      if (!this.presets && page === "You") {
+      if (!this.isWorld && page === "You") {
         items.unshift({ label: "Name", value: this.app.settings.name, id: "name", fixed: true, help: "What your partner sees you called." });
         items.push({
           label: "Change ROM",
@@ -129,13 +107,16 @@ export class SettingsScreen implements Screen<SettingsResult> {
           help: "Forget the current Zero Mission ROM and choose another file. Your worlds and saves stay.",
         });
       }
-      if (this.confirmLabel) {
-        items.push({ label: this.confirmLabel, id: "confirm", fixed: true, ink: "good", help: "Lock in these World settings and continue." });
+      if (this.isWorld && !this.readOnlyBy) {
+        if (this.confirmLabel) {
+          items.unshift({ label: this.confirmLabel, id: "confirm", fixed: true, ink: "good", help: "Lock in these World settings and continue." });
+        }
+        items.push({ label: "Reset to defaults", id: "defaults", fixed: true, help: "Restore all World settings to their default co-op values." });
       }
     }
     const keep = this.list?.index ?? 0;
     this.list = new List(items, 56, 60, 368, 8);
-    this.list.adjustable = !this.readOnlyBy && page !== "Presets" && page !== "Controls";
+    this.list.adjustable = !this.readOnlyBy && page !== "Controls";
     this.list.index = Math.min(keep, items.length - 1);
   }
 
@@ -169,20 +150,6 @@ export class SettingsScreen implements Screen<SettingsResult> {
         }
       }
     }
-    // The preset row changes with left and right too.
-    if (page === "Presets" && this.list.focused?.id === "preset") {
-      for (const a of actions) {
-        if (a === "left" || a === "right") {
-          const all = this.allPresets();
-          const i = all.findIndex((p) => p.name === this.currentPreset());
-          const next = all[(i + (a === "left" ? -1 : 1) + all.length) % all.length];
-          Object.assign(this.values, next.values);
-          this.app.settings.presetName = next.name;
-          this.persist();
-          this.build();
-        }
-      }
-    }
     const ev = this.list.update(app, actions);
     if (!ev) return undefined;
     if (ev.kind === "back") return this.confirmLabel ? "cancel" : "done";
@@ -202,6 +169,13 @@ export class SettingsScreen implements Screen<SettingsResult> {
         return undefined;
       }
       if (id === "changeRom") return "changeRom";
+      if (id === "defaults") {
+        Object.assign(this.values, defaults());
+        this.persist();
+        app.toast("World settings restored to defaults.");
+        this.build();
+        return undefined;
+      }
       const def = this.defs.find((d) => d.id === id);
       if (def?.live) {
         this.values[id] = step(def, this.values[id] ?? def.default, ev.dir);
@@ -224,42 +198,6 @@ export class SettingsScreen implements Screen<SettingsResult> {
         resetLayout(this.app.settings.controls, LAYOUTS[this.layout].id);
         this.persist();
         app.toast(`${LAYOUTS[this.layout].name}: back to defaults.`);
-        this.build();
-      } else if (id === "save") {
-        let n = 1;
-        while (this.allPresets().some((p) => p.name === `My preset ${n}`)) n++;
-        const name = `My preset ${n}`;
-        this.app.settings.presets.push({ name, values: { ...this.values } });
-        this.app.settings.presetName = name;
-        this.persist();
-        app.toast(`Saved as ${name}.`);
-        this.build();
-      } else if (id === "copy") {
-        const code = presetCode({ name: this.currentPreset(), values: this.values });
-        void navigator.clipboard?.writeText(code).then(() => app.toast("Preset code copied."), () => app.toast(code, 400));
-      } else if (id === "paste") {
-        void navigator.clipboard?.readText().then((text) => {
-          const p = presetFromCode(text);
-          if (!p) {
-            app.toast("That isn't a preset code.");
-            return;
-          }
-          Object.assign(this.values, p.values);
-          if (!this.allPresets().some((q) => q.name === p.name)) this.app.settings.presets.push(p);
-          this.app.settings.presetName = p.name;
-          this.persist();
-          app.toast(`Using ${p.name}.`);
-          this.build();
-        }, () => app.toast("The browser didn't let us read the clipboard."));
-      } else if (id === "delete") {
-        const name = this.currentPreset();
-        this.app.settings.presets = this.app.settings.presets.filter((p) => p.name !== name);
-        this.persist();
-        app.toast(`Deleted ${name}.`);
-        this.build();
-      } else if (id === "defaults") {
-        Object.assign(this.values, BUILT_IN_PRESETS[0].values);
-        this.persist();
         this.build();
       }
     }

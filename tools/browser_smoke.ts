@@ -129,13 +129,12 @@ await page.waitForTimeout(300);
   await shot(page, "05e-rando-settings");
   await keys(page, "Escape");
   await page.waitForTimeout(300);
-  await keys(page, "ArrowDown", "Enter"); // Continue to World settings
+  await keys(page, "ArrowDown", "Enter"); // Continue to World settings (opens directly on Co-op tab, Start game at row 0)
   await page.waitForTimeout(300);
   await shot(page, "06-world-settings");
-  await keys(page, "KeyE"); // Co-op tab
-  await shot(page, "06b-world-settings-coop");
-  await keys(page, "KeyQ"); // Back to Presets (Confirm is row 0)
-  await keys(page, "Enter"); // Start game -> auto-skips straight into gameplay!
+  await keys(page, "KeyE"); // Challenge tab
+  await shot(page, "06b-world-settings-challenge");
+  await keys(page, "Enter"); // Start game (row 0 on both tabs) -> auto-skips straight into gameplay!
   await page.waitForTimeout(3000);
   await shot(page, "07-solo-gameplay");
   console.log("solo & rando: new randomizer world -> World settings -> auto-skipped straight into gameplay");

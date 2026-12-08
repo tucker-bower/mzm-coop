@@ -8,6 +8,13 @@ export interface ReleaseNote {
 
 export const WHATS_NEW: ReleaseNote[] = [
   {
+    version: "0.5.1",
+    date: "2026-12-08",
+    items: [
+      "Simplified World settings by removing the unnecessary Presets tab and preset codes; World settings now open directly onto Co-op and Challenge.",
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2026-12-08",
     items: [

@@ -1,9 +1,7 @@
-// Settings, in two kinds (SOTN Co-op D162, D193, #42 D73):
+// Settings, in two kinds (SOTN Co-op D162, D193, #42 D73, D74):
 // - World settings belong to a World Save: the host's apply to everyone in it, and they
 //   travel in HELO. Every co-op change to the game is one, defaulting to how it plays now.
 // - Settings ("Your settings") are each player's own: name, suit colour, controls, picture and sound.
-// Presets are named sets of World settings. Players make their own, and share them as
-// a short code.
 
 import { defaultControls, loadControls, type Controls } from "./controls.ts";
 
@@ -69,14 +67,13 @@ export const ADVENTURE: SettingDef[] = [
 
 /** Short player-readable summary of a World's rules (for Host Lobby & Join confirmation). */
 export function worldRulesSummary(rules: Values): string {
-  const preset = BUILT_IN_PRESETS.find((p) => ADVENTURE.every((d) => (p.values[d.id] ?? d.default) === (rules[d.id] ?? d.default)));
   const diffDef = ADVENTURE.find((d) => d.id === "level")!;
   const diff = describe(diffDef, rules.level ?? diffDef.default);
   const share = (rules.shareAbilities ?? 1) && (rules.shareTanks ?? 1)
     ? "Shared items"
     : (rules.shareAbilities ?? 1) ? "Shared upgrades" : (rules.shareTanks ?? 1) ? "Shared tanks" : "Separate items";
   const rev = (rules.revive ?? 1) ? "Revive on" : "No revive";
-  return preset ? `${preset.name} (${diff}, ${share}, ${rev})` : `Custom (${diff}, ${share}, ${rev})`;
+  return `${diff}, ${share}, ${rev}`;
 }
 
 export type Values = Record<string, number>;
@@ -108,40 +105,6 @@ export function enemyHealth(rules: Values, players: number): number {
 
 export function defaults(defs: SettingDef[] = ADVENTURE): Values {
   return Object.fromEntries(defs.map((d) => [d.id, d.default]));
-}
-
-export interface Preset {
-  name: string;
-  values: Values;
-  builtIn?: boolean;
-}
-
-export const BUILT_IN_PRESETS: Preset[] = [
-  { name: "Co-op", builtIn: true, values: defaults() },
-  { name: "Casual", builtIn: true, values: applyLevel({ ...defaults(), level: 0, refillBoth: 1 }) },
-  { name: "Hunter", builtIn: true, values: applyLevel({ ...defaults(), level: 2, revive: 0 }) },
-  { name: "Just visiting", builtIn: true, values: applyLevel({ ...defaults(), shareAbilities: 0, shareTanks: 0, shareMap: 0, shareWorld: 0, level: 0 }) },
-];
-
-/** A preset as a short code to paste to a friend: base64 of only the values that differ from the defaults. */
-export function presetCode(p: Preset): string {
-  const d = defaults();
-  const diff: Values = {};
-  for (const k of Object.keys(p.values)) if (p.values[k] !== d[k]) diff[k] = p.values[k];
-  return "MZC1-" + btoa(JSON.stringify({ n: p.name, v: diff })).replace(/=+$/, "");
-}
-
-export function presetFromCode(code: string): Preset | null {
-  const m = /^MZC1-([A-Za-z0-9+/]+)$/.exec(code.trim());
-  if (!m) return null;
-  try {
-    const o = JSON.parse(atob(m[1])) as { n: string; v: Values };
-    const values = defaults();
-    for (const def of ADVENTURE) if (typeof o.v[def.id] === "number") values[def.id] = clamp(def, o.v[def.id]);
-    return { name: String(o.n).slice(0, 20) || "Shared", values: applyLevel(values) };
-  } catch {
-    return null;
-  }
 }
 
 export function clamp(def: SettingDef, v: number): number {
@@ -246,12 +209,10 @@ export interface Stored {
   controls: Controls;
   player: Values;
   adventure: Values;
-  presetName: string;
-  presets: Preset[];
 }
 
 export function load(): Stored {
-  const base: Stored = { name: "Samus", controls: defaultControls(), player: defaults(PLAYER), adventure: defaults(), presetName: "Co-op", presets: [] };
+  const base: Stored = { name: "Samus", controls: defaultControls(), player: defaults(PLAYER), adventure: defaults() };
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORE) : null;
     if (!raw) return base;
@@ -261,8 +222,6 @@ export function load(): Stored {
       controls: loadControls(s.controls),
       player: { ...base.player, ...s.player },
       adventure: applyLevel({ ...base.adventure, ...known(s.adventure) }),
-      presetName: s.presetName ?? base.presetName,
-      presets: Array.isArray(s.presets) ? s.presets : [],
     };
   } catch {
     return base;

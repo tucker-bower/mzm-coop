@@ -7,6 +7,12 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
+Removed the World settings presets framework (D74):
+- **World settings cleanup:** Deleted the `Presets` tab, `BUILT_IN_PRESETS`, custom saved presets, and `MZC1-*` preset codes from `web/src/settings.ts`, `web/src/ui/screens/settings.ts`, `web/src/play/report.ts`, and `harness/tests/pure.ts`.
+- **Direct tabs:** World settings now open straight onto **Co-op** and **Challenge**, with the confirm action (`Continue to Lobby` / `Start game`) at the top and `Reset to defaults` at the bottom of each tab, plus a shorter `worldRulesSummary` (`Medium, Shared items, Revive on`).
+
 ## [0.5.0] - 2026-12-08
 
 World settings per save, streamlined menus, Couch Co-op controller join, auto-skip boot, quiet per-world randomizer ROMs, and live pixel button prompts (#42, D73):

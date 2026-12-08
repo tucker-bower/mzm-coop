@@ -81,7 +81,7 @@ flowchart LR
    - Game mode: **Standard** or **Randomizer** (when Randomizer is chosen, shows Seed + Randomizer settings inline/submenu).
 3. **World Settings** *(shown for BOTH new and existing saves)*:
    - Pre-populated with that save's stored World settings (or `"Co-op"` defaults for a new world).
-   - Tabbed (`Presets` | `Co-op` | `Challenge`) with live dynamic tab buttons (`[LB]`/`[RB]`, `[L1]`/`[R1]`, or `[Q]`/`[E]`).
+   - Tabbed (`Co-op` | `Challenge`) with live dynamic tab buttons (`[LB]`/`[RB]`, `[L1]`/`[R1]`, or `[Q]`/`[E]`). No presets framework (D74).
    - Clear primary action: **Continue to Lobby** (saves any World settings changes onto the World Save immediately).
 4. **Host Lobby:**
    - Copies join link automatically; displays room code (masked if streamer mode), **Copy link**, **Copy code**, and a concise **World summary banner** (e.g., *Co-op · Medium · Share all* + seed if randomized).

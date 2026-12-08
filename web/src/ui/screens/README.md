@@ -6,7 +6,7 @@ The menus, one file per screen; each `Screen` returns what the player chose. `in
 |---|---|
 | `common.ts` | The version and the title bar every screen draws |
 | `main_menu.ts` | The 6-item main menu with live button prompts (#42) |
-| `settings.ts` | Settings and World settings (per-save, presets, preset codes, read-only joiner view) |
+| `settings.ts` | Settings and World settings (per-save, Co-op & Challenge tabs, read-only joiner view) |
 | `select_world.ts` | Select World screen: New game, existing saves with SRAM progress, Import/Export/Delete/Spoiler (#42) |
 | `new_world.ts` | New World setup: World name and one-time Standard vs Randomizer selection (#42) |
 | `couch_join.ts` | Couch Co-op P1/P2 controller join & un-join screen (#42) |

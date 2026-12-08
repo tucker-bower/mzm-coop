@@ -4,7 +4,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 
 | File | Tests |
 |---|---|
-| `pure.ts` | No ROM, no emulator: settings and presets, the protocol's checks, prediction, handshakes (seeds too), save slots, the committed patch's source hash |
+| `pure.ts` | No ROM, no emulator: settings, the protocol's checks, prediction, handshakes (seeds too), save slots, the committed patch's source hash |
 | `core.ts` | The emulator: determinism, many games at once, the module staying alive |
 | `patch.ts` | The patch and the mailbox's layout |
 | `memory.ts` | The mailbox and module RAM stay free in every area |

@@ -3,7 +3,7 @@
 For the next agent picking this up. Read [AGENTS.md](../AGENTS.md) first; this page is only what's true *now* and where to start. Replace it rather than appending.
 
 ## Where it stands
-- **Latest release:** `v0.5.0` (World saves & World settings per save, streamlined 6-item main menu, quiet per-world randomizer ROMs, Couch Co-op controller join/un-join, auto-skip boot straight into gameplay, and dynamic Xbox/PlayStation/Switch/Keyboard pixel button prompts: closes #42, D73).
+- **Latest release:** `v0.5.1` (Removed World settings presets framework for simpler Co-op & Challenge tabs, D74; builds on `v0.5.0` World saves, Couch Join, auto-skip boot, and live pixel button prompts, D73).
 - **Sites (D67):**
   - **Live release (prod):** https://tucker-bower.github.io/mzm-coop/ (deployed from latest `v*` tag).
   - **Dev preview (`main`):** https://tucker-bower.github.io/mzm-coop/dev/ (deployed on every push to `main`).

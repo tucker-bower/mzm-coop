@@ -102,7 +102,7 @@ export function buildReport(seats: ReportSeat[], settings: Stored, version: stri
     mode,
     what,
     browser: typeof navigator !== "undefined" ? navigator.userAgent : "node",
-    settings: { player: settings.player, adventure: settings.adventure, preset: settings.presetName },
+    settings: { player: settings.player, adventure: settings.adventure },
     seats: seats.map((s) => seatReport(s, png)),
     log: [...log],
   }, null, 1);

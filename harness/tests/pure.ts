@@ -1,9 +1,9 @@
-// Tests that need no ROM and no emulator: settings, presets, the protocol's input checks,
+// Tests that need no ROM and no emulator: settings, the protocol's input checks,
 // suit colours, the progress union and the handshake.
 import assert from "node:assert/strict";
 import { checkSave, SAVE_SIZE, SAVE_SLOTS, slotsFor } from "../../web/src/play/saves.ts";
 import type { Test } from "../test.ts";
-import { ADVENTURE, BUILT_IN_PRESETS, defaults, presetCode, presetFromCode, step, clamp, applyLevel, enemyHealth, LEVELS, CUSTOM } from "../../web/src/settings.ts";
+import { ADVENTURE, defaults, step, clamp, applyLevel, enemyHealth, LEVELS, CUSTOM } from "../../web/src/settings.ts";
 import { parseReliable, localPair, pump, Fast, PROTOCOL, type Helo } from "../../web/src/link/protocol.ts";
 import { Direction, PROFILES, simPair } from "../../web/src/link/netsim.ts";
 import { Playout, FPS } from "../../web/src/link/playout.ts";
@@ -85,30 +85,6 @@ export const tests: Test[] = [
       assert.equal(p.frame(motion({ x: 1012 + SNAP + 40 }), 2).x, 1012 + SNAP + 40, "a door: straight there");
       assert.equal(p.stats.snapped, 1);
       assert.equal(new Prediction().frame(motion({ vx: 8 }), 100).x, 1000 + MAX_LEAD, "capped");
-    },
-  },
-  {
-    name: "preset codes round-trip every built-in preset",
-    run() {
-      for (const p of BUILT_IN_PRESETS) {
-        const back = presetFromCode(presetCode(p));
-        assert.ok(back, p.name);
-        assert.equal(back.name, p.name);
-        assert.deepEqual(back.values, p.values);
-      }
-    },
-  },
-  {
-    name: "preset codes reject junk and clamp out-of-range values",
-    run() {
-      assert.equal(presetFromCode("hello"), null);
-      assert.equal(presetFromCode("MZC1-!!!"), null);
-      const evil = "MZC1-" + Buffer.from(JSON.stringify({ n: "x", v: { level: 4, enemyHp: 99999, nope: 3 } })).toString("base64").replace(/=+$/, "");
-      const p = presetFromCode(evil);
-      assert.ok(p, "preset with clamped fields parses");
-      const def = ADVENTURE.find((d) => d.id === "enemyHp")!;
-      assert.equal(p.values.enemyHp, clamp(def, 99999));
-      assert.equal("nope" in p.values, false);
     },
   },
   {
@@ -561,10 +537,6 @@ export const tests: Test[] = [
       });
       const c = applyLevel({ ...defaults(), level: CUSTOM, enemyHp: 375, damageTaken: 25, aggro: 90 });
       assert.deepEqual([c.enemyHp, c.damageTaken, c.aggro], [375, 25, 90], "Custom: as set");
-      // A preset code can't smuggle values a level doesn't have.
-      const code = "MZC1-" + Buffer.from(JSON.stringify({ n: "x", v: { level: 3, enemyHp: 25 } })).toString("base64").replace(/=+$/, "");
-      assert.equal(presetFromCode(code)!.values.enemyHp, 200);
-      for (const p of BUILT_IN_PRESETS) assert.deepEqual(applyLevel({ ...p.values }), p.values, `${p.name} is consistent`);
     },
   },
   {
@@ -1197,7 +1169,7 @@ export const tests: Test[] = [
       assert.equal(mig.worlds.length, 4, "online + solo + couch + rando migrated");
       assert.equal(mig.srams.length, 5, "couch copied both P1 and P2 SRAMs");
       assert.ok(mig.worlds.some((w) => w.rando?.seed === "Zebes-Chozo-Kraid-Ridley"), "rando seed preserved");
-      assert.ok(worldRulesSummary(defaults()).includes("Co-op"));
+      assert.ok(worldRulesSummary(defaults()).includes("Medium"));
 
       // HELO worldId / worldName validation.
       const base: Helo = { t: "helo", v: PROTOCOL, rom: "aaa", name: "Host", suit: 0, host: true, worldId: "wid_1", worldName: "My World" };
