@@ -2,7 +2,7 @@
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
-import { List, wrap, type Item } from "../widgets.ts";
+import { List, prompts, wrap, type Item } from "../widgets.ts";
 import { title } from "./common.ts";
 
 /** A screen that shows progress while something runs, and can be cancelled. */
@@ -12,6 +12,8 @@ export class WaitScreen implements Screen<"cancel" | "done"> {
   heading: string;
   status: string;
   big: string | null;
+  /** Optional concise World summary line shown below status (Host Lobby / Join Wait). */
+  subtitle: string | null = null;
   private list!: List;
   extra: Item[] = [];
   onPick: (id: string) => void = () => {};
@@ -48,7 +50,9 @@ export class WaitScreen implements Screen<"cancel" | "done"> {
       s.textCentered(this.big, s.w / 2, 59, "hot", 2);
     }
     const dots = ".".repeat(Math.floor(app.t / 20) % 4);
-    wrap(s, this.status + dots, 400).forEach((l, i) => s.textCentered(l, s.w / 2, 112 + i * 16));
+    wrap(s, this.status + dots, 400).forEach((l, i) => s.textCentered(l, s.w / 2, 108 + i * 16));
+    if (this.subtitle) s.textCentered(this.subtitle, s.w / 2, 144, "title");
     this.list.draw(app, s);
+    prompts(s, app.input.promptDevice, [["ok", "Confirm"], ["back", "Cancel"]]);
   }
 }

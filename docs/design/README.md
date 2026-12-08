@@ -34,3 +34,4 @@ One-page designs, each with what it does and how it's tested. Decisions they mak
 | `softlock-audit.md` | Two-player soft-lock audit checklist and mitigations across MZM (M6, #17) |
 | `partner-sounds.md` | Hearing your partner's Samus sounds in your room, attenuated by distance (M7, #22, D71) |
 | `rando-settings.md` | Randomizer logic options, starting items, and sharing seed settings in HELO (#28, D72) |
+| `world-saves-and-menu-ux.md` | World settings per save, Host/Join/Couch flows, auto-skip boot, dynamic button prompts (#42, D73) |

@@ -15,7 +15,7 @@ On the couch and in tests, `localPair()` gives the same interface in one page. M
 
 | `t` | Fields | When |
 |---|---|---|
-| `helo` | `v` protocol, `rom` SHA-1 of the co-op ROM, `name` (≤12), `suit`, `host`, `rules` (host only), `rando?` (seed name, D66), `randoSettings?` (seed settings when `rando` is set, #28) | First thing, both sides. A different `rom` is refused unless a joiner switches to the host's built-in randomizer seed and settings |
+| `helo` | `v` protocol, `rom` SHA-1 of the co-op ROM, `name` (≤12), `suit`, `host`, `rules` (host only), `rando?` (seed name, D66), `randoSettings?` (seed settings when `rando` is set, #28), `worldId?`, `worldName?` (#42) | First thing, both sides. A different `rom` is refused unless a joiner switches to the host's built-in randomizer seed and settings |
 | `start` | | Host pressed Start in the lobby |
 | `rules` | `rules`: changed adventure settings | Host changed settings live |
 | `chat` | `text` | Reserved |

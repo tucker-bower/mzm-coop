@@ -38,6 +38,9 @@ export interface Helo {
   rando?: string;
   /** The randomizer seed's settings (#28), sent with `rando` so partners generate the same ROM. */
   randoSettings?: RandoSettings;
+  /** Shared World identifier & name (#42) so returning joiners auto-match their local save. */
+  worldId?: string;
+  worldName?: string;
 }
 
 export type Reliable =
@@ -114,6 +117,8 @@ export function parseReliable(text: string): Reliable | null {
         if (!clean || !m.rando) return null;
         m.randoSettings = clean;
       }
+      if (m.worldId !== undefined && (typeof m.worldId !== "string" || m.worldId.length === 0 || m.worldId.length > 64)) return null;
+      if (m.worldName !== undefined && (typeof m.worldName !== "string" || m.worldName.length > 32)) return null;
       m.name = m.name.slice(0, 12);
     }
     return m;

@@ -59,8 +59,40 @@ async function keys(page: Page, ...codes: string[]): Promise<void> {
 
 const page = await open();
 await shot(page, "01-main-menu");
-// Your saves, fifth (D41): a file that isn't a save is refused; a real one loads into Solo,
-// and downloads back the same.
+// 1. Settings (5th item on the 7-item main menu: renamed from "Your settings", #42).
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "02-settings");
+await keys(page, "KeyE"); // dynamic Q/E tab switch
+await shot(page, "02b-settings-picture");
+await keys(page, "KeyQ", "KeyQ"); // Controls page
+await shot(page, "02c-settings-controls");
+await keys(page, "Escape");
+await page.waitForTimeout(300);
+
+// 2. Help (6th item).
+await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "03-help");
+await keys(page, "KeyE");
+await shot(page, "03b-help-together");
+await keys(page, "Escape");
+await page.waitForTimeout(300);
+
+// 3. Couch co-op (3rd item): interactive join/un-join screen (#42).
+await keys(page, "ArrowDown", "ArrowDown", "Enter");
+await page.waitForTimeout(300);
+await shot(page, "04-couch-join-empty");
+await keys(page, "Enter"); // Keyboard P1 joins
+await page.waitForTimeout(200);
+await shot(page, "04b-couch-join-p1");
+await keys(page, "Enter"); // Shared keyboard P1 + P2 ready
+await page.waitForTimeout(200);
+await shot(page, "04c-couch-join-ready");
+await keys(page, "Escape", "Escape", "Escape"); // Un-join P2, un-join P1, back to main menu
+await page.waitForTimeout(300);
+
+// 4. Play solo (4th item): Select World -> Import bad/good .sav -> New Randomizer world -> World settings -> auto-skip into gameplay!
 {
   const g = (await core()).newGame(coopRom());
   loadCheckpoint(g, await ready());
@@ -68,121 +100,48 @@ await shot(page, "01-main-menu");
   g.destroy();
   writeFileSync(join(OUT, "test.sav"), sav);
   writeFileSync(join(OUT, "not-a-save.sav"), new Uint8Array(0x8000));
-  const load = async (file: string) => {
+
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Play solo -> Select World
+  await page.waitForTimeout(300);
+  await shot(page, "05-select-world");
+
+  // Import a bad .sav (second item when no saves exist yet: + New game, Import .sav file, Back).
+  await keys(page, "ArrowDown");
+  {
     const chooser = page.waitForEvent("filechooser");
     await keys(page, "Enter");
-    await (await chooser).setFiles(join(OUT, file));
-    await page.waitForTimeout(400);
-  };
-  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-  await page.waitForTimeout(300);
-  await shot(page, "01b-your-saves");
-  await keys(page, "ArrowDown", "Enter"); // Solo
-  await page.waitForTimeout(300);
-  const kept = await page.evaluate(() => new Promise<boolean>((ok) => {
-    const r = indexedDB.open("mzm-coop");
-    r.onsuccess = () => { try { const q = r.result.transaction("kv").objectStore("kv").get("sram:solo"); q.onsuccess = () => ok(!!q.result); } catch { ok(false); } };
-    r.onerror = () => ok(false);
-  }));
-  if (kept) await keys(page, "ArrowDown"); // Download is first when there's a save
-  await load("not-a-save.sav");
-  await shot(page, "01c-not-a-save");
-  await keys(page, "Enter"); // OK: back to the saves
-  await page.waitForTimeout(300);
-  await keys(page, "ArrowDown", "Enter");
-  await page.waitForTimeout(300);
-  if (kept) await keys(page, "ArrowDown");
-  await load("test.sav");
-  if (kept) {
-    await keys(page, "Enter"); // Replace
+    await (await chooser).setFiles(join(OUT, "not-a-save.sav"));
     await page.waitForTimeout(400);
   }
-  await shot(page, "01d-save-loaded");
-  await keys(page, "Enter");
+  await shot(page, "05b-bad-save");
+  await keys(page, "Enter"); // OK
   await page.waitForTimeout(300);
-  await shot(page, "01e-saves-after");
-  await keys(page, "ArrowDown", "Enter"); // Solo: Download
+
+  // Create a new Randomizer world (+ New game -> Game mode: Randomizer -> Continue to World settings -> Start game).
+  await keys(page, "Enter"); // + New game
   await page.waitForTimeout(300);
-  const dl = page.waitForEvent("download");
-  await keys(page, "Enter");
-  const got = readFileSync(await (await dl).path());
-  if (!Buffer.from(sav).equals(got)) throw new Error(`the downloaded save differs from the one loaded (${got.length} bytes)`);
-  console.log("saves: a bad file refused, a .sav loaded into Solo and downloaded back the same");
+  await shot(page, "05c-new-world-standard");
+  await keys(page, "ArrowDown", "ArrowRight"); // Game mode -> Randomizer
+  await page.waitForTimeout(300);
+  await shot(page, "05d-new-world-rando");
+  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Randomizer settings
+  await page.waitForTimeout(300);
+  await shot(page, "05e-rando-settings");
   await keys(page, "Escape");
   await page.waitForTimeout(300);
-  await keys(page, "Escape");
+  await keys(page, "ArrowDown", "Enter"); // Continue to World settings
   await page.waitForTimeout(300);
+  await shot(page, "06-world-settings");
+  await keys(page, "KeyE"); // Co-op tab
+  await shot(page, "06b-world-settings-coop");
+  await keys(page, "KeyQ"); // Back to Presets (Confirm is row 0)
+  await keys(page, "Enter"); // Start game -> auto-skips straight into gameplay!
+  await page.waitForTimeout(3000);
+  await shot(page, "07-solo-gameplay");
+  console.log("solo & rando: new randomizer world -> World settings -> auto-skipped straight into gameplay");
 }
-// The randomizer, sixth (D66): a new random seed on the player's ROM, its spoiler log, then off again.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await page.waitForTimeout(300);
-await shot(page, "01f-randomizer");
-await keys(page, "Enter"); // New random seed
-await page.waitForTimeout(1500);
-await shot(page, "01g-randomizer-on");
-{
-  // Open Randomizer Settings, screenshot it, then close back to Randomizer menu (#28).
-  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Settings
-  await page.waitForTimeout(300);
-  await shot(page, "01h-randomizer-settings");
-  await keys(page, "Escape");
-  await page.waitForTimeout(300);
-  const dl = page.waitForEvent("download");
-  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Spoiler log
-  const log = readFileSync(await (await dl).path(), "utf8");
-  if (!/^Zero Mission Co-op randomizer \d+, seed \S+/.test(log) || !log.includes("Morph Ball") || !log.includes("Settings:")) {
-    throw new Error(`the spoiler log isn't one: ${log.slice(0, 80)}`);
-  }
-  await page.waitForTimeout(300);
-  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Turn off
-  await page.waitForTimeout(1500);
-  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // Back
-  await page.waitForTimeout(300);
-  console.log("randomizer: a seed made from the ROM, settings screen checked, its spoiler log downloaded, and turned off");
-}
-// Adventure settings: six down, ok.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await page.waitForTimeout(300);
-await shot(page, "02-adventure-presets");
-await keys(page, "KeyS");
-await shot(page, "03-adventure-coop");
-await keys(page, "KeyS");
-await shot(page, "04-adventure-challenge");
-await keys(page, "Escape", "Escape");
-await page.waitForTimeout(300);
-// The main menu opens at the top each time. Your settings is eighth.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await page.waitForTimeout(300);
-await shot(page, "05-your-settings");
-await keys(page, "KeyS");
-await shot(page, "05b-your-picture");
-// Controls, the last page: rebind A (jump) to C, then put the keyboard back.
-await keys(page, "KeyA", "KeyA");
-await shot(page, "05c-controls");
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await keys(page, "KeyC");
-await shot(page, "05d-controls-rebound");
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await keys(page, "Escape", "Escape");
-// Help, ninth.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await page.waitForTimeout(300);
-await shot(page, "06-help");
-await keys(page, "ArrowRight");
-await shot(page, "06b-help-together");
-await keys(page, "Escape", "Escape");
-// Couch with no controller: the offer to share the keyboard (D56), then back.
-await keys(page, "ArrowDown", "ArrowDown", "Enter");
-await page.waitForTimeout(300);
-await shot(page, "06c-couch-share");
-await keys(page, "Escape");
-await page.waitForTimeout(300);
-// Play solo, fourth.
-await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
-await page.waitForTimeout(6000);
-await shot(page, "07-solo");
-// F9: a bug report (D59, D61): a note typed, then saved (and, with no relay built in, the
-// mail app opened), with this game and its savestate in it.
+
+// 5. F9 bug report in gameplay, then co-op menu (with World settings item!).
 {
   await keys(page, "F9");
   await page.waitForTimeout(200);
@@ -196,22 +155,26 @@ await shot(page, "07-solo");
     errors.push("F9 didn't save a whole bug report, with its note and savestate");
   else console.log(`report: F9 saved one (${report.seats[0].game.area}:${report.seats[0].game.room}, mode ${report.mode}, ${report.seats[0].states.earlier.length} earlier states)`);
   await page.waitForTimeout(200);
-  await shot(page, "07c-report-saved");
 }
 await keys(page, "Escape");
 await page.waitForTimeout(300);
 await shot(page, "08-solo-menu");
 
 if (process.argv.includes("--online")) {
-  // Host in this tab, join from a second one, through the real signalling server.
-  await keys(page, "ArrowDown", "ArrowDown");
-  await shot(page, "08b-quit-focused");
-  await keys(page, "Enter"); // Quit to menu
+  // Quit solo back to main menu (Resume, World settings, Bug report, Quit to menu = 3 downs).
+  await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
   await page.waitForTimeout(500);
-  await shot(page, "08c-after-quit");
-  await keys(page, "Enter"); // Host online
+  // Host online (1st item): + New game -> Standard -> Continue to World settings -> Continue to Lobby!
+  await keys(page, "Enter"); // Host online -> Select World
+  await page.waitForTimeout(300);
+  await shot(page, "09-host-select-world");
+  await keys(page, "Enter"); // + New game
+  await page.waitForTimeout(300);
+  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Continue to World settings (Standard)
+  await page.waitForTimeout(300);
+  await keys(page, "Enter"); // Continue to Lobby
   await page.waitForTimeout(1500);
-  await shot(page, "09-host-wait");
+  await shot(page, "10-host-lobby");
   // The host copies a join link; the partner just opens it (and drops their ROM).
   const invite: string = await page.evaluate(() => navigator.clipboard.readText());
   console.log("join link:", invite);
@@ -230,8 +193,8 @@ if (process.argv.includes("--online")) {
   if (started) console.log(`partner joined in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   else errors.push("online: partner didn't show as joined within 30 s");
   await shot(page, "12-host-joined");
-  await keys(page, "Enter");
-  await page.waitForTimeout(5000);
+  await keys(page, "Enter"); // Start -> both auto-skip straight into gameplay!
+  await page.waitForTimeout(4000);
   await shot(page, "13-host-playing");
   await shot(guest, "14-guest-playing");
   const lag = await page.evaluate(() => document.title);

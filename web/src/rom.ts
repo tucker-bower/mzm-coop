@@ -100,3 +100,16 @@ export async function kvDelete(key: string): Promise<boolean> {
     return false;
   }
 }
+
+export async function kvKeys(): Promise<string[]> {
+  try {
+    const db = await open();
+    return await new Promise<string[]>((res) => {
+      const r = db.transaction(STORE).objectStore(STORE).getAllKeys();
+      r.onsuccess = () => res((r.result as IDBValidKey[]).map(String));
+      r.onerror = () => res([]);
+    });
+  } catch {
+    return [];
+  }
+}

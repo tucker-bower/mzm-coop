@@ -186,7 +186,15 @@ export class CoopHost {
     link.sendReliable(this.progress.syncMessage(this.rules));
   }
 
-  helo(rom: string, name: string, suit: number, host: boolean, rando?: string, randoSettings?: RandoSettings): Helo {
+  helo(
+    rom: string,
+    name: string,
+    suit: number,
+    host: boolean,
+    rando?: string,
+    randoSettings?: RandoSettings,
+    world?: { id: string; name: string },
+  ): Helo {
     return {
       t: "helo",
       v: PROTOCOL,
@@ -196,6 +204,7 @@ export class CoopHost {
       host,
       rules: host ? this.rules : undefined,
       ...(rando ? { rando, ...(randoSettings ? { randoSettings } : {}) } : {}),
+      ...(world ? { worldId: world.id, worldName: world.name.slice(0, 28) } : {}),
     };
   }
 

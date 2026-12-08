@@ -26,6 +26,6 @@ Ship a polished, trustworthy 1.0 web release of *Zero Mission Co-op*: clean prod
 - [x] **Wire protocol security audit:** malformed/oversized peer messages are rejected cleanly without crashing or corrupting state (`harness/tests/pure.ts`, #23).
 - [x] **Partner's sounds:** partner's same-room Samus/weapon/pickup sounds play attenuated by distance with zero echo and respect settings/couch mode (`harness/tests/sounds.ts`, #22).
 - [x] **Milestone design docs & licensing:** every milestone M0–M7 has a design doc with acceptance criteria (#24), and third-party licenses are bundled in `LICENSES/` (#30).
-- [ ] **Adventure Settings & Saves UX (#42):** host-scoped adventure settings and save management are clear to first-time players (Tucker review).
+- [x] **World Settings, Saves & Menu UX (#42):** host-scoped World settings per save, Couch controller join/un-join, auto-skip straight into gameplay, and dynamic controller/keyboard pixel button prompts (`docs/design/world-saves-and-menu-ux.md`).
 - [ ] **Full online playthrough (#18):** two real people play start-to-credits online over WebRTC on the live site and log/resolve any issues found.
 - [ ] **Nightly bug-report triage (#20):** automated triage workflow wired up for incoming F9 reports.

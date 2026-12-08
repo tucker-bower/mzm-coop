@@ -1,8 +1,8 @@
-// Settings, in two kinds (SOTN Co-op D162, D193):
-// - Adventure settings belong to an adventure: the host's apply to everyone in it, and they
+// Settings, in two kinds (SOTN Co-op D162, D193, #42 D73):
+// - World settings belong to a World Save: the host's apply to everyone in it, and they
 //   travel in HELO. Every co-op change to the game is one, defaulting to how it plays now.
-// - Your settings are each player's own: name, suit colour, controls, picture and sound.
-// Presets are named sets of adventure settings. Players make their own, and share them as
+// - Settings ("Your settings") are each player's own: name, suit colour, controls, picture and sound.
+// Presets are named sets of World settings. Players make their own, and share them as
 // a short code.
 
 import { defaultControls, loadControls, type Controls } from "./controls.ts";
@@ -28,7 +28,7 @@ export interface SettingDef {
 const toggle = { type: "toggle" } as const;
 const pct = (min: number, max: number, step = 25) => ({ type: "range", min, max, step, unit: "%" }) as const;
 
-/** Adventure settings: the host's apply to the whole adventure. */
+/** World settings: stored per World Save; the host's apply to everyone in the session. */
 export const ADVENTURE: SettingDef[] = [
   // Co-op
   { id: "showPartner", page: "Co-op", label: "See your partner", kind: toggle, default: 1, live: true,
@@ -65,10 +65,19 @@ export const ADVENTURE: SettingDef[] = [
     help: "Saving at a station fills both of you up: energy and all your ammo. Off: the game's own stations, which fill nobody." },
   { id: "pvp", page: "Challenge", label: "Friendly fire", kind: toggle, default: 0, live: false,
     help: "Your shots can hurt your partner. Off by default." },
-  // Game
-  { id: "skipIntro", page: "Game", label: "Skip the intro", kind: toggle, default: 1, live: true,
-    help: "Go straight from the menus to the file select." },
 ];
+
+/** Short player-readable summary of a World's rules (for Host Lobby & Join confirmation). */
+export function worldRulesSummary(rules: Values): string {
+  const preset = BUILT_IN_PRESETS.find((p) => ADVENTURE.every((d) => (p.values[d.id] ?? d.default) === (rules[d.id] ?? d.default)));
+  const diffDef = ADVENTURE.find((d) => d.id === "level")!;
+  const diff = describe(diffDef, rules.level ?? diffDef.default);
+  const share = (rules.shareAbilities ?? 1) && (rules.shareTanks ?? 1)
+    ? "Shared items"
+    : (rules.shareAbilities ?? 1) ? "Shared upgrades" : (rules.shareTanks ?? 1) ? "Shared tanks" : "Separate items";
+  const rev = (rules.revive ?? 1) ? "Revive on" : "No revive";
+  return preset ? `${preset.name} (${diff}, ${share}, ${rev})` : `Custom (${diff}, ${share}, ${rev})`;
+}
 
 export type Values = Record<string, number>;
 

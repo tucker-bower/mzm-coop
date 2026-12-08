@@ -2,7 +2,7 @@
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
-import { List, helpBar, hints, type Item } from "../widgets.ts";
+import { List, helpBar, prompts, type Item } from "../widgets.ts";
 import {
   DEFAULT_SETTINGS, IBJ_LOGICS, LOGIC_DIFFICULTIES, START_ITEMS,
   type Settings,
@@ -100,6 +100,6 @@ export class RandoSettingsScreen implements Screen<Settings> {
     title(app, s, "RANDOMIZER SETTINGS");
     this.list.draw(app, s);
     helpBar(s, this.list.focused?.help, 214);
-    hints(s, [["◀▶", "Change"], ["Z", "Done"]]);
+    prompts(s, app.input.promptDevice, [["step", "Change"], ["ok", "Confirm"], ["back", "Done"]]);
   }
 }

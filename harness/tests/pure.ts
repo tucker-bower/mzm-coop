@@ -30,7 +30,10 @@ import { moduleSourceHash } from "../../tools/module_source.ts";
 import type { CoopPatch } from "../../web/src/patch.ts";
 import { readFileSync } from "node:fs";
 import { defaultControls, loadControls, bind, resetLayout, describeBinding, keyName, GBA_KEYS, RESERVED_CODES, DEFAULT_KEYS, type KeyBindings } from "../../web/src/controls.ts";
-import { Input } from "../../web/src/ui/input.ts";
+import { Input, detectPadBrand, padConfirmBtn, padCancelBtn } from "../../web/src/ui/input.ts";
+import { glyphWidth, type PromptAction } from "../../web/src/ui/glyphs.ts";
+import { migrateLegacyEntries } from "../../web/src/play/worlds.ts";
+import { worldRulesSummary } from "../../web/src/settings.ts";
 import { Key } from "../../web/src/core.ts";
 import { advance, Prediction, MAX_LEAD, SNAP, type Motion } from "../../web/src/link/predict.ts";
 
@@ -1154,6 +1157,55 @@ export const tests: Test[] = [
       const customSlots = slotsFor("MySeed", custom);
       assert.equal(defSlots[0].key, `${SAVE_SLOTS[0].key}:rando:MySeed`);
       assert.notEqual(customSlots[0].key, defSlots[0].key, "non-default settings keep separate saves");
+    },
+  },
+  {
+    name: "world UX & controller glyphs (#42): brand detection, Switch OS mapping, legacy migration, and HELO worldId",
+    run() {
+      // Brand detection: PlayStation, Nintendo, and Xbox default fallback.
+      assert.equal(detectPadBrand("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)"), "playstation");
+      assert.equal(detectPadBrand("Wireless Controller (Vendor: 054c Product: 09cc)"), "playstation");
+      assert.equal(detectPadBrand("Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"), "nintendo");
+      assert.equal(detectPadBrand("Nintendo Switch Joy-Con (L+R)"), "nintendo");
+      assert.equal(detectPadBrand("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)"), "xbox");
+      assert.equal(detectPadBrand("Generic USB Gamepad"), "xbox");
+
+      // Switch OS mapping: right A (button 1) = Confirm, bottom B (button 0) = Cancel.
+      assert.equal(padConfirmBtn("nintendo"), 1);
+      assert.equal(padCancelBtn("nintendo"), 0);
+      assert.equal(padConfirmBtn("xbox"), 0);
+      assert.equal(padCancelBtn("xbox"), 1);
+      assert.equal(padConfirmBtn("playstation"), 0);
+      assert.equal(padCancelBtn("playstation"), 1);
+
+      // Every action glyph has positive width across all 4 prompt devices.
+      const actions: PromptAction[] = ["ok", "back", "manage", "pageL", "pageR", "page", "step", "nav"];
+      for (const dev of ["keyboard", "xbox", "playstation", "nintendo"] as const) {
+        for (const act of actions) assert.ok(glyphWidth(act, dev) >= 11, `${dev}/${act}`);
+      }
+
+      // Legacy save migration converts sram:* keys into WorldSaves non-destructively.
+      const fakeSram = new Uint8Array(SAVE_SIZE);
+      const entries = new Map<string, Uint8Array>([
+        ["sram:online", fakeSram],
+        ["sram:solo", fakeSram],
+        ["sram:couch1", fakeSram],
+        ["sram:couch2", fakeSram],
+        ["sram:online:rando:Zebes-Chozo-Kraid-Ridley", fakeSram],
+      ]);
+      const mig = migrateLegacyEntries(entries, defaults());
+      assert.equal(mig.worlds.length, 4, "online + solo + couch + rando migrated");
+      assert.equal(mig.srams.length, 5, "couch copied both P1 and P2 SRAMs");
+      assert.ok(mig.worlds.some((w) => w.rando?.seed === "Zebes-Chozo-Kraid-Ridley"), "rando seed preserved");
+      assert.ok(worldRulesSummary(defaults()).includes("Co-op"));
+
+      // HELO worldId / worldName validation.
+      const base: Helo = { t: "helo", v: PROTOCOL, rom: "aaa", name: "Host", suit: 0, host: true, worldId: "wid_1", worldName: "My World" };
+      const parsed = parseReliable(JSON.stringify(base)) as Helo | null;
+      assert.ok(parsed && parsed.worldId === "wid_1" && parsed.worldName === "My World");
+      assert.equal(parseReliable(JSON.stringify({ ...base, worldId: "" })), null, "empty worldId rejected");
+      assert.equal(parseReliable(JSON.stringify({ ...base, worldId: "x".repeat(65) })), null, "oversized worldId rejected");
+      assert.equal(parseReliable(JSON.stringify({ ...base, worldName: "x".repeat(33) })), null, "oversized worldName rejected");
     },
   },
 ];

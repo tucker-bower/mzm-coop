@@ -11,10 +11,13 @@ CFLAGS  := -mthumb -mcpu=arm7tdmi -mthumb-interwork -mlong-calls -Os -ffreestand
 SRCS    := coop.c partner.c partner_body.c shots.c sounds.c progress.c enemies.c bosses.c damage.c revive.c save.c world.c shared_world.c map_partner.c broken_blocks.c escape.c aim.c ext.c power_bomb.c rando.c
 OBJS    := $(SRCS:%.c=$(OUT)/%.o) $(OUT)/hooks.o
 
-all: $(OUT)/coop.bin $(OUT)/exports.o
+all: $(OUT)/coop.bin $(OUT)/exports.o $(OUT)/sram_exports.o
 
 $(OUT)/syms.ld: $(MZM)/mzm_us.elf | $(OUT)
 	arm-none-eabi-readelf -sW $< | awk '$$5=="GLOBAL" && $$7!="UND" && $$8 ~ /^[A-Za-z_][A-Za-z0-9_]*$$/ { printf "%s = 0x%s;\n", $$8, $$2 }' > $@
+
+$(OUT)/sram_exports.o: sram_exports.c Makefile | $(OUT)
+	$(CC) $(CFLAGS) -Wno-error -mstructure-size-boundary=32 -c $< -o $@
 
 $(OUT)/%.o: %.c Makefile | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -36,5 +39,5 @@ $(OUT):
 clean:
 	rm -rf $(OUT)
 
--include $(OBJS:.o=.d) $(OUT)/exports.d
+-include $(OBJS:.o=.d) $(OUT)/exports.d $(OUT)/sram_exports.d
 .PHONY: all clean

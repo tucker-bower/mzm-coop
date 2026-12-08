@@ -3,7 +3,9 @@
 import type { App, Screen } from "../ui/app.ts";
 import type { Surface } from "../ui/surface.ts";
 import type { Action, Device } from "../ui/input.ts";
-import { List, hints } from "../ui/widgets.ts";
+import { List, prompts } from "../ui/widgets.ts";
+import { SettingsScreen } from "../ui/screens/settings.ts";
+import type { Values } from "../settings.ts";
 import { CoopHost, AREA_NAMES } from "../link/host.ts";
 import { pump, type Link } from "../link/protocol.ts";
 import { buildReport, pngOf, reportName, logLine, gzip, sendReport, mailtoUrl, REPORT_RELAY } from "./report.ts";
@@ -35,12 +37,21 @@ function openMail(url: string): void {
 
 export type SessionEnd = { kind: "quit" } | { kind: "left"; reason: string };
 
+export interface SessionWorldMenu {
+  isHost: boolean;
+  hostName?: string;
+  worldName?: string;
+  onSaveRules?: (rules: Values) => void;
+}
+
 export class Session implements Screen<SessionEnd> {
   backdrop = false;
   seats: Seat[];
   links: Link[];
   roomCode: string | null;
+  private worldMenu?: SessionWorldMenu;
   private menu: List | null = null;
+  private subScreen: SettingsScreen | null = null;
   private lastSave: number[] = [];
   private result: SessionEnd | undefined;
   private fpsT = performance.now();
@@ -55,11 +66,12 @@ export class Session implements Screen<SessionEnd> {
   private report: { name: string; json: string; note: string } | null = null;
   private wasOnline: boolean;
 
-  constructor(seats: Seat[], links: Link[], roomCode: string | null, sound = 0) {
+  constructor(seats: Seat[], links: Link[], roomCode: string | null, sound = 0, worldMenu?: SessionWorldMenu) {
     this.seats = seats;
     this.links = links;
     this.roomCode = roomCode;
     this.sound = sound;
+    this.worldMenu = worldMenu;
     this.wasOnline = seats.length === 1 && (links.length > 0 || roomCode !== null);
   }
 
@@ -74,6 +86,7 @@ export class Session implements Screen<SessionEnd> {
   }
 
   size(): [number, number] {
+    if (this.subScreen) return [480, 270];
     if (this.seats.length === 1) return [240, 160];
     return this.stacked ? [240, 320] : [480, 160];
   }
@@ -85,7 +98,7 @@ export class Session implements Screen<SessionEnd> {
   }
 
   tick(app: App): void {
-    const paused = this.menu !== null;
+    const paused = this.menu !== null || this.subScreen !== null;
     for (const seat of this.seats) {
       // The co-op menu never pauses the game itself: online, the partner plays on.
       const keys = paused || this.report ? 0 : app.input.gbaKeys(seat.device, app.settings.controls);
@@ -220,6 +233,19 @@ export class Session implements Screen<SessionEnd> {
       app.toast(`${this.leftReason} You're playing on solo.`, 300);
       this.leftReason = null;
     }
+    if (this.subScreen) {
+      const done = this.subScreen.update(app, actions);
+      if (done !== undefined) {
+        this.subScreen = null;
+        if (this.worldMenu?.isHost) {
+          const rules = { ...this.seats[0].host.rules };
+          for (const seat of this.seats) seat.host.rules = { ...rules };
+          for (const l of this.links) l.sendReliable({ t: "rules", rules });
+          this.worldMenu.onSaveRules?.(rules);
+        }
+      }
+      return this.result;
+    }
     if (app.input.takeMenuPress()) {
       if (this.menu) this.menu = null;
       else this.openMenu();
@@ -232,7 +258,15 @@ export class Session implements Screen<SessionEnd> {
       if (ev?.kind === "ok") {
         const id = menu.items[ev.index].id;
         if (id === "resume") this.menu = null;
-        else if (id === "code" && this.roomCode) {
+        else if (id === "world") {
+          this.menu = null;
+          const wm = this.worldMenu;
+          this.subScreen = new SettingsScreen(app, "world", {
+            values: this.seats[0].host.rules,
+            readOnlyBy: wm && !wm.isHost ? (wm.hostName ?? "Host") : undefined,
+            subtitle: wm?.worldName,
+          });
+        } else if (id === "code" && this.roomCode) {
           void navigator.clipboard?.writeText(this.roomCode).catch(() => {});
           app.toast(app.settings.player.streamer ? "Room code copied." : `Room code ${this.roomCode} copied.`);
         } else if (id === "sound") {
@@ -256,6 +290,9 @@ export class Session implements Screen<SessionEnd> {
 
   private openMenu(): void {
     const items = [{ label: "Resume", id: "resume" }];
+    if (this.worldMenu) {
+      items.push({ label: this.worldMenu.isHost ? "World settings" : "World settings (view)", id: "world" });
+    }
     if (this.roomCode) items.push({ label: "Copy room code", id: "code" });
     if (this.seats.length > 1) {
       items.push({ label: `Sound: ${["Player 1", "Player 2", "Both"][this.sound]}`, id: "sound" });
@@ -268,6 +305,10 @@ export class Session implements Screen<SessionEnd> {
   }
 
   draw(app: App, s: Surface): void {
+    if (this.subScreen) {
+      this.subScreen.draw(app, s);
+      return;
+    }
     const [w] = this.size();
     this.seats.forEach((seat, i) => {
       const ox = this.stacked ? 0 : i * 240, oy = this.stacked ? i * 160 : 0;
@@ -290,7 +331,7 @@ export class Session implements Screen<SessionEnd> {
     }
     if (this.menu) {
       this.menu.draw(app, s);
-      hints(s, [["ESC", "Close"]]);
+      prompts(s, app.input.promptDevice, [["ok", "Confirm"], ["back", "Close"]]);
     }
     if (this.report) this.drawReport(app, s, w);
   }

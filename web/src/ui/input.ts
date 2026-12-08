@@ -1,9 +1,26 @@
 // One place for input: keyboard, controllers and the mouse (SOTN Co-op's widgets.py idea).
 // Menus read actions; games read each player's GBA keys from their own device and buttons.
+// Tracks the last active input device and controller brand (#42) for live button prompts.
 import { Key, type KeyName } from "../core.ts";
 import { defaultControls, type Controls, type KeyLayout } from "../controls.ts";
 
-export type Action = "up" | "down" | "left" | "right" | "ok" | "back" | "pageL" | "pageR" | "menu";
+export type Action = "up" | "down" | "left" | "right" | "ok" | "back" | "manage" | "pageL" | "pageR" | "menu";
+
+/** Detected controller family; unknown/generic controllers fall back to Xbox (#42). */
+export type PadBrand = "xbox" | "playstation" | "nintendo";
+export type PromptDevice = "keyboard" | PadBrand;
+
+/** Per-controller edge events captured during poll(), used by CouchJoinScreen. */
+export interface PadFrame {
+  index: number;
+  brand: PadBrand;
+  label: string;
+  ok: boolean;
+  back: boolean;
+  left: boolean;
+  right: boolean;
+  start: boolean;
+}
 
 /** A player's device: the keyboard (a layout of it: all of it, or one half when two share
  * it), or a controller by its index. */
@@ -12,8 +29,29 @@ export type Device = { kind: "keyboard"; layout?: KeyLayout } | { kind: "pad"; i
 const MENU_KEYS: Record<string, Action> = {
   ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
   Enter: "ok", KeyX: "ok", Space: "ok", Escape: "back", KeyZ: "back", Backspace: "back",
+  KeyM: "manage", Tab: "manage",
   KeyQ: "pageL", KeyE: "pageR", KeyA: "pageL", KeyS: "pageR", F2: "menu",
 };
+
+/** Detects PlayStation or Nintendo controllers from Gamepad.id; falls back to Xbox (#42). */
+export function detectPadBrand(id: string): PadBrand {
+  if (/dualsense|dualshock|playstation|sony|\b054c\b|\bps[345]\b/i.test(id)) return "playstation";
+  if (/nintendo|switch|joy-?con|pro controller|\b057e\b/i.test(id)) return "nintendo";
+  return "xbox";
+}
+
+/** Friendly short name for a controller on the Couch Join screen. */
+export function padFriendlyName(brand: PadBrand, index: number): string {
+  const n = index + 1;
+  if (brand === "playstation") return `PlayStation #${n}`;
+  if (brand === "nintendo") return `Switch #${n}`;
+  return `Xbox Controller #${n}`;
+}
+
+/** W3C Standard Gamepad button index for Confirm (Switch OS uses right A = button 1). */
+export const padConfirmBtn = (brand: PadBrand): number => (brand === "nintendo" ? 1 : 0);
+/** W3C Standard Gamepad button index for Cancel (Switch OS uses bottom B = button 0). */
+export const padCancelBtn = (brand: PadBrand): number => (brand === "nintendo" ? 0 : 1);
 
 export class Input {
   private down = new Set<string>();
@@ -33,9 +71,15 @@ export class Input {
   private fresh = new Set<string>();
   private edges = new Set<string>();
   private buttons: number[] = [];
+  /** Last active input kind & controller brand for live dynamic menu prompts (#42). */
+  activeKind: "keyboard" | "pad" = "keyboard";
+  padBrand: PadBrand = "xbox";
+  /** Per-gamepad edges from the most recent poll(), used by CouchJoinScreen. */
+  padFrames: PadFrame[] = [];
 
   constructor(target: Window) {
     target.addEventListener("keydown", (e) => {
+      this.activeKind = "keyboard";
       if (e.repeat) {
         if (this.textMode && e.key.length === 1) this.typed.push(e.key);
         return;
@@ -56,6 +100,11 @@ export class Input {
     });
     target.addEventListener("keyup", (e) => this.down.delete(e.code));
     target.addEventListener("blur", () => this.down.clear());
+  }
+
+  /** Which glyph set to show in menu prompts right now. */
+  get promptDevice(): PromptDevice {
+    return this.activeKind === "pad" ? this.padBrand : "keyboard";
   }
 
   /** Wires the mouse to a canvas whose pixels are `scale` screen pixels each. */
@@ -103,22 +152,43 @@ export class Input {
     this.menuThisFrame = false;
     this.edges = this.fresh;
     this.fresh = new Set();
+    this.padFrames = [];
     const pads = this.pads();
     pads.forEach((p, i) => {
       if (!p) return;
+      const brand = detectPadBrand(p.id);
       const prev = this.padPrev[i] ?? [];
       const now = p.buttons.map((b) => b.pressed);
       const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0;
       now[12] ||= ay < -0.6; now[13] ||= ay > 0.6; now[14] ||= ax < -0.6; now[15] ||= ax > 0.6;
-      const edge = (b: number) => now[b] && !prev[b];
-      p.buttons.forEach((b, n) => b.pressed && !prev[n] && this.buttons.push(n));
+      const edge = (b: number) => Boolean(now[b] && !prev[b]);
+      let anyEdge = false;
+      p.buttons.forEach((b, n) => {
+        if (b.pressed && !prev[n]) {
+          anyEdge = true;
+          this.buttons.push(n);
+        }
+      });
+      if (anyEdge || edge(12) || edge(13) || edge(14) || edge(15)) {
+        this.activeKind = "pad";
+        this.padBrand = brand;
+      }
       if (this.buttons.length > 8) this.buttons.splice(0, this.buttons.length - 8);
+      const okBtn = padConfirmBtn(brand);
+      const backBtn = padCancelBtn(brand);
+      const ok = edge(okBtn);
+      const back = edge(backBtn);
+      const left = edge(14);
+      const right = edge(15);
+      const start = edge(9);
+      this.padFrames.push({ index: i, brand, label: padFriendlyName(brand, i), ok, back, left, right, start });
       if (edge(12)) out.push("up");
       if (edge(13)) out.push("down");
-      if (edge(14)) out.push("left");
-      if (edge(15)) out.push("right");
-      if (edge(0)) out.push("ok");
-      if (edge(1)) out.push("back");
+      if (left) out.push("left");
+      if (right) out.push("right");
+      if (ok) out.push("ok");
+      if (back) out.push("back");
+      if (edge(2)) out.push("manage");
       if (edge(4)) out.push("pageL");
       if (edge(5)) out.push("pageR");
       if (edge(16) || (now[8] && now[9] && (edge(8) || edge(9)))) {

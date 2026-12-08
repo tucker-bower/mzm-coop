@@ -2,7 +2,7 @@
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
-import { hints } from "../widgets.ts";
+import { prompts } from "../widgets.ts";
 import { title } from "./common.ts";
 
 const GRID = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789-.!?"];
@@ -65,8 +65,8 @@ export class TextEntry implements Screen<string | null> {
       if (x === this.gx && y === this.gy) s.fill(px - 4, py, 18, 18, [28, 52, 110]);
       s.text(ch, px, py + 1, x === this.gx && y === this.gy ? "hot" : "normal");
     }));
-    s.textCentered("Type, or pick letters. Enter or R when done.", s.w / 2, 196, "dim");
-    hints(s, [["L", "Delete"], ["R", "Done"], ["ESC", "Cancel"]]);
+    s.textCentered("Type, or pick letters on the grid.", s.w / 2, 196, "dim");
+    prompts(s, app.input.promptDevice, [["pageL", "Delete"], ["pageR", "Done"], ["back", "Cancel"]]);
   }
 }
 

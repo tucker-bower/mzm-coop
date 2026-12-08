@@ -28,6 +28,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `world.c` | `CoopWarp`: any room (or a door's), through the game's own room load, optionally playing a scene on the way (D35). Going to the partner: L on the map, onto their last spot standing (D40). A boss room's blocks set to its authority's (`COOP_CMD_BLOCK`, D42) |
 | `hooks.s` | The two hook stubs and their chain slots |
 | `exports.c` | Not linked: struct offsets and enum values for `generated/game.ts` |
+| `sram_exports.c` | Not linked: `Sram`/`SaveFile` offsets compiled with agbcc's 32-bit struct boundary (#42) |
 | `module.ld` | Where code and RAM go |
 | `Makefile` | The build: `-Wall -Werror`, header dependencies tracked |
 | `build.sh` | `make`, then `tools/gen_game.ts` and `tools/make_patch.ts` |

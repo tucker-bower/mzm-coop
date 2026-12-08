@@ -1,6 +1,6 @@
 # web/src/rando
 
-The randomizer (D66): a seed's name makes the same game in every browser, from the player's own ROM. The module's half is `module/rando.c`; the menu is `play/rando_menu.ts`.
+The randomizer (D66): a seed's name makes the same game in every browser, from the player's own ROM. The module's half is `module/rando.c`; New World setup is `ui/screens/new_world.ts`.
 
 | File | What it does |
 |---|---|

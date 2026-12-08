@@ -2,7 +2,7 @@
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
-import { List, wrap } from "../widgets.ts";
+import { List, prompts, wrap } from "../widgets.ts";
 import { title } from "./common.ts";
 
 /** A message with one or two choices. */
@@ -31,7 +31,8 @@ export class MessageScreen implements Screen<number> {
     lines.forEach((l, i) => s.textCentered(l, s.w / 2, 58 + i * 16));
     // Below the message; a long list moves up, clear of the toasts at the bottom.
     const below = 50 + Math.max(40, lines.length * 16 + 16) + 12;
-    this.list.y = Math.max(below, Math.min(170, s.h - 34 - this.list.items.length * this.list.row));
+    this.list.y = Math.max(below, Math.min(168, s.h - 40 - this.list.items.length * this.list.row));
     this.list.draw(app, s);
+    prompts(s, app.input.promptDevice, [["ok", "Confirm"], ["back", "Cancel"]]);
   }
 }

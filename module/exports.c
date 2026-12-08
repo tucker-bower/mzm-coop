@@ -408,4 +408,5 @@ void Exports(void) {
     OFFSET(PI_BODY_ACTIVE, struct CoopPartnerInput, bodyActive);
     OFFSET(PI_ROLLBACKS, struct CoopPartnerInput, rollbacks);
     OFFSET(PI_SNAPS, struct CoopPartnerInput, snaps);
+    EXPORT(SPOSE_SAVING_LOADING_GAME, SPOSE_SAVING_LOADING_GAME);
 }

@@ -3,7 +3,12 @@
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { defaults } from "../../web/src/settings.ts";
-import { needRom, linkedPair, warp, playing, placeSamus, sprites, press, toInGame, core, coopRom, G, Key, type Game } from "../lib.ts";
+import { needRom, linkedPair, warp, playing, placeSamus, sprites, press, toInGame, core, coopRom, retailRom, coopPatch, G, Key, type Game } from "../lib.ts";
+import { bootToGameplay } from "../../web/src/play/boot.ts";
+import { inspectSave } from "../../web/src/play/worlds.ts";
+import { generate, DEFAULT_SETTINGS } from "../../web/src/rando/fill.ts";
+import { randomizeRom } from "../../web/src/rando/rom.ts";
+import { applyPatch } from "../../web/src/patch.ts";
 
 /** Brinstar's first save room: Samus comes in at x 4.5; the station is at 10.5. */
 const SAVE_ROOM = { area: 0, room: 34, station: 10 };
@@ -171,6 +176,46 @@ export const tests: Test[] = [
       assert.equal(room(p.a.game), "0:34", "A in the save room");
       assert.equal(room(p.b.game), "0:34", "B in the save room");
       p.done();
+    },
+  },
+  {
+    name: "auto-skip boot & SRAM inspect (#42): skips title & file select straight into gameplay for new vanilla, new rando, and existing saves",
+    async run() {
+      needRom();
+      const c = await core();
+      // 1. Fresh vanilla game skips straight to Brinstar 0:0 in play.
+      const gNew = c.newGame(coopRom());
+      assert.equal(bootToGameplay(gNew), true, "fresh vanilla reached gameplay");
+      assert.equal(room(gNew), "0:0", "landed in Brinstar start");
+      assert.ok(playing(gNew));
+      gNew.destroy();
+
+      // 2. Fresh randomizer game with starting Morph + Bombs lands in Brinstar 0:0 with items active.
+      const seed = generate("AutoBoot-Seed", { ...DEFAULT_SETTINGS, start: "morph_bombs" });
+      const gRando = c.newGame(applyPatch(randomizeRom(retailRom(), seed), coopPatch()));
+      assert.equal(bootToGameplay(gRando), true, "fresh rando reached gameplay");
+      assert.equal(room(gRando), "0:0");
+      assert.ok(gRando.read8(G.gEquipment + G.EQ_SUIT) & G.SMF_MORPH_BALL, "starting Morph Ball owned");
+      assert.ok(gRando.read8(G.gEquipment + G.EQ_BEAMS) & G.BBF_BOMBS, "starting Bombs owned");
+      gRando.destroy();
+
+      // 3. Existing save at station: inspectSave() reads progress, bootToGameplay() loads straight into the save room.
+      const p = await linkedPair();
+      p.run(5);
+      aSaves(p);
+      const savedBytes = p.a.game.saveData();
+      p.done();
+      const info = inspectSave(savedBytes)[0];
+      assert.equal(info.exists, true, "File A detected as existing");
+      assert.equal(info.area, 0, "File A in Brinstar");
+      assert.ok(info.maxEnergy >= 99, `File A energy=${info.maxEnergy}`);
+
+      const gResume = c.newGame(coopRom());
+      gResume.restoreSaveData(savedBytes);
+      assert.equal(bootToGameplay(gResume, { fileSlot: 0 }), true, "existing save reached gameplay");
+      assert.equal(room(gResume), "0:34", "loaded straight into save room");
+      assert.ok(playing(gResume));
+      gResume.destroy();
     },
   },
 ];

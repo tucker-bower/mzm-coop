@@ -1,7 +1,8 @@
 // The menus' widgets: a list you move through with a controller, the keyboard or the mouse.
 import type { Surface, InkName } from "./surface.ts";
-import type { Action } from "./input.ts";
+import type { Action, PromptDevice } from "./input.ts";
 import type { App } from "./app.ts";
+import { drawGlyph, glyphWidth, type PromptAction } from "./glyphs.ts";
 
 export interface Item {
   label: string;
@@ -153,6 +154,20 @@ export function helpBar(s: Surface, text: string | undefined, y = 230): void {
   const lines = wrap(s, text, s.w - 48).slice(0, 2);
   s.panel(16, y, s.w - 32, 8 + lines.length * 16, false);
   lines.forEach((l, i) => s.text(l, 24, y + 4 + i * 16, "dim"));
+}
+
+/** Live device-aware button prompts along the bottom right (#42). */
+export function prompts(s: Surface, device: PromptDevice, pairs: [PromptAction, string][]): void {
+  let x = s.w - 10;
+  for (let i = pairs.length - 1; i >= 0; i--) {
+    const [action, label] = pairs[i];
+    x -= s.textWidth(label) + 4;
+    s.text(label, x, s.h - 17, "dim");
+    const gw = glyphWidth(action, device);
+    x -= gw + 4;
+    drawGlyph(s, action, device, x, s.h - 15);
+    x -= 10;
+  }
 }
 
 /** Button hints along the bottom, e.g. [["X", "Choose"], ["Z", "Back"]]. */
