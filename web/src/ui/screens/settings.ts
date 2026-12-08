@@ -29,9 +29,11 @@ export interface SettingsScreenOpts {
   readOnlyBy?: string;
   /** Optional subtitle shown under the title (e.g. the World Save's name). */
   subtitle?: string;
+  /** Short label of the currently loaded ROM, shown on the Change ROM row under Settings -> You. */
+  romNote?: string;
 }
 
-export type SettingsResult = "done" | "confirm" | "cancel";
+export type SettingsResult = "done" | "confirm" | "cancel" | "changeRom";
 
 /** Edits a list of settings, page by page. With presets, World settings. */
 export class SettingsScreen implements Screen<SettingsResult> {
@@ -45,6 +47,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
   private confirmLabel?: string;
   private readOnlyBy?: string;
   private subtitle?: string;
+  private romNote?: string;
   private app: App;
   /** A text entry open over this screen (the name). */
   private child: TextEntry | null = null;
@@ -60,6 +63,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
     this.confirmLabel = opts.confirmLabel;
     this.readOnlyBy = opts.readOnlyBy;
     this.subtitle = opts.subtitle;
+    this.romNote = opts.romNote;
     this.heading = which === "world" ? "WORLD SETTINGS" : "SETTINGS";
     this.pages = [...new Set(this.defs.map((d) => d.page))];
     if (this.presets && !this.readOnlyBy) this.pages.unshift("Presets");
@@ -117,6 +121,13 @@ export class SettingsScreen implements Screen<SettingsResult> {
       }));
       if (!this.presets && page === "You") {
         items.unshift({ label: "Name", value: this.app.settings.name, id: "name", fixed: true, help: "What your partner sees you called." });
+        items.push({
+          label: "Change ROM",
+          value: this.romNote ?? "Replace",
+          id: "changeRom",
+          fixed: true,
+          help: "Forget the current Zero Mission ROM and choose another file. Your worlds and saves stay.",
+        });
       }
       if (this.confirmLabel) {
         items.push({ label: this.confirmLabel, id: "confirm", fixed: true, ink: "good", help: "Lock in these World settings and continue." });
@@ -190,6 +201,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
         this.child = new TextEntry("YOUR NAME", app.settings.name, 12, false);
         return undefined;
       }
+      if (id === "changeRom") return "changeRom";
       const def = this.defs.find((d) => d.id === id);
       if (def?.live) {
         this.values[id] = step(def, this.values[id] ?? def.default, ev.dir);

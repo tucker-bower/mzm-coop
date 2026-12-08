@@ -50,8 +50,12 @@ export class WaitScreen implements Screen<"cancel" | "done"> {
       s.textCentered(this.big, s.w / 2, 59, "hot", 2);
     }
     const dots = ".".repeat(Math.floor(app.t / 20) % 4);
-    wrap(s, this.status + dots, 400).forEach((l, i) => s.textCentered(l, s.w / 2, 108 + i * 16));
-    if (this.subtitle) s.textCentered(this.subtitle, s.w / 2, 144, "title");
+    wrap(s, this.status + dots, 420).forEach((l, i) => s.textCentered(l, s.w / 2, 106 + i * 16));
+    if (this.subtitle) {
+      const subLines = wrap(s, this.subtitle, 430).slice(0, 2);
+      subLines.forEach((l, i) => s.textCentered(l, s.w / 2, 134 + i * 15, "title"));
+    }
+    this.list.y = 172;
     this.list.draw(app, s);
     prompts(s, app.input.promptDevice, [["ok", "Confirm"], ["back", "Cancel"]]);
   }

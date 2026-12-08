@@ -7,6 +7,26 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+World settings per save, streamlined menus, Couch Co-op controller join, auto-skip boot, quiet per-world randomizer ROMs, and live pixel button prompts (#42, D73):
+- **World saves & menu restructure (#42, D73):**
+  - Renamed *Adventure settings* → **World settings** (scoped per `WorldSave` in IndexedDB with non-destructive migration of legacy `sram:*` and `*:rando:*` keys via `web/src/play/worlds.ts`) and *Your settings* → **Settings**.
+  - Trimmed main menu to 6 items (*Host online*, *Join online*, *Couch co-op*, *Play solo*, *Settings*, *Help*); moved **Change ROM** inside *Settings → You*.
+  - Added `SelectWorldScreen`, `NewWorldScreen` (one-time Standard vs Randomizer choice when creating a world), and `web/src/play/world_picker.ts` (`.sav` import with File A/B/C detection, export, spoiler log download, rename, delete).
+  - Exported agbcc-aligned `struct Sram` / `struct SaveFile` offsets in `module/sram_exports.c` (`-mstructure-size-boundary=32`, D24) so save cards display live area, energy, and playtime directly from 32 KB `.sav` files.
+  - Extended `HELO` (`web/src/link/protocol.ts`, `host.ts`) with validated `worldId` and `worldName`; joiners see host's World settings clearly (read-only in lobby and mid-game menu) and auto-match returning saves.
+- **Quiet per-world randomizer ROM lifecycle:**
+  - Never modifies or deletes the player's original ROM (`kvGet("rom")`); derives and quietly caches per-world randomized ROMs under `world:<id>:rom` (validated against `RANDO_VERSION`, `settingsTag`, and `patch.source`) and deletes them automatically in `deleteWorld()`.
+  - Joining a host's randomizer world automatically and silently generates the matching randomized ROM from the joiner's original ROM using `HELO.rando` + `HELO.randoSettings` with zero extra prompts.
+- **Auto-skip boot (`web/src/play/boot.ts`):**
+  - `bootToGameplay()` steps headless past MZM's title screen, File Select (selecting Normal on new files), ship landing, and visor close-up straight onto playable Brinstar / save rooms (`GM_INGAME` + `SUB_GAME_MODE_PLAYING`), removing the redundant *Skip the intro* toggle.
+- **Couch Co-op join screen (`web/src/ui/screens/couch_join.ts`):**
+  - Interactive P1 / P2 controller join screen: pressing Confirm claims a slot (showing controller type & suit colour), pressing Cancel on a joined controller un-joins and frees it to switch controllers; supports keyboard and shared-keyboard fallback.
+- **Dynamic controller detection & native-pixel button prompts (`web/src/ui/input.ts`, `glyphs.ts`, `widgets.ts`):**
+  - Detects PlayStation (`✕`/`○`/`□`/`L1`/`R1`), Nintendo Switch (Switch OS right-`A` confirm / bottom-`B` cancel, `L`/`R`), Xbox fallback (`A`/`B`/`X`/`LB`/`RB`), and Keyboard keycaps (`ENTER`/`ESC`/`Q`/`E`/`M`/arrows) live as devices switch.
+  - Replaced hardcoded `L`/`R` tab headers in `SettingsScreen` / `HelpScreen` and all bottom hints with live pixel glyphs.
+
 ## [0.4.0] - 2026-12-07
 
 Partner's sounds, configurable randomizer settings, milestone design docs, and settings naming polish (#22, #24, #28):

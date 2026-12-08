@@ -16,23 +16,21 @@ Make Zero Mission Co-op self-explanatory for first-time players by aligning the 
 
 ## 2. Main Menu Restructure
 
-Removing disconnected top-level items (*Your saves*, *Randomizer*, *Adventure settings*) trims the main menu from 10 items to **7 clear actions**:
+Removing disconnected top-level items (*Your saves*, *Randomizer*, *Adventure settings*, and burying *Change ROM* inside *Settings*) trims the main menu from 10 items to **6 clear actions**:
 
 | Main Menu Item | What It Does |
 |---|---|
 | **Host online** | Pick/create a World Save → World settings → Lobby (code/link) → Gameplay |
-| **Join online** | Enter room code (or jump straight in from `#CODE` link) → See host's World settings & pick local save → Ready → Gameplay |
+| **Join online** | Enter room code (or jump straight in from `#CODE` link) → Quietly builds matching world ROM if randomized → Ready → Gameplay |
 | **Couch co-op** | Controller Join screen (P1 & P2) → Pick/create a World Save → World settings → Gameplay |
 | **Play solo** | Pick/create a World Save → World settings → Gameplay |
-| **Settings** | *(Renamed from "Your settings")* Name, suit colour, display, sound, controls, rollback netcode |
+| **Settings** | *(Renamed from "Your settings")* Name, suit colour, display, sound, controls, rollback netcode, and Change ROM |
 | **Help** | How to play, controls, What's new, About |
-| **Change ROM** | Swap to another Zero Mission (USA) ROM |
 
-**Where Randomizer and `.sav` management live:**
-- **Randomizer** is chosen when creating a **New World** (*Standard* vs *Randomizer*, with seed name & Randomizer settings right there). Every randomizer run is simply a World Save with its own seed, randomizer settings, World settings, and `.sav`—never a hidden global toggle that swaps your saves out from under you.
+**Where Randomizer, ROMs, and `.sav` management live:**
+- **Randomizer** is chosen once when creating a **New World** (*Standard* vs *Randomizer*, with seed name & Randomizer settings right there). Each randomized world quietly derives and caches its own world-specific ROM (`world:<id>:rom`) from the player's untouched original ROM, automatically generates a matching ROM for joiners from the host's seed, and deletes `world:<id>:rom` when that world is deleted—players never have to think about ROMs.
+- **Change ROM** sits quietly inside **Settings → You** for the small minority of users who want to replace their base ROM.
 - **Import `.sav`, Export `.sav`, Rename, Spoiler log, and Delete** live directly on the **Select World** screen (`Import .sav` as a list action; pressing `[X]` / `Manage` on any existing save opens its actions).
-
-*(Alternative Option B if preferred: keep a top-level **Manage saves** shortcut on the main menu for exporting/importing `.sav` files without entering Host/Solo first.)*
 
 ---
 

@@ -164,13 +164,12 @@ if (process.argv.includes("--online")) {
   // Quit solo back to main menu (Resume, World settings, Bug report, Quit to menu = 3 downs).
   await keys(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
   await page.waitForTimeout(500);
-  // Host online (1st item): + New game -> Standard -> Continue to World settings -> Continue to Lobby!
+  // Host online (1st item): pick the Randomizer world we just made (row 1) -> World settings -> Continue to Lobby!
+  // This proves a joiner with only the original ROM quietly generates the matching randomized ROM with zero prompts.
   await keys(page, "Enter"); // Host online -> Select World
   await page.waitForTimeout(300);
   await shot(page, "09-host-select-world");
-  await keys(page, "Enter"); // + New game
-  await page.waitForTimeout(300);
-  await keys(page, "ArrowDown", "ArrowDown", "Enter"); // Continue to World settings (Standard)
+  await keys(page, "ArrowDown", "Enter"); // Select the Randomizer world
   await page.waitForTimeout(300);
   await keys(page, "Enter"); // Continue to Lobby
   await page.waitForTimeout(1500);

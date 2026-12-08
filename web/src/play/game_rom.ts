@@ -1,12 +1,12 @@
-// The ROM a game runs (D66, #28): the player's, randomized if they chose a seed, with the co-op
-// patch on. A seed and its settings are kept in IndexedDB ("rando") and the randomized ROM made
-// again from the player's own ROM each time (about a tenth of a second), so nothing of the game
-// is stored twice, and a partner with the same seed and settings makes the same ROM.
+// The ROM a game runs (D66, #28, #42): derives a world-specific randomized ROM quietly from the
+// player's untouched original ROM, caches it under `world:<id>:rom` (deleted when that world is
+// deleted), and leaves the original ROM intact forever.
 import { applyPatch, type CoopPatch } from "../patch.ts";
 import { kvDelete, kvGet, kvSet, sha1 } from "../rom.ts";
-import { DEFAULT_SETTINGS, generate, sanitizeRandoSettings, type Seed, type Settings } from "../rando/fill.ts";
+import { DEFAULT_SETTINGS, RANDO_VERSION, generate, sanitizeRandoSettings, settingsTag, type Seed, type Settings } from "../rando/fill.ts";
 import { randomizeRom } from "../rando/rom.ts";
 import { slotsFor, type SaveSlot } from "./saves.ts";
+import { worldRomKey } from "./worlds.ts";
 
 export interface GameRom {
   /** The co-op ROM to run. */
@@ -17,7 +17,7 @@ export interface GameRom {
   seed: Seed | null;
   /** Where this game's saves go. */
   slots: SaveSlot[];
-  /** For the main menu's corner. */
+  /** Short description of the loaded ROM (shown inside Settings -> Change ROM). */
   note: string;
 }
 
@@ -26,21 +26,58 @@ export interface SeedChoice {
   settings: Settings;
 }
 
-/** Makes GameRoms from the player's ROM: `retail` says whether it's the original (the randomizer needs it). */
-export type RomMaker = (seed: string | null, settings?: Settings) => Promise<GameRom>;
+interface CachedWorldRom {
+  version: number;
+  seed: string;
+  settingsTag: string;
+  patchSource: string;
+  hash: string;
+  coop: Uint8Array;
+}
+
+/** Makes GameRoms from the player's untouched original ROM, optionally caching per-world randomized ROMs. */
+export type RomMaker = (seed: string | null, settings?: Settings, worldLocalId?: string) => Promise<GameRom>;
 
 export function romMaker(rom: Uint8Array, retail: boolean, patch: CoopPatch, plainNote: string): RomMaker {
-  return async (seedName, settings = DEFAULT_SETTINGS) => {
-    if (seedName && !retail) throw new Error("The randomizer starts from the original Zero Mission (USA) ROM. Change ROM to use it.");
-    const seed = seedName ? generate(seedName, settings) : null;
-    const coop = applyPatch(seed ? randomizeRom(rom, seed) : rom, patch);
-    return {
-      coop,
-      hash: await sha1(coop),
-      seed,
-      slots: slotsFor(seedName, seed?.settings),
-      note: seed ? `Randomizer: ${seed.seed}` : plainNote,
-    };
+  return async (seedName, settings = DEFAULT_SETTINGS, worldLocalId?: string) => {
+    if (seedName && !retail) {
+      throw new Error("Randomizer worlds require the original Metroid Zero Mission (USA) ROM. You can switch ROMs under Settings -> Change ROM.");
+    }
+    if (!seedName) {
+      const coop = applyPatch(rom, patch);
+      return { coop, hash: await sha1(coop), seed: null, slots: slotsFor(null), note: plainNote };
+    }
+    const seed = generate(seedName, settings);
+    const tag = settingsTag(seed.settings);
+    if (worldLocalId) {
+      const cached = await kvGet<CachedWorldRom>(worldRomKey(worldLocalId));
+      const patchKey = patch.source ?? "";
+      if (cached && cached.version === RANDO_VERSION && cached.seed === seed.seed &&
+        cached.settingsTag === tag && cached.patchSource === patchKey && cached.coop?.length) {
+        return {
+          coop: new Uint8Array(cached.coop),
+          hash: cached.hash,
+          seed,
+          slots: slotsFor(seedName, seed.settings),
+          note: `Randomizer: ${seed.seed}`,
+        };
+      }
+    }
+    // Derive a brand-new randomized ROM in memory; never modifies or deletes the original `rom`.
+    const coop = applyPatch(randomizeRom(rom, seed), patch);
+    const hash = await sha1(coop);
+    if (worldLocalId) {
+      // Quietly cache per world (deleted automatically when the world is deleted); ignore quota errors.
+      void kvSet(worldRomKey(worldLocalId), {
+        version: RANDO_VERSION,
+        seed: seed.seed,
+        settingsTag: tag,
+        patchSource: patch.source ?? "",
+        hash,
+        coop,
+      } satisfies CachedWorldRom);
+    }
+    return { coop, hash, seed, slots: slotsFor(seedName, seed.settings), note: `Randomizer: ${seed.seed}` };
   };
 }
 
@@ -61,7 +98,7 @@ export async function saveSeedChoice(choice: SeedChoice | null): Promise<void> {
   await (choice ? kvSet("rando", choice) : kvDelete("rando"));
 }
 
-/** The player's preferred randomizer settings (remembered even when the randomizer is off). */
+/** The player's preferred randomizer settings (remembered even when creating a new world). */
 export async function loadRandoSettings(): Promise<Settings> {
   const raw = await kvGet<unknown>("randoSettings");
   return sanitizeRandoSettings(raw) ?? { ...DEFAULT_SETTINGS };

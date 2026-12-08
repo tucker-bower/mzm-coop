@@ -58,23 +58,23 @@ async function main(): Promise<void> {
   if (invited) await lobby.online(false, invited);
   invited = null;
   for (;;) {
-    const choice = await app.run(new MainMenu(lobby.rom.note));
+    const choice = await app.run(new MainMenu());
     if (choice === "host") await lobby.online(true);
     else if (choice === "join") await lobby.online(false);
     else if (choice === "couch") await lobby.couch();
     else if (choice === "solo") await lobby.solo();
     else if (choice === "settings") {
-      await app.run(new SettingsScreen(app, "you"));
+      const res = await app.run(new SettingsScreen(app, "you", { romNote: note }));
       app.audio.volume = app.settings.player.volume / 100;
-    } else if (choice === "help") await app.run(new HelpScreen());
-    else if (choice === "rom") {
-      const sure = await app.run(new MessageScreen("CHANGE ROM", "Forget this ROM and choose another? Your saves stay.", ["Yes", "No"]));
-      if (sure === 0) {
-        await kvDelete("rom");
-        location.reload();
-        return;
+      if (res === "changeRom") {
+        const sure = await app.run(new MessageScreen("CHANGE ROM", "Forget this ROM and choose another? Your worlds and saves stay.", ["Yes", "No"]));
+        if (sure === 0) {
+          await kvDelete("rom");
+          location.reload();
+          return;
+        }
       }
-    }
+    } else if (choice === "help") await app.run(new HelpScreen());
   }
 }
 

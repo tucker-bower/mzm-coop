@@ -12,7 +12,7 @@ import { hostRoom, joinRoom, newRoomCode, normalizeCode, inviteLink } from "../l
 import { Session, type Seat, type SessionWorldMenu } from "./session.ts";
 import type { GameRom, RomMaker } from "./game_rom.ts";
 import { applyLevel, defaults, sanitizeRules, save as saveAppSettings, worldRulesSummary, type Values } from "../settings.ts";
-import { DEFAULT_SETTINGS, isDefaultSettings, sameRandoSettings, settingsSummary, type Settings as RandoSettings } from "../rando/fill.ts";
+import { DEFAULT_SETTINGS, sameRandoSettings, type Settings as RandoSettings } from "../rando/fill.ts";
 import { createWorld, findWorldByWorldId, loadWorlds, readWorldSram, saveWorld, worldBadge, worldSramKey, type WorldSave } from "./worlds.ts";
 import { pickWorld } from "./world_picker.ts";
 import { bootToGameplay } from "./boot.ts";
@@ -86,9 +86,9 @@ export class Lobby {
     this.retail = retail;
   }
 
-  private async romFor(rando: { seed: string; settings: RandoSettings } | null): Promise<GameRom> {
+  private async romFor(rando: { seed: string; settings: RandoSettings } | null, worldLocalId?: string): Promise<GameRom> {
     if (!rando) return this.rom.seed ? this.makeRom(null) : this.rom;
-    return this.makeRom(rando.seed, rando.settings);
+    return this.makeRom(rando.seed, rando.settings, worldLocalId);
   }
 
   private newHost(rom: GameRom, rules: Values, senior: boolean, suit = this.app.settings.player.suit): CoopHost {
@@ -130,7 +130,7 @@ export class Lobby {
     if (!world) return;
     let rom: GameRom;
     try {
-      rom = await this.romFor(world.rando);
+      rom = await this.romFor(world.rando, world.id);
     } catch (e) {
       await this.app.run(new MessageScreen("PLAY SOLO", e instanceof Error ? e.message : String(e)));
       return;
@@ -162,7 +162,7 @@ export class Lobby {
     if (!world) return;
     let rom: GameRom;
     try {
-      rom = await this.romFor(world.rando);
+      rom = await this.romFor(world.rando, world.id);
     } catch (e) {
       await app.run(new MessageScreen("COUCH CO-OP", e instanceof Error ? e.message : String(e)));
       return;
@@ -202,7 +202,7 @@ export class Lobby {
       world = await pickWorld(app, "HOST ONLINE", "Continue to Lobby", this.retail);
       if (!world) return;
       try {
-        activeRom = await this.romFor(world.rando);
+        activeRom = await this.romFor(world.rando, world.id);
       } catch (e) {
         await app.run(new MessageScreen("HOST ONLINE", e instanceof Error ? e.message : String(e)));
         return;
@@ -253,38 +253,19 @@ export class Lobby {
       world ? { id: world.worldId, name: world.name } : undefined,
     );
 
-    // Joiner on a different randomizer seed: show Host's world + seed and match their ROM cleanly.
-    const switchSeed: SeedSwitch = (theirs) => new Promise((resolve, reject) => {
-      const done = (v: Helo | null) => {
-        abort.signal.removeEventListener("abort", onAbort);
-        resolve(v);
-      };
-      const onAbort = () => done(null);
-      abort.signal.addEventListener("abort", onAbort, { once: true });
+    // Joiner on a host's randomizer world: quietly generate the matching world-specific ROM
+    // from the joiner's untouched original ROM (no extra prompt, never mentions ROMs).
+    const switchSeed: SeedSwitch = async (theirs) => {
+      if (abort.signal.aborted) return null;
+      wait.status = `Preparing ${theirs.name}'s world`;
       const theirsOpts = theirs.randoSettings ?? DEFAULT_SETTINGS;
-      const rulesText = theirs.rules ? worldRulesSummary(theirs.rules) : "";
-      const optsNote = theirs.rando && !isDefaultSettings(theirsOpts) ? ` (${settingsSummary(theirsOpts)})` : "";
-      wait.status = theirs.rando
-        ? `${theirs.name} is hosting Randomizer seed ${theirs.rando}${optsNote}`
-        : `${theirs.name} is hosting Standard Zero Mission`;
-      wait.subtitle = rulesText ? `World settings (by ${theirs.name}): ${rulesText}` : null;
-      wait.setItems([{ label: theirs.rando ? "Join this randomizer world" : "Join standard world", id: "switch" }], "Leave");
-      wait.onPick = (id) => {
-        if (id !== "switch") return;
-        wait.setItems([], "Leave");
-        wait.status = "Making the same game";
-        this.romFor(theirs.rando ? { seed: theirs.rando, settings: theirsOpts } : null).then((nextRom) => {
-          if (abort.signal.aborted) return done(null);
-          activeRom = nextRom;
-          host.game.destroy();
-          host = this.newHost(activeRom, theirs.rules ?? defaults(), hosting);
-          done(helo());
-        }, (e) => {
-          abort.signal.removeEventListener("abort", onAbort);
-          reject(e instanceof Error ? e : new Error(String(e)));
-        });
-      };
-    });
+      const nextRom = await this.romFor(theirs.rando ? { seed: theirs.rando, settings: theirsOpts } : null);
+      if (abort.signal.aborted) return null;
+      activeRom = nextRom;
+      host.game.destroy();
+      host = this.newHost(activeRom, theirs.rules ?? defaults(), hosting);
+      return helo();
+    };
 
     (async () => {
       try {
@@ -325,11 +306,16 @@ export class Lobby {
           chosen.rando = hostRando;
           world = chosen;
           await saveWorld(chosen);
+          if (hostRando) {
+            // Quietly cache the world-specific randomized ROM under this world save (deleted when world is deleted).
+            void this.romFor(hostRando, chosen.id);
+          }
 
           const sram = await readWorldSram(chosen.id, 1);
           const saveDesc = existing ? `Save: ${chosen.name} (${worldBadge(chosen, sram)})` : "Save: New save";
+          const seedTag = hostRando ? `Seed ${hostRando.seed} - ` : "";
           wait.status = `Joined ${partner.name}'s world - Waiting for them to start`;
-          wait.subtitle = `${worldRulesSummary(hostRules)} - ${saveDesc}`;
+          wait.subtitle = `${seedTag}${worldRulesSummary(hostRules)} - ${saveDesc}`;
           // Allow cycling among compatible local saves (or fresh save) while waiting for host!
           const allWorlds = await loadWorlds(hostRules);
           const compatible = allWorlds.filter((w) =>

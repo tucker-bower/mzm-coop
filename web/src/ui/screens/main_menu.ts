@@ -5,14 +5,12 @@ import type { Action } from "../input.ts";
 import { List, prompts, type Item } from "../widgets.ts";
 import { VERSION } from "./common.ts";
 
-export type MainChoice = "host" | "join" | "couch" | "solo" | "settings" | "help" | "rom";
+export type MainChoice = "host" | "join" | "couch" | "solo" | "settings" | "help";
 
 export class MainMenu implements Screen<MainChoice> {
   private list: List;
-  private romNote: string;
 
-  constructor(romNote: string) {
-    this.romNote = romNote;
+  constructor() {
     const items: Item[] = [
       { label: "Host online", id: "host", help: "Pick a world, set World settings, and get a join link for your partner." },
       { label: "Join online", id: "join", help: "Enter your partner's room code to join their world." },
@@ -20,10 +18,9 @@ export class MainMenu implements Screen<MainChoice> {
       { label: "Play solo", id: "solo", help: "Play alone with your own worlds and saves in this browser." },
       { label: "Settings", id: "settings", help: "Your name, suit colour, display, sound, controls, and rollback netcode." },
       { label: "Help", id: "help", help: "How to play, controls, what's new, and connection trouble." },
-      { label: "Change ROM", id: "rom", help: "Use a different Zero Mission (USA) file, such as one randomized elsewhere." },
     ];
-    this.list = new List(items, 150, 82, 180, items.length);
-    this.list.row = 18;
+    this.list = new List(items, 150, 88, 180, items.length);
+    this.list.row = 19;
   }
 
   update(app: App, actions: Action[]): MainChoice | undefined {
@@ -40,7 +37,6 @@ export class MainMenu implements Screen<MainChoice> {
     const help = this.list.focused?.help;
     if (help) s.textCentered(help, s.w / 2, 224, "normal");
     s.text(VERSION, 8, s.h - 15, "dim");
-    if (this.romNote) s.text(this.romNote, 8 + s.textWidth(VERSION) + 10, s.h - 15, "dim");
     prompts(s, app.input.promptDevice, [["nav", "Move"], ["ok", "Confirm"]]);
   }
 }

@@ -5,7 +5,7 @@ The menus, one file per screen; each `Screen` returns what the player chose. `in
 | File | Holds |
 |---|---|
 | `common.ts` | The version and the title bar every screen draws |
-| `main_menu.ts` | The 7-item main menu with live button prompts (#42) |
+| `main_menu.ts` | The 6-item main menu with live button prompts (#42) |
 | `settings.ts` | Settings and World settings (per-save, presets, preset codes, read-only joiner view) |
 | `select_world.ts` | Select World screen: New game, existing saves with SRAM progress, Import/Export/Delete/Spoiler (#42) |
 | `new_world.ts` | New World setup: World name and one-time Standard vs Randomizer selection (#42) |

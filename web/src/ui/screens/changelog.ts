@@ -8,6 +8,17 @@ export interface ReleaseNote {
 
 export const WHATS_NEW: ReleaseNote[] = [
   {
+    version: "0.5.0",
+    date: "2026-12-08",
+    items: [
+      "Redesigned saves and World settings: each world now keeps its own World settings and optional Randomizer seed (chosen once when creating a new world), and your existing saves carry over automatically.",
+      "Hosting, solo, and couch co-op now skip Zero Mission's title screen, file select, and opening cutscene straight into gameplay.",
+      "Joining a friend's randomizer room now matches their seed quietly in the background without extra prompts, and shows their World settings clearly.",
+      "Added a Couch co-op controller join screen: press Confirm on a controller to join Player 1 or 2, and Cancel to un-join or switch controllers.",
+      "Added live controller and keyboard button icons across every menu (supporting Xbox, PlayStation, Nintendo Switch layout, and keyboard), and moved Change ROM into Settings.",
+    ],
+  },
+  {
     version: "0.4.0",
     date: "2026-12-07",
     items: [

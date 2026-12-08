@@ -42,6 +42,9 @@ const MARK = new TextEncoder().encode("ZERO_MISSION_010");
 export const worldSramKey = (id: string, player: 1 | 2 = 1): string =>
   player === 1 ? `world:${id}:sram` : `world:${id}:sram2`;
 
+/** Per-world cached randomized ROM key; deleted automatically with the world (original ROM is never touched). */
+export const worldRomKey = (id: string): string => `world:${id}:rom`;
+
 function newId(prefix: string): string {
   const r = Math.floor(Math.random() * 0xffffffff).toString(36).padStart(6, "0");
   return `${prefix}_${Date.now().toString(36)}_${r}`;
@@ -209,6 +212,7 @@ export async function deleteWorld(id: string): Promise<void> {
   await kvSet(INDEX_KEY, list.filter((w) => w.id !== id));
   await kvDelete(worldSramKey(id, 1));
   await kvDelete(worldSramKey(id, 2));
+  await kvDelete(worldRomKey(id));
 }
 
 export async function readWorldSram(id: string, player: 1 | 2 = 1): Promise<Uint8Array | undefined> {
