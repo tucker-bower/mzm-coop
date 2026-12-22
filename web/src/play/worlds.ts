@@ -111,7 +111,7 @@ export function worldBadge(w: WorldSave, sram?: Uint8Array): string {
   return w.rando ? `${prog} (Rando)` : prog;
 }
 
-function sanitizeWorld(raw: unknown): WorldSave | null {
+export function sanitizeWorld(raw: unknown): WorldSave | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== "string" || !r.id || typeof r.name !== "string") return null;
@@ -200,11 +200,35 @@ export async function loadWorlds(fallbackRules: Values = defaults()): Promise<Wo
   return list.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** Asks the browser, once a visit, not to clear our storage when it runs short of space. */
+let askedToKeep = false;
+function keepStorage(): void {
+  if (askedToKeep || typeof navigator === "undefined" || !navigator.storage?.persist) return;
+  askedToKeep = true;
+  void navigator.storage.persisted().then((kept) => kept || navigator.storage.persist()).catch(() => false);
+}
+
 export async function saveWorld(world: WorldSave): Promise<void> {
+  keepStorage();
   world.updatedAt = Date.now();
   const list = await loadWorlds();
   const next = [world, ...list.filter((w) => w.id !== world.id)];
   await kvSet(INDEX_KEY, next);
+}
+
+/** Puts a backup's worlds here (D75), each replacing the one with its id, as they were: when
+ *  they were last played stays. Saves first, so the list never names a world without its own. */
+export async function putWorlds(copies: { world: WorldSave; sram?: Uint8Array; sram2?: Uint8Array }[]): Promise<boolean> {
+  keepStorage();
+  for (const { world, sram, sram2 } of copies) {
+    for (const [player, data] of [[1, sram], [2, sram2]] as const) {
+      const key = worldSramKey(world.id, player);
+      if (!(data ? await kvSet(key, data) : await kvDelete(key))) return false;
+    }
+  }
+  const ids = new Set(copies.map((c) => c.world.id));
+  const list = await loadWorlds();
+  return kvSet(INDEX_KEY, [...copies.map((c) => c.world), ...list.filter((w) => !ids.has(w.id))]);
 }
 
 export async function deleteWorld(id: string): Promise<void> {

@@ -7,6 +7,8 @@ import {
   saveWorld, worldBadge, writeWorldSram, type WorldSave,
 } from "./worlds.ts";
 import { checkSave, download, pickFile } from "./saves.ts";
+import { looksLikeBackup } from "./backup.ts";
+import { restoreWorlds } from "./backup_menu.ts";
 import { loadRandoSettings, saveRandoSettings } from "./game_rom.ts";
 import { generate, spoiler } from "../rando/fill.ts";
 import { worldRulesSummary } from "../settings.ts";
@@ -59,10 +61,12 @@ async function manageWorld(app: App, world: WorldSave, sram: Uint8Array | undefi
   }
 }
 
-/** Imports a 32 KB .sav file as a new WorldSave (prompting for File A/B/C if multiple exist). */
+/** Imports a 32 KB .sav file as a new WorldSave (prompting for File A/B/C if multiple exist),
+ *  or restores a backup's worlds (D75). */
 async function importWorldSave(app: App): Promise<void> {
-  const file = await pickFile();
+  const file = await pickFile(".sav,.srm,.bin,.json");
   if (!file) return;
+  if (looksLikeBackup(file.data)) return restoreWorlds(app, file.data);
   const checked = checkSave(file.data);
   if ("error" in checked) {
     await app.run(new MessageScreen("IMPORT .SAV", checked.error));
