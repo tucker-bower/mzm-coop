@@ -42,9 +42,8 @@ The goal: *Metroid: Zero Mission* played together in the browser, feeling as if 
 
 - **Not checked by hand** in a real browser with a person at the keys. Checked headless: menus, settings, solo and the online lobby, by screenshots.
 - **Revives:** while down in a boss fight you're at the Game Over screen (D63); spectating the fight is not built.
-- **Saves:** kept in the browser; clearing site data loses any you haven't downloaded (Your saves).
+- **Saves:** kept in the browser; clearing site data loses any not backed up (Settings, Saves; D75).
 - **Not yet played by hand** since enemies became shared.
-- **No TURN server:** strict networks (some workplaces, some mobile hotspots) won't connect (#14).
 - **Two players only** (D27; #26).
 - **Randomizer:** split pools only, items look like their original until taken (#9). Logic options and starting items are configurable and shared in `HELO` (#28, D72).
 

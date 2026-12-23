@@ -1,5 +1,5 @@
 // The settings screen (ui/screens/README.md, #42 D73, D74):
-// - "you" -> SETTINGS (player-local preferences + Controls + Change ROM)
+// - "you" -> SETTINGS (player-local preferences + Saves + Controls + Change ROM)
 // - "world" -> WORLD SETTINGS (scoped to a World Save; optional Confirm row or read-only Joiner view)
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
@@ -31,9 +31,13 @@ export interface SettingsScreenOpts {
   subtitle?: string;
   /** Short label of the currently loaded ROM, shown on the Change ROM row under Settings -> You. */
   romNote?: string;
+  /** How long ago the last backup was, shown on the Saves page. */
+  backupNote?: string;
+  /** The page to open on (e.g. "Saves", back from a backup). */
+  page?: string;
 }
 
-export type SettingsResult = "done" | "confirm" | "cancel" | "changeRom";
+export type SettingsResult = "done" | "confirm" | "cancel" | "changeRom" | "backup" | "restore";
 
 /** Edits player Settings or per-save World settings, page by page. */
 export class SettingsScreen implements Screen<SettingsResult> {
@@ -48,6 +52,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
   private readOnlyBy?: string;
   private subtitle?: string;
   private romNote?: string;
+  private backupNote?: string;
   private app: App;
   /** A text entry open over this screen (the name). */
   private child: TextEntry | null = null;
@@ -64,9 +69,11 @@ export class SettingsScreen implements Screen<SettingsResult> {
     this.readOnlyBy = opts.readOnlyBy;
     this.subtitle = opts.subtitle;
     this.romNote = opts.romNote;
+    this.backupNote = opts.backupNote;
     this.heading = which === "world" ? "WORLD SETTINGS" : "SETTINGS";
     this.pages = [...new Set(this.defs.map((d) => d.page))];
-    if (!this.isWorld) this.pages.push("Controls");
+    if (!this.isWorld) this.pages.push("Saves", "Controls");
+    this.page = Math.max(0, this.pages.indexOf(opts.page ?? ""));
     this.build();
   }
 
@@ -83,6 +90,11 @@ export class SettingsScreen implements Screen<SettingsResult> {
         })),
         { label: "Back to defaults", id: "resetKeys", help: `Puts ${layout.name} back as it came.` },
         { label: "Co-op menu", value: "Esc, F2 or Home", id: "m", help: "Opens the co-op menu while you play (not rebindable). The game itself keeps running." },
+      ];
+    } else if (page === "Saves") {
+      items = [
+        { label: "Back up all worlds", value: this.backupNote, id: "backup", help: "Downloads every world in one file. Your saves live in this browser, and clearing its site data deletes them." },
+        { label: "Restore from a backup", id: "restore", help: "Brings back the worlds in a backup file, here or in another browser. Asks before replacing progress." },
       ];
     } else {
       // A Difficulty other than Custom sets the challenge, and hides what it sets.
@@ -116,7 +128,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
     }
     const keep = this.list?.index ?? 0;
     this.list = new List(items, 56, 60, 368, 8);
-    this.list.adjustable = !this.readOnlyBy && page !== "Controls";
+    this.list.adjustable = !this.readOnlyBy && page !== "Controls" && page !== "Saves";
     this.list.index = Math.min(keep, items.length - 1);
   }
 
@@ -187,6 +199,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
       return undefined;
     }
     if (ev.kind === "ok") {
+      if (id === "backup" || id === "restore") return id;
       if (id.startsWith("bind:")) {
         if (LAYOUTS[this.layout].id === "pad" && app.input.padCount() === 0) {
           app.toast("Plug in a controller and press a button on it first.");

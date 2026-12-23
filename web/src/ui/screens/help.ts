@@ -17,7 +17,7 @@ const HELP: Record<string, string> = {
     "Walk into a boss's room and your partner is brought in: you fight one boss together.\n" +
     "On the map, your partner is the blue head; press L to go to them.\n" +
     "If you fall, you get up beside your partner. In a boss fight you stay down until they win it.\n" +
-    "Saving at a station saves you both, there. Saves are kept in this browser per world; Manage on Select World exports or imports .sav files.",
+    "Saving at a station saves you both, there. Saves are kept in this browser, and clearing its site data deletes them: Settings, Saves backs up every world in one file, and restores it here or in another browser.",
   Controls:
     "Keyboard: arrows to move, X jump (A), Z shoot (B), A and S for L and R, Enter is Start, Backspace is Select.\n" +
     "Controllers work by button position. Esc, F2 or a controller's Home button opens the co-op menu.\n" +

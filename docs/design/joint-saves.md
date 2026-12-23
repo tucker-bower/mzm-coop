@@ -15,7 +15,7 @@
   - **Couch:** each player keeps their own save. Solo has its own too.
 
 - **"Saving refills partner"** (on by default, D41). With a partner linked, a station save fills both of you: energy, missiles, super missiles, power bombs. That happens in play and in both files. The game's own stations fill nobody (only Chozodia's do), so with it off, a save is the game's own.
-- **Your saves, on the main menu** (D41). Each save this browser keeps can be downloaded as a `.sav` file or replaced from one:
+- **Your saves** (D41; since replaced by Select World's Manage, D73, and Settings -> Saves, D75). Each save this browser keeps can be downloaded as a `.sav` file or replaced from one:
   - online;
   - solo;
   - couch player 1 and player 2.
@@ -71,5 +71,5 @@ Mutation-checked:
 ## Known gaps
 
 - **Your own Game Over Continue,** with your partner still standing, also loads the joint save. But with a partner standing, revives (D38) mean you rarely see it.
-- **The browser is the only automatic copy.** Clearing site data loses the saves, unless you've downloaded them (Your saves, D41).
+- **The browser is the only automatic copy.** Clearing site data loses the saves, unless you've backed them up (Settings -> Saves, D75).
 - **No warp to the partner from the map yet** (the rest of M3).

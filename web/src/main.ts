@@ -9,6 +9,7 @@ import { getRom } from "./ui/rom_drop.ts";
 import { MainMenu, SettingsScreen, HelpScreen, MessageScreen } from "./ui/screens/index.ts";
 import { romMaker, type GameRom } from "./play/game_rom.ts";
 import { load as loadSettings } from "./settings.ts";
+import { backUpWorlds, backupNote, restoreWorlds } from "./play/backup_menu.ts";
 import { Lobby } from "./play/lobby.ts";
 import { codeFromHash } from "./link/rtc.ts";
 import { captureConsole } from "./play/report.ts";
@@ -64,7 +65,11 @@ async function main(): Promise<void> {
     else if (choice === "couch") await lobby.couch();
     else if (choice === "solo") await lobby.solo();
     else if (choice === "settings") {
-      const res = await app.run(new SettingsScreen(app, "you", { romNote: note }));
+      let res = await app.run(new SettingsScreen(app, "you", { romNote: note, backupNote: await backupNote() }));
+      while (res === "backup" || res === "restore") {
+        await (res === "backup" ? backUpWorlds : restoreWorlds)(app);
+        res = await app.run(new SettingsScreen(app, "you", { romNote: note, backupNote: await backupNote(), page: "Saves" }));
+      }
       app.audio.volume = app.settings.player.volume / 100;
       if (res === "changeRom") {
         const sure = await app.run(new MessageScreen("CHANGE ROM", "Forget this ROM and choose another? Your worlds and saves stay.", ["Yes", "No"]));

@@ -32,7 +32,8 @@ import { readFileSync } from "node:fs";
 import { defaultControls, loadControls, bind, resetLayout, describeBinding, keyName, GBA_KEYS, RESERVED_CODES, DEFAULT_KEYS, type KeyBindings } from "../../web/src/controls.ts";
 import { Input, detectPadBrand, padConfirmBtn, padCancelBtn } from "../../web/src/ui/input.ts";
 import { glyphWidth, type PromptAction } from "../../web/src/ui/glyphs.ts";
-import { migrateLegacyEntries } from "../../web/src/play/worlds.ts";
+import { createWorld, migrateLegacyEntries } from "../../web/src/play/worlds.ts";
+import { backupAge, looksLikeBackup, makeBackup, planRestore, readBackup, type WorldCopy } from "../../web/src/play/backup.ts";
 import { worldRulesSummary } from "../../web/src/settings.ts";
 import { Key } from "../../web/src/core.ts";
 import { advance, Prediction, MAX_LEAD, SNAP, type Motion } from "../../web/src/link/predict.ts";
@@ -582,6 +583,43 @@ export const tests: Test[] = [
       late.set(new TextEncoder().encode("ZERO_MISSION_010"), SAVE_SIZE + 4);
       assert.ok("error" in checkSave(late), "the mark only past the save");
       assert.deepEqual(new Set(SAVE_SLOTS.map((s) => s.key)).size, SAVE_SLOTS.length, "one key a slot");
+    },
+  },
+  {
+    name: "backup (D75): every world comes back whole, a damaged file restores nothing, and newer progress is never replaced unasked",
+    run() {
+      const sram = (seed: number) => Uint8Array.from({ length: SAVE_SIZE }, (_, i) => (i * 31 + seed) & 255);
+      const rando = { seed: "Zebes-Chozo", settings: { ...DEFAULT_SETTINGS, logic: "advanced", walljumps: false } as RandoSettings };
+      const couch: WorldCopy = { world: createWorld({ name: "Couch é", worldSettings: { ...defaults(), revive: 0 }, fileSlot: 2 }), sram: sram(1), sram2: sram(2) };
+      const seeded: WorldCopy = { world: createWorld({ name: "Seed", rando, worldId: "a host's: any text!" }), sram: sram(3) };
+      const fresh: WorldCopy = { world: createWorld({ name: "Not played" }) };
+      const all = [couch, seeded, fresh];
+      const file = makeBackup(all);
+      const back = readBackup(file);
+      assert.ok("copies" in back);
+      assert.deepEqual(back.copies.map((c) => c.world), all.map((c) => c.world), "settings, seed, file slot and dates");
+      assert.deepEqual(back.copies.map((c) => [c.sram, c.sram2]), all.map((c) => [c.sram, c.sram2]), "both players' saves");
+
+      // Not ours, cut short, one character changed, or a newer format: refused whole.
+      assert.ok(!looksLikeBackup(sram(1)) && "error" in readBackup(sram(1)), "a .sav isn't a backup");
+      assert.ok("error" in readBackup(file.slice(0, file.length - 500)), "cut short");
+      const text = new TextDecoder().decode(file), at = text.indexOf('"sram":"') + 100;
+      const bytes = (s: string) => new TextEncoder().encode(s);
+      assert.ok("error" in readBackup(bytes(text.slice(0, at) + (text[at] === "A" ? "B" : "A") + text.slice(at + 1))), "one character changed");
+      assert.ok("error" in readBackup(bytes(text.replace('"format":1', '"format":2'))), "a newer format");
+      assert.ok("error" in readBackup(makeBackup([{ world: { ...fresh.world, id: "x:sram" } }])), "an id that would be another key");
+      assert.ok("error" in readBackup(makeBackup([fresh, fresh])), "the same world twice");
+
+      const names = (here: WorldCopy[]) => {
+        const p = planRestore(here, back.copies);
+        return [p.add, p.differ, p.same].map((l) => l.map((c) => c.world.name));
+      };
+      assert.deepEqual(names([]), [["Couch é", "Seed", "Not played"], [], []], "a new browser: all");
+      assert.deepEqual(names(all), [[], [], ["Couch é", "Seed", "Not played"]], "nothing changed");
+      assert.deepEqual(names([{ ...couch, sram2: sram(9) }, { world: seeded.world }, { ...fresh, sram: sram(5) }]),
+        [["Seed"], ["Couch é"], ["Not played"]], "player 2 went on; one lost its save; one only played here");
+      assert.equal(backupAge(undefined), "Never backed up");
+      assert.equal(backupAge(1, 86_400_001 * 3), "Last: 3 days ago");
     },
   },
   {

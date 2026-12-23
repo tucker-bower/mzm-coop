@@ -1,4 +1,4 @@
-// Select World screen (#42, D73): choose New game or an existing World Save, import a .sav,
+// Select World screen (#42, D73): choose New game or an existing World Save, import a .sav or a backup,
 // or press Manage on an existing save to export .sav, download spoiler log, rename, or delete.
 import type { App, Screen } from "../app.ts";
 import type { Surface } from "../surface.ts";
@@ -31,7 +31,7 @@ export class SelectWorldScreen implements Screen<SelectWorldResult> {
         id: `w:${w.id}`,
         help: `${worldRulesSummary(w.worldSettings)}${w.rando ? `, Seed ${w.rando.seed}` : ""}.`,
       })),
-      { label: "Import .sav file", id: "import", help: "Create a world from an existing 32 KB Metroid Zero Mission .sav file." },
+      { label: "Import save or backup", id: "import", help: "Make a world from a Zero Mission .sav file, or bring back the worlds in a backup (Settings, Saves)." },
       { label: "Back", id: "back", help: "Return to the previous screen." },
     ];
     this.list = new List(items, 40, 56, 400, 8);

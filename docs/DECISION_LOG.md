@@ -329,3 +329,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 ## D74: Scrap World settings presets framework (Tucker, 2026-12-08)
 - **Decision:** Remove the entire World settings presets concept (`Presets` tab, `BUILT_IN_PRESETS`, custom saved presets, and `MZC1-*` preset codes). World settings now open directly onto two clean tabs (`Co-op` and `Challenge`) with a `Confirm`/`Continue` row at the top and a `Reset to defaults` row at the bottom.
 - **Why:** SOTN Co-op's presets represented distinct modded ROM builds; in Zero Mission Co-op, World settings are already direct toggles plus a Difficulty selector scoped to each save, so a separate presets/codes layer was pure UI bloat.
+
+
+## D75: Back up every world in one file (asked for by Tucker; details `agent-default`, 2026-12-22)
+- **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
+- **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
+- **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.

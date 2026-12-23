@@ -29,7 +29,7 @@ Play *Metroid: Zero Mission* together, online or on the couch, in your browser. 
 - **Escapes together.** One timer for both. The ship waits until you're both aboard, and if time runs out for one, it runs out for both.
 - **Warp to your partner.** On the map screen, press **L**.
 - **Falling.** You get back up beside your partner. In a boss fight you wait at the Game Over screen until they win it, then get up beside them with everything you had. If you both fall, you continue from your last save.
-- **Saves.** Saving at a station saves you both, there. Saves are kept in your browser as you play; **Your saves** on the main menu downloads them as `.sav` files or loads one in.
+- **Saves.** Saving at a station saves you both, there. Saves are kept in your browser as you play; **Settings → Saves** backs up every world in one file, and restores it here or in another browser. To use one save in another emulator, choose the world in Select World, then **Manage → Export .sav**.
 
 ## Randomizer
 
@@ -68,7 +68,7 @@ Play goes directly between your two browsers. Some workplace, school and mobile 
 - Online, your partner is drawn a little ahead of their last update, from their speed; true rollback is being built.
 - Some strict networks (workplaces, some mobile hotspots) can't connect yet.
 - Randomizer: abilities and tanks each stay in their own kind of place, and a statue's ball looks like its old item until taken.
-- Clearing your browser's site data deletes saves you haven't downloaded.
+- Clearing your browser's site data deletes saves you haven't backed up (Settings → Saves).
 
 What's being worked on: [docs/ROADMAP.md](docs/ROADMAP.md) and the [issues](https://github.com/tucker-bower/mzm-coop/issues).
 

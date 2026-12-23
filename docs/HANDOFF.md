@@ -15,11 +15,13 @@ For the next agent picking this up. Read [AGENTS.md](../AGENTS.md) first; this p
     - **Partner's sounds (#22, D71)** & **Randomizer settings (#28, D72)** & **F9 bug-report relay (#21, #23)** & **What's new (#19)**.
 - **Decisions D1–D73** are in [DECISION_LOG.md](DECISION_LOG.md); technical release notes in [CHANGELOG.md](../CHANGELOG.md); GitHub Releases use non-technical player-facing notes.
 
+- **Unreleased:** backup and restore of every world (D75, `web/src/play/backup.ts`). Not yet run with a real ROM: check Settings -> Saves in the smoke test's page before releasing it.
+
 ## Where to start
 Remaining open issues:
 1. **#18 (`M7`, `tucker`):** Full two-person online playthrough from start to credits before 1.0.
 2. **#20 (`tucker`):** Nightly bug-report triage agent for MZM F9 reports.
-3. **Post-1.0 / `later`:** `#9` (mixed-pool randomizer with custom item graphics), `#14` (TURN relay for strict NATs), `#25` (phones/touch), `#26` (3–4 players), `#27` (PvP / boss rush).
+3. **Post-1.0 / `later`:** `#9` (mixed-pool randomizer with custom item graphics), `#25` (phones/touch), `#26` (3–4 players), `#27` (PvP / boss rush).
 
 ## Gotchas
 - After any `module/` change: `bash module/build.sh`, then commit `web/public/coop.patch.json` and `web/src/generated/game.ts` (CI checks the patch's source hash). `module/sram_exports.c` uses `-mstructure-size-boundary=32` to match `agbcc`'s `struct Sram`/`SaveFile` layout.
