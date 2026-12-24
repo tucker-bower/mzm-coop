@@ -8,6 +8,14 @@ export interface ReleaseNote {
 
 export const WHATS_NEW: ReleaseNote[] = [
   {
+    version: "0.6.0",
+    date: "2026-12-24",
+    items: [
+      "You can now back up every world to one file in Settings -> Saves, and restore it here or in another browser. It keeps your progress, World settings and Randomizer seed.",
+      "Restoring always asks before replacing different progress.",
+    ],
+  },
+  {
     version: "0.5.1",
     date: "2026-12-08",
     items: [

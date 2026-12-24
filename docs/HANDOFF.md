@@ -1,9 +1,9 @@
-# Handoff (2026-12-08)
+# Handoff (2026-12-24)
 
 For the next agent picking this up. Read [AGENTS.md](../AGENTS.md) first; this page is only what's true *now* and where to start. Replace it rather than appending.
 
 ## Where it stands
-- **Latest release:** `v0.5.1` (Removed World settings presets framework for simpler Co-op & Challenge tabs, D74; builds on `v0.5.0` World saves, Couch Join, auto-skip boot, and live pixel button prompts, D73).
+- **Latest release:** `v0.6.0` (backup and restore of every world in Settings -> Saves, #43, D75; `web/src/play/backup.ts`).
 - **Sites (D67):**
   - **Live release (prod):** https://tucker-bower.github.io/mzm-coop/ (deployed from latest `v*` tag).
   - **Dev preview (`main`):** https://tucker-bower.github.io/mzm-coop/dev/ (deployed on every push to `main`).
@@ -13,9 +13,7 @@ For the next agent picking this up. Read [AGENTS.md](../AGENTS.md) first; this p
   - **M7 Polish, Randomizer & UX (#19, #21–#24, #28, #42, D71–D73):**
     - **World Saves & Menu UX (#42, D73):** 6-item main menu (`Change ROM` buried under *Settings → You*); per-save **World settings** with non-destructive legacy migration (`web/src/play/worlds.ts`); one-time Randomizer setup on New World with quiet per-world ROM caching (`world:<id>:rom`, deleted with the world; original ROM untouched) and silent joiner ROM matching; Couch Join/un-join screen (`couch_join.ts`); `bootToGameplay()` auto-skipping Title, File Select, and intro cutscenes (`boot.ts`); live pixel button glyphs (`glyphs.ts`, `input.ts`) with PlayStation/Switch OS/Xbox/Keyboard detection.
     - **Partner's sounds (#22, D71)** & **Randomizer settings (#28, D72)** & **F9 bug-report relay (#21, #23)** & **What's new (#19)**.
-- **Decisions D1–D73** are in [DECISION_LOG.md](DECISION_LOG.md); technical release notes in [CHANGELOG.md](../CHANGELOG.md); GitHub Releases use non-technical player-facing notes.
-
-- **Unreleased:** backup and restore of every world (D75, `web/src/play/backup.ts`). Not yet run with a real ROM: check Settings -> Saves in the smoke test's page before releasing it.
+- **Decisions D1–D75** are in [DECISION_LOG.md](DECISION_LOG.md); technical release notes in [CHANGELOG.md](../CHANGELOG.md); GitHub Releases use non-technical player-facing notes.
 
 ## Where to start
 Remaining open issues:

@@ -7,7 +7,9 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
-Back up and restore every world (D75):
+## [0.6.0] - 2026-12-24
+
+Back up and restore every world (#43, D75):
 - **Settings → Saves:** *Back up all worlds* downloads one JSON file with each world's progress (couch player 2's too), World settings, and randomizer seed and settings; never the ROM. It shows how long ago the last backup was. *Restore from a backup* (or Select World's import) brings them back in any browser.
 - Restoring asks before replacing different progress, and refuses a damaged file whole (checksum).
 - The page asks the browser for persistent storage when a world is saved.
