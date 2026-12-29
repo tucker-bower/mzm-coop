@@ -34,7 +34,7 @@ Both games run the same ROM, so the partner's `SamusPhysics` (pointers to her gr
 **D10: The UI is drawn in the game's own font, over its own title screen** (owner request, from SOTN Co-op D192, 2026-12-05)
 Players of SOTN Co-op loved its menus in the game's font and art. Here the font is read from the player's ROM at run time (4bpp sheet at 0x415460, widths at 0x40D7B0), the logo is cut from a hidden run of the title screen, and the live title screen, with its music, is the backdrop. No art is shipped. The font has no arrows or `<>`, so ◀▶▲▼ are drawn in its style (outline 1, fill 4).
 
-**D11: Online is WebRTC, signalled through ntfy.sh, with room codes** (agent-default, 2026-12-05)
+**D11: Online is WebRTC, signalled through ntfy.sh, with room codes** (agent-default, 2026-12-05; signalling replaced by our own relay in D76)
 Two data channels: reliable and ordered for JSON events, unordered with no retransmits for presence each frame. Signalling needs a public relay. ntfy.sh is free, needs no account and supports SSE, so there's no server of our own to run. The topic is a SHA-256 of the room code, so the code isn't readable from the topic name. Six characters from 32 unambiguous letters and digits (no 0/O, 1/I). ICE is non-trickle with Google and Cloudflare STUN. No TURN yet, so some strict networks won't connect (help page says so). Revisit if players hit it.
 
 **D12: Settings are split into adventure settings (shared, presets) and your settings (personal)** (owner request, from SOTN Co-op, 2026-12-05)
@@ -335,3 +335,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
 - **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
+
+
+## D76: Room codes meet on our own relay, not ntfy.sh (#52, `agent-default`, 2026-12-28)
+- **Decision:** Signalling (D11) moves from ntfy.sh to `tools/signal-relay/`: a Cloudflare Worker with a Durable Object per room topic that passes each WebSocket message to the others in the room, storing nothing. Same topic hash, same offer/answer messages, same timeouts. Its address is `MZM_SIGNAL_RELAY` at build time, defaulting to `wss://mzm-coop-signal.mzm-coop.workers.dev` (the account that runs the report relay). Pages only from the Pages origin (and localhost, for the smoke).
+- **Options considered:** publishing to ntfy.sh by a no-cors GET (still refused: ntfy keys on `Sec-Fetch-Site: cross-site`, which a page can't drop, and it's their abuse policy, so not to be worked around); the report relay forwarding to ntfy server-side (the same circumvention); another public broker (PeerJS cloud, public MQTT: a third party again, with its own limits); our relay (free tier, ~60 lines, live-only like ntfy was).
+- **Why:** since 16 Dec 2026 ntfy.sh answers every publish from a web page with 403 40399, so Join online never connected on the live site.

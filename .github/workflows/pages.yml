@@ -45,10 +45,12 @@ jobs:
         run: npm run build
         env:
           MZM_REPORT_RELAY: ${{ vars.MZM_REPORT_RELAY }}
+          MZM_SIGNAL_RELAY: ${{ vars.MZM_SIGNAL_RELAY }}
       - name: Build prod (/) and dev (/dev/) site
         if: github.event_name != 'pull_request'
         env:
           MZM_REPORT_RELAY: ${{ vars.MZM_REPORT_RELAY }}
+          MZM_SIGNAL_RELAY: ${{ vars.MZM_SIGNAL_RELAY }}
         run: |
           set -euo pipefail
           SITE="$PWD/site"

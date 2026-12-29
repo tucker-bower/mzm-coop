@@ -25,7 +25,7 @@ import { KINDS, PRIVATE_EVENTS } from "../../web/src/link/world.ts";
 import type { Game } from "../../web/src/core.ts";
 import type { Mailbox } from "../../web/src/link/mailbox.ts";
 import * as G from "../../web/src/generated/game.ts";
-import { normalizeCode, newRoomCode, inviteLink, codeFromHash } from "../../web/src/link/rtc.ts";
+import { normalizeCode, newRoomCode, inviteLink, codeFromHash, relayUrl, readSignal } from "../../web/src/link/rtc.ts";
 import { moduleSourceHash } from "../../tools/module_source.ts";
 import type { CoopPatch } from "../../web/src/patch.ts";
 import { readFileSync } from "node:fs";
@@ -53,6 +53,18 @@ const motion = (o: Partial<Motion> = {}): Motion => ({ x: 1000, y: 1000, vx: 0, 
   grounded: true, yAcceleration: 10, capUp: 192, capDown: 128, ...o });
 
 export const tests: Test[] = [
+  {
+    name: "room codes meet on our relay (#52): a room's address, and only real signals read from it",
+    run() {
+      assert.equal(relayUrl("mzmc0123abcd", "wss://relay.example/"), "wss://relay.example/room/mzmc0123abcd");
+      assert.match(relayUrl("mzmc0123abcd"), /^wss:\/\/.+\/room\/mzmc0123abcd$/, "a default relay, over TLS");
+      const sdp = "v=0\r\na=candidate:1 1 udp 2122260223 192.0.2.1 50000 typ host\r\n";
+      assert.deepEqual(readSignal(JSON.stringify({ t: "offer", id: "a1", sdp })), { t: "offer", id: "a1", sdp });
+      assert.equal(readSignal(JSON.stringify({ t: "hello", id: "x", sdp })), null, "not a signal");
+      assert.equal(readSignal(JSON.stringify({ t: "answer", id: "x" })), null, "no SDP");
+      assert.equal(readSignal("not json"), null, "not JSON");
+    },
+  },
   {
     name: "predict: the game's movement run ahead: x by velocity/8, speeding up to the cap, and the air's gravity and caps",
     run() {
