@@ -335,3 +335,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
 - **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
+
+
+## D77: Built-in co-op rules show as "Always on", not SOON (#56, `agent-default`, 2026-12-29)
+- **Decision:** *Share the map* and *Share the world* stay as rows in World settings, valued **Always on**, readable but not adjustable (no SOON tag, no arrows), with "Always on in co-op: it isn't a switch yet." in their help. A setting is marked `always: true` in `web/src/settings.ts`; `web/src/ui/setting_row.ts` draws it.
+- **Options considered:** hide the rows until their toggles exist (hides two of co-op's main features from a new player); make them real switches (work in the module and the world sync, and a game-feel call); keep them SOON (reads as missing features).
+- **Why:** the rows say what's true, and they still tell a new player what co-op shares. Making either a real switch later is a one-line change to its definition plus the feature. (D76 is taken by the relay, PR #53.)
