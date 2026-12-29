@@ -16,7 +16,7 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `sounds.c` | Capturing whitelisted local Samus SFX in vblank and playing the partner's sounds in your room, attenuated by distance (#22, D71) |
 | `bosses.c` | One boss, fought together (D36): the fight's state on the guest, aggro (the AI aimed at the partner), health rows scaled by the Difficulty (D37); Deorem's eye shown to its AI in the game's scale (D42); the Ruins Test fought together (D62); the hook list `rando.c` uses too |
 | `power_bomb.c` | The partner's power bomb blast played in your game when you share a room, seen only (D54) |
-| `item_taken.c` | An ability the partner took leaves your room too: its waiting sprite sent to its own "taken" pose (#49, D77) |
+| `item_taken.c` | An ability the partner took leaves your room too: its waiting sprite sent to its own "taken" pose (#49, D78) |
 | `rando.c` | The randomizer's abilities (D66): around each sprite that hands one out, swaps what it gave for the seed's item from the table in the ROM, and its message banner |
 | `damage.c` | Damage taken: rescales each drop in Samus's energy (D37) |
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |

@@ -337,7 +337,7 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
 
 
-## D77: A shared item vanishes from the partner's room at once (#49, `agent-default`, 2026-12-29)
+## D78: A shared item vanishes from the partner's room at once (#49, `agent-default`, 2026-12-29)
 - **Decision:** When the partner takes an ability while you're in its room, the item's sprite is sent to the game's own "taken" pose the frame the ability arrives; with no banner holding your game, it's gone the next frame. No banner, sound or flash in your game.
 - **Options considered:** vanish at once (chosen); flash it for a while first (needs our own timer, as the game's flash lasts only as long as a banner holds the game); leave it until you re-enter the room (the bug).
 - **Why:** it's the game's own removal path, one hook point (`rando.c`'s wrapper, which already sees the randomizer's projected item), and the partner's banner and the page's toast already say what happened.
