@@ -6,7 +6,7 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 |---|---|
 | `run.ts` | The runner: a child process per file, in parallel; skips what passed on this build; `.env/out/history.jsonl` and `--history` |
 | `test.ts` | `Test` and `Skip` |
-| `lib.ts` | Making games: the co-op ROM, `ready()` (in game, as a checkpoint), `linkedPair()` (two linked hosts), `warp()`, `equip()`, `sprites()`, keys |
+| `lib.ts` | Making games: the co-op ROM, `ready()` (in game, as a checkpoint), `linkedPair()` (two linked hosts), `warp()`, `equip()`, `sprites()`, `brightness()`/`loadBrightness()` (the picture through a room's load), keys |
 | `tests/pure.ts` | No ROM, no emulator: settings, protocol, progress union, suit colours, handshake, struct sizes |
 | `tests/patch.ts` | The patch carries no game bytes, chains hooks, and its mailbox layout matches the module |
 | `tests/core.ts` | The emulator: determinism, many games at once, heap growth |
@@ -30,8 +30,8 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/escape.ts` | Escapes (D46): one timer, the ship waits for the partner, both fail together, a pause, a partner gone, Chozodia's ship, alone |
 | `tests/blocks.ts` | Blocks (D45): never-reform blocks into the other's list and room; a shared room's blocks break and reform in both; the module's list insertion |
 | `tests/map_partner.ts` | The partner on the pause map (D44): on their tile as their game has it, where the game puts yours on a shared tile, tinted, while yours blinks off; not on another area's map, the world map or the status screen |
-| `tests/go.ts` | Going to the partner (D40): L on the map, onto their last spot standing, with the new area's music and the HUD intact; refused when they can't be reached; not during the map's fades or on the status screen; Easy Sleep when alone |
-| `tests/revive.ts` | Falling (D38): up beside the partner after the death plays; down in Kraid's fight until the partner kills him, who then stays dead; both down; revives off; alone |
+| `tests/go.ts` | Going to the partner (D40): L on the map, onto their last spot standing, with the new area's music and the HUD intact; refused when they can't be reached; not during the map's fades or on the status screen; Easy Sleep when alone; a warp's and a go's load as dark as a door's (#51) |
+| `tests/revive.ts` | Falling (D38): up beside the partner after the death plays; down in Kraid's fight until the partner kills him, who then stays dead; both down; revives off; alone; the revive's load dark (#54) |
 | `tests/together.ts` | Bosses and scenes together (D35): a boss room brings the partner while the game waits; Kraid rising plays in both and both get control back together; a busy partner says no |
 | `tests/enemies.ts` | Shared enemies in the Skree room: the same enemies, the guest's real shots, kills, who runs the room, enemy health, own sprites untouched |
 | `tests/memory.ts` | The free EWRAM stays free in every area (slow, ~35 s) |
