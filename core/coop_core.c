@@ -59,6 +59,9 @@ struct Game* mzc_create(void) {
 	/* Skip the BIOS logo: mGBA's high-level BIOS needs no BIOS file. */
 	mCoreConfigSetIntValue(&g->core->config, "skipBios", 1);
 	mCoreLoadConfig(g->core);
+	/* The master volume is the options', which nothing here sets: 0, a silent game. Full. */
+	g->core->opts.volume = 0x100;
+	g->core->loadConfig(g->core, &g->core->config);
 	g->video = calloc(SCREEN_W * SCREEN_H, sizeof(uint32_t));
 	g->audio = calloc(AUDIO_MAX * 2, sizeof(int16_t));
 	if (!g->video || !g->audio) {
