@@ -48,6 +48,7 @@ enum CoopRole {
 #define COOP_SELF_BOSS (1 << 0)   /* a living boss is in this player's room (bosses.c) */
 #define COOP_SELF_DYING (1 << 1)  /* Samus is dying, or dead: from her last hit to the Game Over (revive.c) */
 #define COOP_SELF_FALLEN (1 << 2) /* her death has played out, and the host holds it (revive.c) */
+#define COOP_SELF_ABOARD (1 << 3) /* inside the gunship, its hatch shut: the game hides her (escape.c, #55) */
 
 /* What the host wants done with a death, at its end (CoopLink.deathHold, revive.c). */
 enum CoopDeathHold {

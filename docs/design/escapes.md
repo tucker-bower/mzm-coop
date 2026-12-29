@@ -15,6 +15,7 @@
 - **The module** (`module/escape.c`):
   - **The timer.** While this game's escape runs, a partner's time more than a second lower (latency is less) becomes ours (`escapeSyncs`). A partner's failure sets ours to 0, and the game fails it at its next second.
   - **The ships.** The gunship and the escape ship are wrapped like the bosses' AIs (`CoopBossAI`, now 40 entries). Before each runs, if it's closed with Samus aboard and counting to take off (the gunship's `START_ESCAPING`, the escape ship's `CLOSED`), and the partner is linked, heard and not aboard theirs, the count is held where it starts (`shipWaits`). If the partner's escape fails meanwhile, ours does too: `StartEffectForCutscene(EFFECT_CUTSCENE_ESCAPE_FAILED)`, as the game's escape particle does.
+  - **Hidden aboard.** Inside the gunship with its hatch shut (Samus `SAVING_LOADING_GAME`, the ship `START_ESCAPING` to its last escape pose), each game sends `COOP_SELF_ABOARD`, and the partner's game stops drawing her: the two ships close and lift off a little apart, so drawn at her own ship's place she'd show under or over ours (#55). The escape ship's cockpit shows its Samus, so it isn't flagged.
 - **The shared world** (D43) would give the partner our "escaped" event as we board, which ends their escape with them still inside. So while the partner's escape runs, the host holds back the two "escaped" events; they go once the partner is out (or not escaping). A partner who joins later still gets them.
 
 ## Acceptance criteria

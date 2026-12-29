@@ -136,7 +136,7 @@ void CoopDrawPartner(void) {
     if (l->magic != COOP_MAGIC || !(l->options & COOP_OPT_SHOW_PARTNER)) {
         return;
     }
-    if (!p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
+    if (!p->valid || p->area != gCurrentArea || p->room != gCurrentRoom || (p->flags & COOP_SELF_ABOARD)) {
         return;
     }
     if (!CoopDrawingPartner()) {

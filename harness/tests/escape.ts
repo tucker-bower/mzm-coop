@@ -109,6 +109,44 @@ export const tests: Test[] = [
     },
   },
   {
+    name: "aboard, the partner is hidden: neither game draws the other under or over its own ship as they lift off (#55)",
+    async run() {
+      needRom();
+      const p = await escaping();
+      const A = p.a.game, B = p.b.game;
+      toShip(p, A);
+      toShip(p, B);
+      const s = gunship(A)!;
+      // Both stand beside the ship, B in A's view: the control, B is drawn there.
+      for (const [g, dx] of [[A, 5], [B, 3]] as const) {
+        g.write16(G.gSamusData + G.SD_X, s.x * 64 + dx * 64);
+        g.write16(G.gSamusData + G.SD_Y, s.y * 64 - 32);
+      }
+      for (let f = 0; f < 400 && p.a.mailbox.partnerOamCount === 0; f++) p.step(); // the camera settles
+      assert.ok(p.a.mailbox.partnerOamCount > 0, "A draws B beside the ship");
+      board(p, A);
+      assert.ok(p.b.mailbox.partnerOamCount > 0, "B draws A, sinking in through the hatch");
+      board(p, B, (k) => [0, k]);
+      // Inside with the hatch shut, each game hides its own Samus: the other's mustn't draw her.
+      const shut = (g: Game) => g.read8(G.gSamusData + G.SD_POSE) === G.SPOSE_SAVING_LOADING_GAME && (gunship(g)?.pose ?? 0) >= 0x13;
+      // (After the link's few frames: until the hatch's news arrives, she's in it, at the ship's foot.)
+      const LINK = 4;
+      const aboard = [0, 0], drawn = [0, 0], since = [0, 0];
+      for (let f = 0; f < 600 && A.read16(G.gMainGameMode) === G.GM_INGAME && B.read16(G.gMainGameMode) === G.GM_INGAME; f++) {
+        p.step();
+        for (const [i, them, me] of [[0, B, p.a], [1, A, p.b]] as const) {
+          since[i] = shut(them) ? since[i] + 1 : 0;
+          if (since[i] <= LINK) continue;
+          aboard[i]++;
+          if (me.mailbox.partnerOamCount > 0) drawn[i]++;
+        }
+      }
+      assert.ok(aboard[0] > 100 && aboard[1] > 100, `both were aboard a while (${aboard})`);
+      assert.deepEqual(drawn, [0, 0], `frames A drew B, B drew A, while aboard: ${drawn} of ${aboard}`);
+      p.done();
+    },
+  },
+  {
     name: "time runs out for one, it runs out for both: the one waiting in the ship fails too",
     async run() {
       needRom();
