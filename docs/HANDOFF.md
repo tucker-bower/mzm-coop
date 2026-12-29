@@ -16,6 +16,12 @@ For the next agent picking this up. Read [AGENTS.md](../AGENTS.md) first; this p
 - **Decisions D1–D75** are in [DECISION_LOG.md](DECISION_LOG.md); technical release notes in [CHANGELOG.md](../CHANGELOG.md); GitHub Releases use non-technical player-facing notes.
 
 ## Where to start
+**Before the launch post (blockers found 2026-12-28):**
+1. **#52 / PR #53: online never connects on the live site.** ntfy.sh refuses publishes from web pages since 16 Dec 2026. Deploy `tools/signal-relay/` (`npx wrangler deploy`), run `npm run smoke -- --online` against it, merge.
+2. **#47 / PR #48: the game was silent** (mGBA master volume 0). Merge.
+3. Then release (v0.6.1).
+Bugs found recording the trailer, not blockers: #49, #50, #51, #54, #55.
+
 Remaining open issues:
 1. **#18 (`M7`, `tucker`):** Full two-person online playthrough from start to credits before 1.0.
 2. **#20 (`tucker`):** Nightly bug-report triage agent for MZM F9 reports.
