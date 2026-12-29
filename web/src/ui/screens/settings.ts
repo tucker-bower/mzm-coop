@@ -6,8 +6,9 @@ import type { Surface } from "../surface.ts";
 import type { Action } from "../input.ts";
 import { List, helpBar, prompts, type Item } from "../widgets.ts";
 import { drawGlyph, glyphWidth, type PromptAction } from "../glyphs.ts";
-import { ADVENTURE, PLAYER, CUSTOM, applyLevel, defaults, describe, step, save, type SettingDef, type Values } from "../../settings.ts";
+import { ADVENTURE, PLAYER, CUSTOM, applyLevel, defaults, step, save, type SettingDef, type Values } from "../../settings.ts";
 import { title } from "./common.ts";
+import { settingRow } from "../setting_row.ts";
 import { TextEntry } from "./text_entry.ts";
 import { GBA_KEYS, bind, describeBinding, resetLayout, type Layout } from "../../controls.ts";
 import type { KeyName } from "../../core.ts";
@@ -98,17 +99,8 @@ export class SettingsScreen implements Screen<SettingsResult> {
       ];
     } else {
       // A Difficulty other than Custom sets the challenge, and hides what it sets.
-      items = this.defs.filter((d) => d.page === page && (!d.custom || this.values.level === CUSTOM)).map((d) => ({
-        label: d.label,
-        value: describe(d, this.values[d.id] ?? d.default),
-        help: this.readOnlyBy
-          ? `${d.help} (Controlled by ${this.readOnlyBy}.)`
-          : d.help + (d.live ? "" : " (Coming in a later milestone.)"),
-        tag: d.live ? undefined : "SOON",
-        disabled: !d.live,
-        fixed: Boolean(this.readOnlyBy),
-        id: d.id,
-      }));
+      items = this.defs.filter((d) => d.page === page && (!d.custom || this.values.level === CUSTOM))
+        .map((d) => settingRow(d, this.values[d.id] ?? d.default, this.readOnlyBy));
       if (!this.isWorld && page === "You") {
         items.unshift({ label: "Name", value: this.app.settings.name, id: "name", fixed: true, help: "What your partner sees you called." });
         items.push({
@@ -189,7 +181,7 @@ export class SettingsScreen implements Screen<SettingsResult> {
         return undefined;
       }
       const def = this.defs.find((d) => d.id === id);
-      if (def?.live) {
+      if (def?.live && !def.always) {
         this.values[id] = step(def, this.values[id] ?? def.default, ev.dir);
         if (id === "level") applyLevel(this.values);
         this.persist();
