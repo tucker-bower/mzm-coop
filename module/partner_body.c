@@ -553,6 +553,10 @@ void CoopPartnerBodyFrame(void) {
                     needReseed = TRUE;
                 } else if (ExternalForcePose(p->data.pose) && h->snap.data.pose != p->data.pose) {
                     needReseed = TRUE;
+                } else if ((p->preventMovement != 0) != (h->snap.preventMovement != 0)) {
+                    /* Frozen, or let go, by something the body can't see (an item's banner, #50):
+                     * take the partner's timer, or the body runs on with buttons their game ignores. */
+                    needReseed = TRUE;
                 } else if (p->data.xVelocity == 0 && p->data.yVelocity == 0 &&
                            h->snap.data.xVelocity == 0 && h->snap.data.yVelocity == 0 &&
                            (pi->buttons[authSeq & (COOP_INPUT_HIST - 1)] & KEY_MASK) == 0) {

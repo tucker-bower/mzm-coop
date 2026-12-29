@@ -111,6 +111,14 @@ static void Give(u32 item) {
     }
 }
 
+/* Runs an ability sprite's AI, first sending it away if Samus already owns its item (#49). */
+static void RunItem(u32 from, void (*ai)(void)) {
+    if (HasAbility(from)) {
+        CoopItemTaken();
+    }
+    ai();
+}
+
 /* Runs an ability/statue sprite with `from`'s equipment bit projected from whether Samus owns `to`. */
 static void ItemAI(u32 from, void (*ai)(void)) {
     struct Equipment* e = &gEquipment;
@@ -119,7 +127,7 @@ static void ItemAI(u32 from, void (*ai)(void)) {
     boolu32 hadTo, gotFrom;
 
     if (to < RANDO_LONG) {
-        ai();
+        RunItem(from, ai);
         return;
     }
     realBeam = e->beamBombs;
@@ -134,7 +142,7 @@ static void ItemAI(u32 from, void (*ai)(void)) {
         e->beamBombs &= ~fromBeam;
         e->suitMisc &= ~fromSuit;
     }
-    ai();
+    RunItem(from, ai);
     gotFrom = !hadTo && ((e->beamBombs & fromBeam) != 0 || (e->suitMisc & fromSuit) != 0);
     e->beamBombs = realBeam;
     e->suitMisc = realSuit;
@@ -199,6 +207,8 @@ boolu32 CoopRandoAI(u32 key, void (*ai)(void)) {
     }
     if (TableValid() && from) {
         ItemAI(from, ai);
+    } else if (from) {
+        RunItem(from, ai);
     } else {
         ai();
     }

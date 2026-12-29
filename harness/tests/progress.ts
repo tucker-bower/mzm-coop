@@ -2,7 +2,7 @@
 // tank or an item, and the partner's game gets it through the module.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, warp, G, Key, equip, itemsOf, core, coopRom, ready, playing } from "../lib.ts";
+import { needRom, linkedPair, warp, G, Key, equip, itemsOf, core, coopRom, ready, playing, sprites } from "../lib.ts";
 import type { Game } from "../lib.ts";
 import { CoopHost } from "../../web/src/link/host.ts";
 import { localPair, pump } from "../../web/src/link/protocol.ts";
@@ -51,7 +51,59 @@ function collectMorphBall(g: Game, step: () => void, press: (key: number) => voi
   press(0);
 }
 
+/** The Morph Ball's sprites (the ball and the glow behind it) live in a game's room. */
+const morphBallIn = (g: Game) =>
+  sprites(g).filter((s) => (s.secondary ? s.id === G.SSPRITE_MORPH_BALL_OUTSIDE : s.id === G.PSPRITE_MORPH_BALL)).length;
+
+/** A takes the Morph Ball with B in the room; how many of its sprites B's room still has. */
+async function morphBallLeftInB(rules = defaults()): Promise<{ before: number; after: number; bHas: boolean }> {
+  const { a, b, step, done } = await linkedPair(rules);
+  for (let i = 0; i < 10; i++) step();
+  const before = morphBallIn(b.game);
+  let ka = 0;
+  collectMorphBall(a.game, () => step(ka, 0), (k) => (ka = k));
+  for (let i = 0; i < 30; i++) step();
+  const r = { before, after: morphBallIn(b.game), bHas: (equip(b.game).suit & G.SMF_MORPH_BALL) !== 0 };
+  done();
+  return r;
+}
+
 export const tests: Test[] = [
+  {
+    name: "an upgrade one takes leaves the partner's room too, and stays there when it isn't shared (#49)",
+    async run() {
+      needRom();
+      const shared = await morphBallLeftInB();
+      assert.ok(shared.before >= 2, `B's room had the ball and its glow (${shared.before})`);
+      assert.ok(shared.bHas, "B got the Morph Ball");
+      assert.equal(shared.after, 0, `gone from B's room (${shared.after} of its sprites left)`);
+      // Control: with abilities not shared, nobody took B's, and B's room keeps it.
+      const own = await morphBallLeftInB({ ...defaults(), shareAbilities: 0 });
+      assert.ok(!own.bHas, "B didn't get it");
+      assert.equal(own.after, own.before, `still in B's room (${own.before} -> ${own.after})`);
+    },
+  },
+  {
+    name: "a Chozo statue's item the partner gets leaves its hand in your room (#49)",
+    async run() {
+      needRom();
+      const { a, b, step, done } = await linkedPair();
+      warp(a.game, 1, 34, 0xff, () => step()); // Kraid: the Speed Booster statue
+      warp(b.game, 1, 34, 0xff, () => step());
+      for (let i = 0; i < 20; i++) step();
+      const balls = (g: Game) => sprites(g).filter((s) => s.secondary && s.id === G.SSPRITE_CHOZO_BALL).length;
+      const statue = sprites(b.game).find((s) => !s.secondary && s.id === G.PSPRITE_CHOZO_STATUE_SPEEDBOOSTER);
+      assert.ok(statue, "the statue is in B's room");
+      assert.equal(balls(b.game), 1, "holding its ball");
+      // Setup: A has it (as if just taken); the module reports it and B's game gets it.
+      a.game.write8(G.gEquipment + G.EQ_SUIT, a.game.read8(G.gEquipment + G.EQ_SUIT) | G.SMF_SPEEDBOOSTER);
+      for (let i = 0; i < 30; i++) step();
+      assert.ok(equip(b.game).suit & G.SMF_SPEEDBOOSTER, "B got it");
+      assert.equal(balls(b.game), 0, "the ball is gone from B's statue");
+      assert.ok(sprites(b.game).some((s) => s.slot === statue.slot && s.id === statue.id), "the statue stays");
+      done();
+    },
+  },
   {
     name: "a real tank one takes: both get it, once, and it's gone from the partner's room",
     async run() {
