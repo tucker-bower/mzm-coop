@@ -2,7 +2,8 @@
 // the map takes you to your partner's room, onto their last spot standing on the ground.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, warp, playing, G, Key, type Game } from "../lib.ts";
+import { needRom, linkedPair, warp, playing, loadBrightness, G, Key, type Game } from "../lib.ts";
+import { Mailbox } from "../../web/src/link/mailbox.ts";
 
 const room = (g: Game) => `${g.read8(G.gCurrentArea)}:${g.read8(G.gCurrentRoom)}`;
 const samus = (g: Game) => ({ x: g.read16(G.gSamusData + G.SD_X), y: g.read16(G.gSamusData + G.SD_Y) });
@@ -12,6 +13,8 @@ const pauseState = (g: Game) => g.read8(G.gNonGameplayRam + G.PAUSE_STATE);
 const goes = (g: Game) => g.read16(G.COOP_STATE + G.COOP_STATE_GOES);
 const music = (g: Game) => g.read16(G.gMusicInfo + G.MUSIC_TRACK);
 const BLOCK = 64;
+/** The brightest a room's load gets through a door, the game's own way (its dark hatch: ~5). */
+const DARK = 8;
 /** The HUD's common sprite graphics: the first 2 KB of OBJ VRAM, the same in every room. */
 const hudGfx = (g: Game) => Buffer.from(Array.from({ length: 0x800 }, (_, i) => g.read8(0x06010000 + i)));
 
@@ -188,6 +191,36 @@ export const tests: Test[] = [
       p.run(30);
       assert.equal(goes(p.a.game) + p.a.go.stats.refused, 0, "nothing of ours");
       assert.equal(p.a.game.read16(G.gMainGameMode), G.GM_MAP_SCREEN, "still paused");
+      p.done();
+    },
+  },
+  {
+    name: "a warp and going to the partner keep the screen dark while the room loads, as a door does (#51)",
+    async run() {
+      needRom();
+      const p = await linkedPair();
+      p.run(5);
+      warp(p.a.game, 0, 4, 0xff, () => p.step());
+      p.run(30);
+      // The control: a door, the game's own load, by the measure below.
+      let i = 0;
+      const door = loadBrightness(p.a.game, () => p.step(i++ < 20 ? Key.Left : (i % 20 < 2 ? Key.B : 0) | Key.Right));
+      assert.equal(room(p.a.game), "0:3", "through the door");
+      assert.ok(door.frames > 0 && door.top <= DARK, `a door's load is dark (${door.top} over ${door.frames} frames)`);
+      // The module's warp, from play (the pull into a boss room, D35).
+      p.run(30);
+      Mailbox.of(p.a.game).command(G.COOP_CMD_WARP, 1, 4, 0xff);
+      const pulled = loadBrightness(p.a.game, () => p.step());
+      assert.equal(room(p.a.game), "1:4", "warped");
+      assert.ok(pulled.frames > 0 && pulled.top <= DARK, `a warp's load is dark (${pulled.top} over ${pulled.frames} frames)`);
+      // Going to the partner, from the map.
+      p.run(30);
+      warp(p.b.game, 0, 4, 0xff, () => p.step());
+      openMap(p, "a");
+      pressL(p);
+      const went = loadBrightness(p.a.game, () => p.step());
+      assert.equal(room(p.a.game), "0:4", "at B's");
+      assert.ok(went.frames > 0 && went.top <= DARK, `going's load is dark (${went.top} over ${went.frames} frames)`);
       p.done();
     },
   },
