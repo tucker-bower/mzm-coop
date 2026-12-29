@@ -49,6 +49,11 @@ A 4bpp sheet at ROM 0x415460. Glyph *c*'s top tile is *c*, its bottom tile *c* +
 - Headless in Node it runs at about 40× real time on this machine (WSL2).
 - `skipBios` with the high-level BIOS: no BIOS file needed.
 
+## Releasing on GitHub Pages
+
+- **A release tag on a commit Pages has already deployed can leave the live site unchanged, with a green run.** v0.6.0 was tagged five days after its commit had deployed from `main` (when the newest tag was still v0.5.1). The tag's Site run built the right page and reported success, but over 20 minutes later Pages still served the earlier files, uncached pages included. Likely cause, not confirmed: `actions/deploy-pages` identifies a deployment by its commit (`GITHUB_SHA`), so Pages takes the second as already done. A re-run uses the same commit, so it probably won't help.
+- What to do: after tagging, check the live `main.js` for text new in the release, not just the run's result. If it's old after the 10-minute cache, merge any commit to `main`: it deploys under a new commit, and `/` is built from the newest tag.
+
 ## Existing co-op (the survey that picked this game)
 
 - *A Link to the Past*: ALttPO, working online co-op. Why we shelved ALttP.
