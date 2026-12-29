@@ -46,6 +46,34 @@ export const tests: Test[] = [
     },
   },
   {
+    name: "sound: the game is heard, from power-on and from a checkpoint (mGBA's master volume, #47)",
+    async run() {
+      needRom();
+      const c = await core();
+      const loudest = (g: { audio(): Int16Array }) => {
+        let m = 0;
+        for (const v of g.audio()) m = Math.max(m, Math.abs(v));
+        return m;
+      };
+      const fresh = c.newGame(coopRom());
+      let m = 0;
+      for (let f = 0; f < 900; f++) {
+        fresh.runFrame(f % 40 < 3 ? Key.Start : 0);
+        m = Math.max(m, loudest(fresh));
+      }
+      assert.ok(m > 1000, `the title's music is heard (loudest ${m})`);
+      fresh.destroy();
+      const g = await gameAt();
+      m = 0;
+      for (let f = 0; f < 300; f++) {
+        g.runFrame(f % 20 < 5 ? Key.A : 0);
+        m = Math.max(m, loudest(g));
+      }
+      assert.ok(m > 1000, `in game, the music and jumps are heard (loudest ${m})`);
+      g.destroy();
+    },
+  },
+  {
     name: "module runs in game and its mailbox survives ten seconds",
     async run() {
       needRom();
