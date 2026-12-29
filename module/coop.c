@@ -224,7 +224,7 @@ static void WritePresence(struct CoopLink* l) {
     s->paletteSize = size;
     CopyHalves(s->palette, gSamusPalette, size);
     CoopWriteShots(s);
-    s->flags = (CoopBossHere() ? COOP_SELF_BOSS : 0) | CoopDeathFlags();
+    s->flags = (CoopBossHere() ? COOP_SELF_BOSS : 0) | CoopDeathFlags() | CoopAboardFlag();
     s->bossEvents = CoopBossEvents();
     s->beamLook = CoopBeamLook();
     CoopPowerBombWrite(s);

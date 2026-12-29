@@ -160,6 +160,7 @@ export const COOP_SAMUS_PARTICLE_COUNT = 233;
 export const COOP_SAMUS_POWER_BOMBS = 234;
 export const COOP_SAMUS_SHOTS = 264;
 export const COOP_SAMUS_SHOT_COUNT = 228;
+export const COOP_SELF_ABOARD = 8;
 export const COOP_SELF_BOSS = 1;
 export const COOP_SELF_DYING = 2;
 export const COOP_SELF_FALLEN = 4;
