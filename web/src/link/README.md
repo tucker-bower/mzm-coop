@@ -7,7 +7,7 @@ Everything between a running game and its partner: the mailbox, the protocol, co
 | `host.ts` | `CoopHost`: runs once per frame beside each game; moves presence, events and commands between the mailbox and the partner; ping and round trip; prediction (D65) |
 | `mailbox.ts` | The host's view of the mailbox (`module/coop.h`), its layout read from the module's header (D25) |
 | `protocol.ts` | The wire protocol: reliable messages (HELO and the rest, checked), fast messages, and `localPair(delay)` for couch and tests ([docs/link-protocol.md](../../../docs/link-protocol.md)) |
-| `rtc.ts` | Online: room codes meet on ntfy.sh, then WebRTC between the browsers |
+| `rtc.ts` | Online: room codes meet on our relay (`tools/signal-relay/`, D76), then WebRTC between the browsers |
 | `predict.ts` | The partner drawn where they are by now: the game's movement run on from their presence (D65; rollback is #11) |
 | `playout.ts` | Adaptive jitter buffer for partner presence and enemy snapshots (80th-percentile jitter, 100 ms cap, rebase on hitch; #13) |
 | `netsim.ts` | Seeded simulated internet (delay, gamma jitter, Gilbert-Elliott burst loss, spikes, reordering, outages) for tests and browser debug lag sim (#13) |

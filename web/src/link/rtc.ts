@@ -1,8 +1,8 @@
-// Online: room codes meet on ntfy.sh (a free public relay; SOTN Co-op D78), then play goes
-// directly between the two browsers over WebRTC data channels. No server of ours.
+// Online: room codes meet on a small relay of ours (tools/signal-relay/, a Cloudflare Worker;
+// ntfy.sh until it stopped taking publishes from pages, #52), then play goes directly between
+// the two browsers over WebRTC data channels.
 import { parseReliable, type Link, type Reliable } from "./protocol.ts";
 
-const RELAY = "https://ntfy.sh";
 const ICE: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun.cloudflare.com:3478" },
@@ -39,30 +39,63 @@ async function topicFor(code: string): Promise<string> {
   return "mzmc" + [...h.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-interface Signal {
+export interface Signal {
   t: "offer" | "answer";
   id: string;
   sdp: string;
 }
 
-async function post(topic: string, s: Signal): Promise<void> {
-  const r = await fetch(`${RELAY}/${topic}`, { method: "POST", body: JSON.stringify(s) });
-  if (!r.ok) throw new Error(`The relay said ${r.status}.`);
+/** The room-code relay (tools/signal-relay/, #52): its address is set at build time
+ * (MZM_SIGNAL_RELAY), and otherwise the project's own Worker. */
+declare const __SIGNAL_RELAY__: string;
+export const SIGNAL_RELAY = (typeof __SIGNAL_RELAY__ === "string" && __SIGNAL_RELAY__) || "wss://mzm-coop-signal.mzm-coop.workers.dev";
+
+/** A room topic's address on the relay. */
+export function relayUrl(topic: string, relay = SIGNAL_RELAY): string {
+  return `${relay.replace(/\/$/, "")}/room/${topic}`;
 }
 
-function listen(topic: string, since: string, onSignal: (s: Signal) => void): () => void {
-  const es = new EventSource(`${RELAY}/${topic}/sse?since=${since}`);
-  es.onmessage = (e) => {
-    try {
-      const outer = JSON.parse(e.data) as { message?: string };
-      if (!outer.message) return;
-      const s = JSON.parse(outer.message) as Signal;
-      if ((s.t === "offer" || s.t === "answer") && typeof s.sdp === "string" && typeof s.id === "string") onSignal(s);
-    } catch {
-      /* not ours */
-    }
+/** A signal from a relay message, or null if it isn't one. */
+export function readSignal(message: string): Signal | null {
+  try {
+    const s = JSON.parse(message) as Partial<Signal>;
+    if ((s.t !== "offer" && s.t !== "answer") || typeof s.id !== "string" || typeof s.sdp !== "string") return null;
+    return { t: s.t, id: s.id, sdp: s.sdp };
+  } catch {
+    return null;
+  }
+}
+
+interface Channel {
+  /** Settles when the relay is open, or can't be reached. */
+  opened: Promise<void>;
+  /** Sends a signal to the others in the room (once the relay is open). */
+  send(s: Signal): Promise<void>;
+  close(): void;
+}
+
+/** A room's channel on the relay: what's sent reaches whoever else is in it then. */
+function channel(topic: string, onSignal: (s: Signal) => void, make = (u: string) => new WebSocket(u)): Channel {
+  const ws = make(relayUrl(topic));
+  const open = new Promise<void>((res, rej) => {
+    ws.addEventListener("open", () => res(), { once: true });
+    ws.addEventListener("error", () => rej(new Error("Couldn't reach the room-code server.")), { once: true });
+  });
+  open.catch(() => {});
+  ws.addEventListener("message", (e) => {
+    const s = typeof e.data === "string" ? readSignal(e.data) : null;
+    if (s) onSignal(s);
+  });
+  return {
+    opened: open,
+    async send(s) {
+      await open;
+      ws.send(JSON.stringify(s));
+    },
+    close() {
+      ws.close();
+    },
   };
-  return () => es.close();
 }
 
 /** Waits for ICE gathering to finish (or 3 seconds), so one message carries every address. */
@@ -192,7 +225,7 @@ export async function hostRoom(code: string, signal: AbortSignal): Promise<Link>
       for (const pc of pending) if (pc !== keep) pc.close();
       pending.clear();
     };
-    const stop = listen(topic, "30s", async (s) => {
+    const room = channel(topic, async (s) => {
       if (settled || s.t !== "offer" || seen.has(s.id) || pending.size >= 2) return;
       seen.add(s.id);
       const pc = new RTCPeerConnection({ iceServers: ICE });
@@ -207,7 +240,7 @@ export async function hostRoom(code: string, signal: AbortSignal): Promise<Link>
           pending.delete(pc);
           return;
         }
-        await post(topic, { t: "answer", id: s.id, sdp: pc.localDescription!.sdp });
+        await room.send({ t: "answer", id: s.id, sdp: pc.localDescription!.sdp });
         await link.ready();
         if (settled || signal.aborted) {
           pc.close();
@@ -215,7 +248,7 @@ export async function hostRoom(code: string, signal: AbortSignal): Promise<Link>
           return;
         }
         settled = true;
-        stop();
+        room.close();
         closeAll(pc);
         resolve(link);
       } catch {
@@ -224,10 +257,16 @@ export async function hostRoom(code: string, signal: AbortSignal): Promise<Link>
         pending.delete(pc);
       }
     });
+    room.opened.catch((e) => {
+      if (settled) return;
+      settled = true;
+      closeAll();
+      reject(e);
+    });
     signal.addEventListener("abort", () => {
       if (settled) return;
       settled = true;
-      stop();
+      room.close();
       closeAll();
       reject(new Error("cancelled"));
     }, { once: true });
@@ -248,10 +287,10 @@ export async function joinRoom(code: string, signal: AbortSignal): Promise<Link>
   }
   return new Promise((resolve, reject) => {
     let settled = false;
-    const stop = listen(topic, "1s", async (s) => {
+    const room = channel(topic, async (s) => {
       if (settled || s.t !== "answer" || s.id !== id) return;
       clearTimeout(timer);
-      stop();
+      room.close();
       try {
         await pc.setRemoteDescription({ type: "answer", sdp: s.sdp });
         await link.ready();
@@ -271,7 +310,7 @@ export async function joinRoom(code: string, signal: AbortSignal): Promise<Link>
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      stop();
+      room.close();
       pc.close();
       reject(new Error("No one is hosting that room code. Check it, and that your partner is on the Host screen."));
     }, 25000);
@@ -279,15 +318,15 @@ export async function joinRoom(code: string, signal: AbortSignal): Promise<Link>
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      stop();
+      room.close();
       pc.close();
       reject(new Error("cancelled"));
     }, { once: true });
-    post(topic, { t: "offer", id, sdp: pc.localDescription!.sdp }).catch((e) => {
+    room.send({ t: "offer", id, sdp: pc.localDescription!.sdp }).catch((e) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      stop();
+      room.close();
       pc.close();
       reject(e);
     });

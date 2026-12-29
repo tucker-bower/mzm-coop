@@ -16,6 +16,13 @@ For the next agent picking this up. Read [AGENTS.md](../AGENTS.md) first; this p
 - **Decisions D1–D75** are in [DECISION_LOG.md](DECISION_LOG.md); technical release notes in [CHANGELOG.md](../CHANGELOG.md); GitHub Releases use non-technical player-facing notes.
 
 ## Where to start
+**Before the launch post (blockers found 2026-12-28):**
+1. **#52 / PR #53: online never connects on the live site.** ntfy.sh refuses publishes from web pages since 16 Dec 2026. Deploy `tools/signal-relay/` (`npx wrangler deploy`; agents aren't allowed to), run `npm run smoke -- --online` against it, merge. Redeploying everything from scratch: `docs/HOSTING.md`.
+2. **#47 / PR #48: the game was silent** (mGBA master volume 0). Merge.
+3. Bugs found recording the trailer, fixed in PRs: #61 (#51, #54 load flashes), #62 (#49, #50 shared item in the partner's room), #57 (#55 partner under the gunship), #59 (#56 "SOON" rows). #57, #61 and #62 each regenerate `coop.patch.json` and `game.ts`: after merging one, rebase the next and rerun `bash module/build.sh`.
+4. Then release (v0.6.1).
+Follow-ups opened: #58 (Chozodia ship), #60 (the boss-room pull cuts to black with no fade).
+
 Remaining open issues:
 1. **#18 (`M7`, `tucker`):** Full two-person online playthrough from start to credits before 1.0.
 2. **#20 (`tucker`):** Nightly bug-report triage agent for MZM F9 reports.

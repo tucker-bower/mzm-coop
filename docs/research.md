@@ -58,3 +58,8 @@ A 4bpp sheet at ROM 0x415460. Glyph *c*'s top tile is *c*, its bottom tile *c* +
 
 - *A Link to the Past*: ALttPO, working online co-op. Why we shelved ALttP.
 - *Zero Mission* and *Fusion*: bizhawk-co-op shares items, health and ammo by script. Fusion's version also shows players roughly. No co-op draws a real second Samus or plays in the browser.
+
+## Public services and the core (2026-12-28)
+- **ntfy.sh refuses publishes from web pages** since 16 Dec 2026: 403 `{"code":40399,"error":"blocked"}` for any request with `Sec-Fetch-Site: cross-site` (every browser sends it; a page can't drop it, no-cors GETs included). Subscribing still works. It's their abuse policy: don't route around it. Room codes now meet on our own relay (D76).
+- **mGBA's master volume comes from `core->opts.volume`**, which `mCoreLoadConfig` leaves at 0 unless a config sets it: a silent core. `mzc_create` sets it (#47).
+- **Muting MZM's music but not its sound effects** (trailer footage): zero `unk_5` (volume) of each live `TrackVariables` (stride 0x50) of `gTrackData0`, and set bit 4 of its `unk_0`. The other track groups (gTrackData1-8) are sound effects.
