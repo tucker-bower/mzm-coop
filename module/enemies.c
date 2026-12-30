@@ -25,6 +25,8 @@
 #include "projectile_util.h"
 
 #define HOLD_FRAMES 45 /* keep our own version of a slot we hit, until the authority agrees */
+/* A sprite's status bits about the Samus and the screen of the game it's in. */
+#define OUR_STATUS (SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP | SPRITE_STATUS_ONSCREEN)
 #define DEATH_FRAMES 45 /* a boss (or a part) dying runs on its own here before we follow again */
 
 /* A guest's boss (or part) dies by the game's own code, here, so this game plays its death
@@ -183,6 +185,7 @@ static void Remember(void) {
         c->id = s->spriteId;
         c->health = s->health;
         c->freeze = s->freezeTimer;
+        c->flags = CoopLatched(s) ? c->flags | COOP_SLOT_LATCHED : c->flags & ~COOP_SLOT_LATCHED;
     }
     gCoopLink.sharedMask = mask; /* what an authority's host sends */
 }
@@ -234,6 +237,8 @@ static void ReportHits(void) {
             if (s->freezeTimer > c->freeze) {
                 flags |= COOP_HIT_FROZEN;
             }
+        } else if (same && s->health != 0 && CoopLatched(s) != !!(c->flags & COOP_SLOT_LATCHED)) {
+            flags |= CoopLatched(s) ? COOP_HIT_LATCH : COOP_HIT_UNLATCH;
         } else if (!same && IsDrop(c->id) && !(c->flags & COOP_SLOT_SECONDARY)) {
             flags |= COOP_HIT_TAKEN;
         } else {
@@ -249,10 +254,11 @@ static void ReportHits(void) {
         if (!CoopBossSlot(gSpriteData, i)) {
             c->hold = HOLD_FRAMES;
             c->heldHealth = same ? s->health : 0;
+            c->flags &= ~(COOP_SLOT_HELD_FREEZE | COOP_SLOT_HELD_LATCH);
             if (flags & COOP_HIT_FROZEN) {
                 c->flags |= COOP_SLOT_HELD_FREEZE;
-            } else {
-                c->flags &= ~COOP_SLOT_HELD_FREEZE;
+            } else if (flags & (COOP_HIT_LATCH | COOP_HIT_UNLATCH)) {
+                c->flags |= COOP_SLOT_HELD_LATCH;
             }
         } else if (flags & COOP_HIT_KILLED) {
             DieHere(&gSpriteData[i], c);
@@ -338,7 +344,8 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
     u32 i;
     boolu32 theirs, mine, caughtUp;
     u8 standing, ignore;
-    u16 samusBits;
+    u16 samusBits, theirBits, heldX, heldY;
+    boolu32 onUs;
     u32 lead = gCoopLink.enemyLead;
     s32 bossShiftX = 0, bossShiftY = 0;
     boolu32 haveBossShift = FALSE;
@@ -380,12 +387,14 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         if (c->hold != 0) {
             /* We hit this one: keep our version until the authority has the hit too. */
             caughtUp = !theirs || !SameSprite(a, c->id, c->flags & COOP_SLOT_SECONDARY) || (a->properties & SP_DESTROYED) ||
-                       ((c->flags & COOP_SLOT_HELD_FREEZE) ? a->freezeTimer != 0 : a->health <= c->heldHealth);
+                       ((c->flags & COOP_SLOT_HELD_FREEZE)  ? a->freezeTimer != 0
+                        : (c->flags & COOP_SLOT_HELD_LATCH) ? CoopLatched(a) == CoopLatched(s)
+                                                            : a->health <= c->heldHealth);
             if (!caughtUp) {
                 continue;
             }
             c->hold = 0;
-            c->flags &= ~COOP_SLOT_HELD_FREEZE;
+            c->flags &= ~(COOP_SLOT_HELD_FREEZE | COOP_SLOT_HELD_LATCH);
         }
         if (!theirs) {
             if (s->status & SPRITE_STATUS_EXISTS) {
@@ -399,11 +408,17 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
             }
             continue;
         }
-        /* Keep what is about our own Samus: standing on it, recently hurt by it. */
+        /* Keep what is about our own Samus and screen: standing on it, recently hurt by it, seen
+         * (the game touches her only with sprites on screen: ours, not the authority's), and
+         * where it is while it holds her. */
+        onUs = CoopLatchedOnGuest(a) && CoopLatched(s);
+        heldX = s->xPosition;
+        heldY = s->yPosition;
         if ((s->status & SPRITE_STATUS_EXISTS) && SameSprite(s, a->spriteId, Kind(a))) {
             standing = s->standingOnSprite;
             ignore = s->ignoreSamusCollisionTimer;
-            samusBits = s->status & (SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP);
+            samusBits = s->status & OUR_STATUS;
+            theirBits = 0;
             if (lead > 0) {
                 prevDrawnX = s->xPosition;
                 prevDrawnY = s->yPosition;
@@ -413,6 +428,7 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
             standing = SAMUS_STANDING_ON_SPRITE_OFF;
             ignore = 0;
             samusBits = 0;
+            theirBits = SPRITE_STATUS_ONSCREEN; /* new here: theirs until the game checks ours */
         }
         if (a->pOam != 0 && !COOP_ROM_PTR(a->pOam)) {
             continue; /* refuse untrusted non-ROM OAM pointer (#23) */
@@ -420,9 +436,12 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         CoopCopy32(s, a, sizeof(*s));
         s->standingOnSprite = standing;
         s->ignoreSamusCollisionTimer = ignore;
-        s->status = (s->status & ~(SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP)) | samusBits;
+        s->status = (s->status & (~OUR_STATUS | theirBits)) | samusBits;
 
-        if (lead > 0) {
+        if (onUs) {
+            s->xPosition = heldX;
+            s->yPosition = heldY;
+        } else if (lead > 0) {
             if (ExtrapolateSlot(s, a, c, snap, i, lead, hadSame, prevDrawnX, prevDrawnY, &bossShiftX, &bossShiftY)) {
                 haveBossShift = TRUE;
             }
@@ -430,6 +449,9 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
 
         c->id = s->spriteId;
         c->flags = Kind(s) | COOP_SLOT_SCALED; /* the authority scaled it */
+        if (CoopLatched(s) && !CoopLatchedOnGuest(s)) {
+            c->flags |= COOP_SLOT_AIM_PARTNER; /* it holds them */
+        }
     }
     EXT16(COOP_EXT_HEADER + COOP_EXT_H_FREE) = 0;
     for (i = 0; i < COOP_SPRITES; i++) {
@@ -510,6 +532,7 @@ void CoopEnemiesFrame(void) {
         ScaleNewEnemies(l->enemyHealth);
     }
     CoopFreeEnd();
+    CoopLatchFrame();
 }
 
 /* Authority: the partner's hit, if the sprite is still the one they hit. */
@@ -533,6 +556,13 @@ void CoopApplyHit(const u8* arg) {
     }
     if ((s->properties & SP_DESTROYED) || s->pose == SPRITE_POSE_DESTROYED || s->health == 0) {
         return; /* already dying here */
+    }
+    if (flags & (COOP_HIT_LATCH | COOP_HIT_UNLATCH)) {
+        CoopLatchApply(s, &gCoopState.slot[slot], flags);
+        return;
+    }
+    if (CoopLatched(s)) {
+        return; /* it ignores shots while it holds someone */
     }
     if (CoopBossSlot(gSpriteData, slot)) {
         CoopApplyBossHit(s, damage, flags & COOP_HIT_KILLED);

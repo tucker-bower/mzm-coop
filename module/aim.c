@@ -47,24 +47,36 @@ void CoopEnemyAI(void) {
     u8 grabbed;
     u32 mine, theirs;
 
-    if (gCoopLink.magic != COOP_MAGIC || !PartnerHere()) {
+    if (gCoopLink.magic != COOP_MAGIC) {
         ai();
         return;
     }
     CoopFreeBegin();
     c = &st->slot[CoopCurrentSlot()];
+    if (!PartnerHere()) {
+        CoopLatchPartnerGone(c);
+        ai();
+        return;
+    }
     mine = Distance(&gSamusData);
     theirs = Distance(&p->data);
-    if (c->flags & COOP_SLOT_AIM_PARTNER) {
+    if (CoopLatched(&gCurrentSprite)) {
+        /* a Metroid stays on the one it holds */
+    } else if (c->flags & COOP_SLOT_AIM_PARTNER) {
         if (mine + MARGIN < theirs) {
             c->flags &= ~COOP_SLOT_AIM_PARTNER;
         }
     } else if (theirs + MARGIN < mine) {
         c->flags |= COOP_SLOT_AIM_PARTNER;
     }
+    if (CoopLatchTouch(c)) {
+        return;
+    }
+    CoopOnPartnerScreen();
     if (!(c->flags & COOP_SLOT_AIM_PARTNER)) {
         CoopFreeEnd();
         ai();
+        CoopLatchMark(c);
         return;
     }
     samus = gSamusData;
@@ -80,6 +92,7 @@ void CoopEnemyAI(void) {
     gSamusPhysics = physics;
     gEquipment.currentEnergy = energy;
     gEquipment.grabbedByMetroid = grabbed;
+    CoopLatchMark(c);
     st->enemyAims++;
     CoopFreeEnd();
 }

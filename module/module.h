@@ -45,6 +45,8 @@ struct CoopSlot {
 #define COOP_SLOT_DYING (1 << 2)  /* a boss or part dying here on its own (enemies.c DieHere) */
 #define COOP_SLOT_AIM_PARTNER (1 << 3) /* the enemy here goes for the partner's Samus (aim.c) */
 #define COOP_SLOT_HELD_FREEZE (1 << 4) /* held waiting for the authority to freeze it */
+#define COOP_SLOT_LATCHED (1 << 5)     /* a Metroid, as the slot was left: holding on to a Samus (latch.c) */
+#define COOP_SLOT_HELD_LATCH (1 << 6)  /* held waiting for the authority's to take hold, or let go */
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 67
@@ -288,6 +290,14 @@ void CoopAddItem(const u8* arg);
 /* enemies.c */
 void CoopEnemiesReset(void);
 void CoopEnemiesFrame(void);
+boolu32 CoopLatched(const struct SpriteData* s);
+boolu32 CoopLatchedOnGuest(const struct SpriteData* a);
+boolu32 CoopLatchTouch(struct CoopSlot* c);
+void CoopLatchMark(const struct CoopSlot* c);
+void CoopLatchPartnerGone(struct CoopSlot* c);
+void CoopLatchApply(struct SpriteData* s, struct CoopSlot* c, u32 flags);
+void CoopLatchFrame(void);
+void CoopOnPartnerScreen(void);
 void CoopApplyHit(const u8* arg);
 
 /* bosses.c */

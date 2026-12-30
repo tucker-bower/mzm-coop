@@ -91,6 +91,8 @@ enum CoopWorldKind {
 #define COOP_HIT_FROZEN (1 << 1)    /* the ice beam froze it */
 #define COOP_HIT_TAKEN (1 << 2)     /* a drop the partner picked up */
 #define COOP_HIT_SECONDARY (1 << 3) /* spriteId is a secondary sprite's */
+#define COOP_HIT_LATCH (1 << 4)     /* a Metroid took hold of the partner's Samus (latch.c) */
+#define COOP_HIT_UNLATCH (1 << 5)   /* a bomb there made it let go */
 
 /* Events, game to host. */
 enum CoopEvent {
