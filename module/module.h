@@ -326,6 +326,7 @@ void CoopEscapeReset(void);
 u32 CoopEscapeState(void);
 void CoopEscapeCommand(const u8* arg);
 void CoopShipAI(u32 primary);
+u32 CoopAboardFlag(void);
 void CoopTrackPartnerMap(void);
 void CoopMapPartnerDraw(void);
 u32 CoopRoomDoor(u32 area, u32 room);
