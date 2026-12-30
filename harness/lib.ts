@@ -62,6 +62,28 @@ export function needRom(): void {
 
 export const playing = (g: Game) => g.read16(G.gMainGameMode) === G.GM_INGAME && g.read16(G.gSubGameMode1) === G.SUB_GAME_MODE_PLAYING;
 
+/** The picture's mean brightness, 0 (black) to 255 (white). */
+export function brightness(g: Game): number {
+  const v = g.video();
+  let sum = 0;
+  for (let i = 0; i < v.length; i += 4) sum += v[i] + v[i + 1] + v[i + 2];
+  return sum / (v.length / 4) / 3;
+}
+
+/** Steps (at most `max` frames) until a room has loaded and play is back: the brightest frame
+ * while the in-game loop loads it (gSubGameMode1 0, the frames InitAndLoadGenerics takes),
+ * and how many there were. */
+export function loadBrightness(g: Game, step: () => void, max = 900): { top: number; frames: number } {
+  let top = 0, frames = 0;
+  for (let i = 0; i < max && !(frames > 0 && playing(g)); i++) {
+    step();
+    if (g.read16(G.gMainGameMode) !== G.GM_INGAME || g.read16(G.gSubGameMode1) !== 0) continue;
+    top = Math.max(top, brightness(g));
+    frames++;
+  }
+  return { top: Math.round(top), frames };
+}
+
 /** From power-on to file select, pressing Start now and then. */
 export function toFileSelect(g: Game): void {
   for (let i = 0; i < 1200 && g.read16(G.gMainGameMode) !== G.GM_FILE_SELECT; i++) g.runFrame(i % 20 < 2 ? Key.Start : 0);

@@ -3,7 +3,7 @@
 // screen (D63), which takes no choice until then.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, warp, playing, placeSamus, sprites, G, Key, type Game } from "../lib.ts";
+import { needRom, linkedPair, warp, playing, placeSamus, sprites, loadBrightness, G, Key, type Game } from "../lib.ts";
 import { defaults } from "../../web/src/settings.ts";
 
 const energy = (g: Game) => g.read16(G.gEquipment + G.EQ_CUR_ENERGY);
@@ -76,6 +76,21 @@ export const tests: Test[] = [
       const track = p.a.game.read16(G.gCurrentRoomEntry + G.ROOM_ENTRY_MUSIC);
       assert.ok(track > 0 && p.a.game.read16(G.gMusicInfo + G.MUSIC_TRACK) === track, `the room's music (${track})`);
       assert.equal(p.a.game.read8(G.gTrackData0), p.b.game.read8(G.gTrackData0), "and it plays, as B's does");
+      p.done();
+    },
+  },
+  {
+    name: "getting up, the screen stays dark from the death's white until the partner's room fades in (#54)",
+    async run() {
+      needRom();
+      const p = await linkedPair();
+      p.run(5);
+      warp(p.b.game, 0, 5, 0xff, () => p.step());
+      skreeKillsA(p);
+      const load = loadBrightness(p.a.game, () => p.step());
+      assert.equal(room(p.a.game), "0:5", "up in B's room");
+      // As dark as a door's load (go.ts), not the new room's tiles over the white
+      assert.ok(load.frames > 0 && load.top <= 8, `the load is dark (${load.top} over ${load.frames} frames)`);
       p.done();
     },
   },

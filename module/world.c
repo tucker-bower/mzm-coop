@@ -36,6 +36,9 @@
 #include "dma.h"
 #include "bg_clip.h"
 #include "structs/bg_clip.h"
+#include "oam.h"
+#include "init_helpers.h"
+#include "structs/room.h"
 extern const struct Door* sAreaDoorsPointers[]; /* declared in connection.c only */
 
 #define AREAS MAX_AMOUNT_OF_AREAS
@@ -69,6 +72,23 @@ u32 CoopRoomDoor(u32 area, u32 room) {
         }
     }
     return any;
+}
+
+/* The screen as the game's own fades leave it for a room's load (ColorFadingProcess_Default's
+ * end): the backgrounds' colours black but the door transition's, its picture on BG3, the
+ * other backgrounds off, and no sprites. InitAndLoadGenerics shows BG3 and the sprites as
+ * they are through the load (a door's way), so a warp straight from play, the map or a death
+ * showed the new room's tiles over the old screen, lit, for a few frames (#51, #54). */
+#define DOOR_TRANSITION_BLANK 0x60 /* sDoorTransitionTilemap's tile around its hatch */
+static void HideForLoad(void) {
+    BitFill(3, 0, PALRAM_BASE, PAL_SIZE, 32);
+    ColorFadingFinishDoorFade();
+    /* But not its hatch, which a door puts where Samus comes in: the blank tile it's drawn on,
+     * everywhere (gDecompBg3Map keeps the picture; the fade-in sends the new room's) */
+    BitFill(3, DOOR_TRANSITION_BLANK << 16 | DOOR_TRANSITION_BLANK, VRAM_BASE + 0x3000, sizeof(gDecompBg3Map), 32);
+    gNextOamSlot = 0;
+    ResetFreeOam();
+    DmaTransfer(3, gOamData, OAM_BASE, OAM_SIZE, 32); /* the load's vblank copies none until its end */
 }
 
 /* area, room, door (0xFF: the room's first door that isn't to another area), cutscene.
@@ -110,6 +130,7 @@ void CoopWarp(const u8* arg) {
         gSubGameMode1 = SUB_GAME_MODE_LOADING_ROOM;
         return;
     }
+    HideForLoad();
     gSubGameMode1 = 0;
     gCoopState.restartMusic = TRUE;
 }
@@ -167,6 +188,7 @@ boolu32 CoopGoTo(const struct CoopSamus* p) {
     gCurrentArea = p->area;
     gCurrentRoom = p->room;
     gLastDoorUsed = door;
+    HideForLoad();
     gSubGameMode1 = 0;
     if (s->groundKnown && s->groundArea == p->area && s->groundRoom == p->room) {
         s->placeX = s->groundX;
