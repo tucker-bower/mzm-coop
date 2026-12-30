@@ -7,5 +7,6 @@ let ok = true;
 if (process.env.FROM) ok = r.load(process.env.FROM);
 else { setup(r); ok = crash(r); }
 if (ok && process.env.DOORS) ok = r.travel(process.env.DOORS.split(",").map(Number));
+if (ok && process.env.SAVEBY) { ok = r.savePlatform(Number(process.env.SAVEBY)); r.save(process.env.TAG ?? 'saved'); }
 r.leg.note(`deaths ${r.deaths}, alarms ${r.alarms}, searched ${r.na.searched + r.nb.searched}`);
 r.leg.finish({ reached: ok });

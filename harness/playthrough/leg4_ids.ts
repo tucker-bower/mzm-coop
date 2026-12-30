@@ -32,3 +32,11 @@ export const spose = (n: string) => get("samus.h", `SPOSE_${n}`);
 export const psprite = (n: string) => get("sprite.h", `PSPRITE_${n}`);
 export const ssprite = (n: string) => get("sprite.h", `SSPRITE_${n}`);
 export const eventId = (n: string) => get("event.h", `EVENT_${n}`);
+/** A byte's place in WeaponInfo (structs/samus.h; every field is one byte). */
+export function weaponInfo(field: string): number {
+  const txt = readFileSync(join(ROOT, ".env/src/mzm/include/structs/samus.h"), "utf8");
+  const body = /struct WeaponInfo \{([\s\S]*?)\};/.exec(txt)![1];
+  const i = body.split(";").findIndex((l) => l.trim().endsWith(" " + field));
+  if (i < 0) throw new Error(`no ${field} in WeaponInfo`);
+  return i;
+}

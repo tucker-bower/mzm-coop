@@ -70,6 +70,9 @@ export const statusOf = (g: Game, slot: number) => g.read16(G.gSpriteData + slot
 export const grabbed = (g: Game) => g.read8(G.gEquipment + G.EQ_SUIT_TYPE + 1) !== 0;
 
 /** A frozen one has the next id (PSPRITE_FROZEN_METROID, constants/sprite.h). */
+/** A Metroid holding on to this Samus. Read from the Metroid (pose 0x43, METROID_POSE_SAMUS_GRABBED),
+ *  not only from the flag: in co-op the flag can be unset while one is on her. */
+export const heldBy = (g: Game) => metroids(g).some((m) => m.pose === 0x43 && Math.abs(m.px - samus(g).x) < 8 && Math.abs(m.py - samus(g).y) < 50);
 export interface Metroid extends Sprite { px: number; py: number; frozen: number }
 export const metroids = (g: Game): Metroid[] => sprites(g)
   .filter((s) => !s.secondary && (s.id === G.PSPRITE_METROID || s.id === G.PSPRITE_METROID + 1) && s.pose !== 0x62)

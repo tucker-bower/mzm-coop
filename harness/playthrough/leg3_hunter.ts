@@ -1,6 +1,6 @@
 // Metroid hunting by buttons: freeze with the Ice Beam, then missiles; bomb one off when it
 // latches on. One Hunter per Samus; it reads its own game and presses keys, never writes.
-import { G, K, playing, samus, pose, vy, metroids, awake, grabbed, missiles, supers, cam, freezeOf, sprites, type Metroid } from "./leg3_kit.ts";
+import { G, K, playing, samus, pose, vy, metroids, awake, grabbed, heldBy, missiles, supers, cam, freezeOf, sprites, type Metroid } from "./leg3_kit.ts";
 import { terrain, romSym } from "./room.ts";
 import type { Game } from "../lib.ts";
 
@@ -28,7 +28,7 @@ export const drops = (g: Game) => sprites(g).filter((s) => !s.secondary && ((s.i
 export class Hunter {
   g: Game; r: () => number;
   t = 0; cool = 0; ball = 0; hop = 0; hopDir = 0; stand = 0;
-  latches = 0; wasGrabbed = false;
+  latches = 0; helps = 0; wasGrabbed = false;
   /** Where the partner is, so two hunters don't stand on one spot; their target. */
   stats = { shots: 0, missiles: 0, bombs: 0 };
   /** While set, she lets a Metroid hold on (the co-op rescue case). */
@@ -43,7 +43,7 @@ export class Hunter {
 
   near(max = 220): Metroid[] {
     const me = samus(this.g), c = cam(this.g);
-    return metroids(this.g).filter((m) => awake(m) && m.px > c.x - 8 && m.px < c.x + 248 && m.py > c.y - 8 && m.py < c.y + 168)
+    return metroids(this.g).filter((m) => awake(m) && m.pose !== 0x43 && m.px > c.x - 8 && m.px < c.x + 248 && m.py > c.y - 8 && m.py < c.y + 168)
       .sort((a, b) => Math.hypot(a.px - me.x, a.py - me.y + 24) - Math.hypot(b.px - me.x, b.py - me.y + 24))
       .filter((m) => Math.hypot(m.px - me.x, m.py - me.y) < max && clearShot(this.g, me.x, me.y - 24, m.px, m.py - 4));
   }
@@ -53,7 +53,10 @@ export class Hunter {
     this.t++;
     if (!playing(g) || pose(g) === G.SPOSE_DYING) return 0;
     const inBall = BALL.has(pose(g));
-    const hold = grabbed(g);
+    // Held, or beside a held partner: bomb. (A guest's own bombs don't free her: the partner's do.)
+    const hold = grabbed(g) || heldBy(g);
+    const near43 = metroids(g).find((q) => q.pose === 0x43);
+    const help = !hold && !!near43 && Math.hypot(near43.px - samus(g).x, near43.py + 20 - samus(g).y) < 140;
     if (hold && !this.wasGrabbed) { this.latches++; this.ball = 0; }
     this.wasGrabbed = hold;
     if (hold) {

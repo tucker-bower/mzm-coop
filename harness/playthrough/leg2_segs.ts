@@ -3,7 +3,7 @@
 // holds up the rest.   node harness/playthrough/leg2_segs.ts <segment> [first step] [last step]
 import { G } from "../lib.ts";
 import type { Gear } from "./leg.ts";
-import { Run, KIT0, AFTER_KRAID, D, I, S, K, sprint, roomKey, playing, type Step, type GoOpts } from "./leg2_run.ts";
+import { Run, KIT0, AFTER_KRAID, D, I, S, K, sprint, roomKey, playing, samus, type Step, type GoOpts } from "./leg2_run.ts";
 import type { NavGoal } from "./leg2_nav.ts";
 
 const door = (id: number, x: Partial<NavGoal> = {}, o: GoOpts = {}): Step => ({ goal: D(id, x), door: id, o });
@@ -15,8 +15,9 @@ export const SEGS: Record<string, Seg> = {
   s1: { start: [1, 37, 89], kit: KIT0, events: AFTER_KRAID, steps: [
     door(90), item(6, 6, { misc: 0xc2 }), { goal: S(9, 9) },
     // The blocks in 1:37 need a run from inside 1:34: straight through the door.
-    { name: "speed run 1:34->1:28", door: 95, run: (r) => sprint(r, K.Right, (g) => roomKey(g) === "1:28") },
-    door(69), door(65), door(33), door(0), door(8), door(3), door(6), door(12), door(17), door(21), door(28), door(57),
+    // It carries on up 1:28's slope and through 1:27's.
+    { name: "speed run 1:34->1:27", door: 82, run: (r) => sprint(r, K.Right, (g) => roomKey(g) === "1:27" && samus(g).x > 192) },
+    door(65), door(33), door(0), door(8), door(3), door(6), door(12), door(17), door(21), door(28), door(57),
   ] },
 };
 export async function startSeg(name: string, first = 0): Promise<Run> {

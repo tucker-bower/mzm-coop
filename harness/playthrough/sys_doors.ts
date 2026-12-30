@@ -16,9 +16,10 @@ const other = (s: Side): Side => (s === "a" ? "b" : "a");
 const KIND: Record<number, string> = { 2: "normal", 3: "missile", 4: "super", 5: "power bomb" };
 /** Ice and Plasma off: a frozen enemy is a wall, and beams shouldn't matter here. */
 const GEAR = { energy: 1299, missiles: 100, supers: 20, pbs: 10, beams: 0x81, misc: 0xff };
+/** (Super missiles sit just before power bombs in the decompilation's struct Equipment; game.ts doesn't export them.) */
 const ammo = (g: Game, type: number) => {
   const E = G.gEquipment;
-  return type === 3 ? g.read16(E + G.EQ_CUR_MISSILES) : type === 4 ? g.read8(E + G.EQ_CUR_SUPERS) : g.read8(E + G.EQ_CUR_PBS);
+  return type === 3 ? g.read16(E + G.EQ_CUR_MISSILES) : type === 4 ? g.read8(E + G.EQ_CUR_PBS - 1) : g.read8(E + G.EQ_CUR_PBS);
 };
 const hatchAt = (g: Game, door: number) => hatches(g).find((h) => h.door === door);
 const facing = (h: Hatch) => (h.x < 8 ? Key.Left : Key.Right);
@@ -30,7 +31,7 @@ function stand(w: Watch, s: Side, door: number, off = 0): string | null {
   const g = w.p[s].game, h = hatchAt(g, door);
   if (!h) return `no hatch for door ${door} in ${room(g)}`;
   const dir = facing(h), inward = dir === Key.Left ? 1 : -1, floor = h.y + 4;
-  for (let d = 3 + off; d < 9 + off; d++) {
+  for (const d of off ? [3 + off, 4 + off, 3, 2] : [3, 4, 2, 5, 6, 7]) {
     const x = h.x + inward * d;
     if (!isSolid(g, x, floor) || [1, 2, 3].some((up) => isSolid(g, x, floor - up))) continue;
     placeAt(g, x * 16 + 8, floor * 16 - 0.25);
@@ -83,7 +84,7 @@ function sane(w: Watch): string[] {
 interface Case { name: string; run: (w: Watch) => string[] }
 const CASES: Case[] = [];
 const SPOTS: [number, number, number, number][] = [ // type, area, room, door
-  [2, 0, 4, 13], [3, 1, 0, 2], [3, 0, 13, 29], [4, 2, 16, 39], [4, 2, 8, 22], [5, 5, 7, 21], [5, 5, 9, 25],
+  [2, 0, 4, 13], [3, 1, 0, 2], [3, 0, 13, 29], [4, 2, 16, 39], [4, 3, 3, 7], [5, 5, 13, 32], [5, 5, 9, 25],
 ];
 const bitOpen = (g: Game, area: number, door: number) => !((g.read32(G.HATCHES_OPENED + 4 * (area * G.HATCH_WORDS + (door >> 5))) >>> (door & 31)) & 1);
 const setBit = (g: Game, area: number, door: number) => {
@@ -148,8 +149,8 @@ for (const [type, area, r, door] of SPOTS) for (const s of ["a", "b"] as const) 
     return [...bad, ...sane(w)];
   } });
 }
-// Both at once. Two doors, plain hatches: 0:4 door 13 (to 0:3), 0:20 door 43.
-for (const [area, r, door] of [[0, 4, 13], [0, 20, 43], [1, 0, 8]]) {
+// Both at once. Plain hatches, three pairs of rooms.
+for (const [area, r, door] of [[0, 4, 13], [0, 20, 43], [3, 4, 10]]) {
   const at = `${area}:${r}`;
   for (const lag of [0, 3, 12, 30, 60]) CASES.push({ name: `both through ${at} door ${door}, b ${lag} frames behind`, run: (w) => {
     const A = w.p.a.game, B = w.p.b.game;

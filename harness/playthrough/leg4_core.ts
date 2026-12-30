@@ -6,16 +6,11 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { G, Key, playing, screenshot, sprites, type Game } from "../lib.ts";
 import { Leg, OUTDIR, roomKey, samus } from "./leg.ts";
-import { doorGoal, type Goal } from "./pilot.ts";
+import { doorGoal, pointGoal, type Goal } from "./pilot.ts";
 import { areaDoors, doorTarget, roomNo, area, energy, pose, onGround } from "./room.ts";
-import { Nav, initNav, alarm } from "./leg4_nav.ts";
+import { Nav, initNav, alarm, pirates } from "./leg4_nav.ts";
 import { psprite } from "./leg4_ids.ts";
 
-const PIRATES = new Set(["SPACE_PIRATE", "SPACE_PIRATE_WAITING1", "SPACE_PIRATE_WAITING2", "SPACE_PIRATE_WAITING3", "SPACE_PIRATE2", "BLACK_SPACE_PIRATE"].map(psprite));
-export const piratesNear = (g: Game, r = 14): number => {
-  const p = samus(g);
-  return sprites(g).filter((s) => !s.secondary && PIRATES.has(s.id) && s.health > 0 && Math.abs(s.x - p.x / 16) < r && Math.abs(s.y - p.y / 16) < 11).length;
-};
 export const dying = (g: Game) => pose(g) === G.SPOSE_DYING || g.read16(G.gSubGameMode1) === G.SUB_GAME_MODE_DYING;
 
 export interface TravelOpts {
@@ -106,7 +101,7 @@ export class Run4 {
         if (idx[i] < 0 || idx[i] === last || !n.goal) { keys[i] = n.hold(); return; }
         if (delay[i] > 0) { delay[i]--; keys[i] = n.hold(); return; }
         const ahead = idx[i] > idx[j] || (idx[i] === idx[j] && v[i] < v[j] - 9 && v[j] < Infinity);
-        const chased = alarm(g) > 0 && piratesNear(g) > 0;
+        const chased = alarm(g) > 0 && pirates(g).length > 0;
         if (!o.apart && ahead && !chased && n.between && onGround(g) && waited[i] < 60 * 40) { waited[i]++; keys[i] = n.hold(); return; }
         keys[i] = n.keys();
       });
@@ -130,5 +125,24 @@ export class Run4 {
       this.step(i ? q : k, i ? k : q);
     }
     return false;
+  }
+  /** `i` stands on this room's save platform and says yes; the partner's file is saved too. */
+  savePlatform(i: number): boolean {
+    const L = this.leg, g = this.games()[i], other = this.games()[1 - i];
+    const at = sprites(g).find((s) => !s.secondary && s.id === psprite("SAVE_PLATFORM_CHOZODIA"));
+    if (!at) { L.note(`no save platform in ${roomKey(g)}`); return false; }
+    const joint = () => other.read16(G.COOP_STATE + G.COOP_STATE_JOINT_SAVES);
+    const cursor = () => sprites(g).find((s) => s.secondary && s.id === G.SSPRITE_SAVE_YES_NO_CURSOR);
+    const e0 = this.games().map(energy), j0 = joint();
+    if (!L.until(() => alarm(g) === 0, 1200)) L.note("the alarm never ended");
+    if (!this.solo(i, pointGoal(at.x * 16, (at.y - 1) * 16, 3, "platform"))) { L.note(`${"AB"[i]} couldn't get to the platform`); return false; }
+    if (!L.until(() => !!cursor(), 900)) { L.note(`no save prompt (samus ${JSON.stringify(samus(g))}, platform ${at.x},${at.y})`); return false; }
+    this.run(40);
+    L.clip(`save_${roomNo(g)}`, "a", 300); L.clip(`save_${roomNo(g)}`, "b", 300);
+    this.run(3, i ? 0 : Key.A, i ? Key.A : 0);
+    const ok = L.until(() => joint() > j0 && !cursor(), 400);
+    this.run(240);
+    L.note(`${"AB"[i]} saved in ${roomKey(g)}; the partner's file ${ok ? "too" : "NOT saved"}; energy ${e0} -> ${this.games().map(energy)}`);
+    return ok;
   }
 }

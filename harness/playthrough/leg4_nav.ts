@@ -4,9 +4,9 @@
 // blocks ahead at a time, counts being seen (the alarm) and being hurt as costs, and waits for a
 // gate the alarm shut. Buttons only: it writes nothing to the real game.
 import { G, Key, playing, sprites, core, coopRom, type Game } from "../lib.ts";
-import { snapTerrain, samus, area, roomNo, energy, pose, onGround, hatches, areaDoors, doorTarget, breaker, terrain, CLIP } from "./room.ts";
+import { snapTerrain, samus, area, roomNo, energy, pose, onGround, hatches, areaDoors, doorTarget, breaker, terrain, CLIP, romSym } from "./room.ts";
 import { abilities, type Goal } from "./pilot.ts";
-import { spose, psprite } from "./leg4_ids.ts";
+import { spose, psprite, weaponInfo } from "./leg4_ids.ts";
 import { buildField4, STAND, LOW, type Field4 } from "./leg4_field.ts";
 
 export const alarm = (g: Game) => g.read16(G.gAlarmTimer);
@@ -23,7 +23,7 @@ const GATES = new Set([psprite("SECURITY_GATE_DEFAULT_OPEN"), psprite("SECURITY_
 export const low = (g: Game) => CRAWL.has(pose(g)) || BALL.has(pose(g));
 const settled = (g: Game) => onGround(g) && !PULL.has(pose(g));
 
-export interface Move { name: string; max: number; keys(i: number, g: Game): number; done?(i: number, g: Game): boolean; noFire?: boolean }
+export interface Move { name: string; max: number; keys(i: number, g: Game): number; done?(i: number, g: Game): boolean; noFire?: boolean; own?: boolean }
 
 const run = (d: number, n: number): Move => ({ name: `run${d > 0 ? "R" : "L"}${n}`, max: n, keys: () => dk(d) });
 /** A jump held `hold` frames, steering `d` from frame `from`; hanging from a ledge, she climbs it. */
@@ -77,7 +77,7 @@ const ballJump = (d: number): Move => ({ name: `hop${d}`, max: 70, noFire: true,
 const bomb = (d = 0): Move => ({ name: `bomb${d}`, max: 56, noFire: true, keys: (i) => (i < 2 ? Key.B : 0) | (i > 26 ? dk(d) : 0) });
 /** Turn to `d` and shoot: ahead, up (-1), down in a jump (1), diagonally up (-2) or down (2). */
 const shoot = (d: number, aim = 0, n = 2, arm = 0): Move => ({
-  name: `shoot${d > 0 ? "R" : "L"}${["", "down", "diagdown"][aim] ?? (aim === -1 ? "up" : "diag")}${arm ? "M" : ""}`, max: 6 + n * 9 + (aim === 1 ? 14 : 0), noFire: true,
+  name: `shoot${d > 0 ? "R" : "L"}${["", "down", "diagdown"][aim] ?? (aim === -1 ? "up" : "diag")}${arm ? "M" : ""}`, max: 6 + n * 9 + (aim === 1 ? 14 : 0), noFire: true, own: true,
   keys: (i) => (i < 2 ? dk(d) : 0) | (i >= 5 && (i - 5) % 9 < 2 ? Key.B : 0) | arm |
     (aim === -1 && i >= 2 ? Key.Up : 0) | (aim === 1 ? (i >= 2 && i < 12 ? Key.A : 0) | (i > 6 ? Key.Down : 0) : 0) |
     (aim === -2 && i >= 2 ? Key.L : 0) | (aim === 2 && i >= 2 ? Key.L | Key.Down : 0),
@@ -102,6 +102,24 @@ export function clearWay(g: Game, i: number): number {
     if (t.solid(bx + f * k, fy - dy) && !b && t.type(bx + f * k, fy - dy) !== CLIP.DOOR) break;
   }
   return fire ? (i % 6 === 0 ? Key.B : 0) | arm : 0;
+}
+
+const CHARGE_AT = romSym("gSamusWeaponInfo") + weaponInfo("chargeCounter");
+export const charge = (g: Game) => g.read8(CHARGE_AT);
+const PIRATES = new Set(["SPACE_PIRATE", "SPACE_PIRATE_WAITING1", "SPACE_PIRATE_WAITING2", "SPACE_PIRATE_WAITING3", "SPACE_PIRATE2", "BLACK_SPACE_PIRATE"].map(psprite));
+/** The pirates about, within `r` blocks. */
+export const pirates = (g: Game, r = 14) => {
+  const p = samus(g);
+  return sprites(g).filter((s) => !s.secondary && PIRATES.has(s.id) && s.health > 0 && Math.abs(s.x - p.x / 16) < r && Math.abs(s.y - p.y / 16) < 11);
+};
+const stunned = (g: Game, slot: number) => g.read8(G.gSpriteData + slot * G.SPRITE_SIZE + G.SP_FREEZE) > 20;
+/** B in the Zero Suit with pirates about: hold a charge, let it go at one ahead (a stun). */
+export function stun(g: Game): number {
+  const near = pirates(g), c = charge(g);
+  if (!near.length || !(alarm(g) > 0)) return 0;
+  const p = samus(g), f = facing(g), cy = p.y / 16 - (low(g) ? 0.5 : 1.6);
+  const ahead = near.some((s) => !stunned(g, s.slot) && (s.x - p.x / 16) * f > 0.3 && (s.x - p.x / 16) * f < 10 && cy < s.y && cy > s.y - 3);
+  return c >= 66 && ahead ? 0 : Key.B;
 }
 
 /** Whether an enemy stands ahead on her level, to shoot. */
@@ -290,6 +308,7 @@ export class Nav {
     if (this.field) this.lookAhead();
     const root: Node = { state: g.saveState(), h: this.value(), g: 0, path: [] };
     const e0 = energy(g), al0 = alarm(g), from = { area: area(g), room: roomNo(g) };
+    const none = suitless(g);
     const wall = this.o.stealth ?? 4;
     const open: Node[] = [root];
     const seen = new Map<string, number>();
@@ -308,7 +327,8 @@ export class Nav {
         let left = false, dead = false;
         for (let i = 0; i < mv.max; i++) {
           let k = mv.keys(i, sim);
-          if (!mv.noFire) k |= clearWay(sim, i) || (this.o.shoot && enemyAhead(sim) && i % 8 === 0 ? Key.B : 0);
+          if (none && !mv.own && alarm(sim) > 0 && pirates(sim).length) k |= stun(sim);
+          else if (!mv.noFire) k |= clearWay(sim, i) || (this.o.shoot && enemyAhead(sim) && i % 8 === 0 ? Key.B : 0);
           keys.push(k);
           sim.runFrame(k);
           spent++;
