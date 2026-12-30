@@ -351,3 +351,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** When the partner takes an ability while you're in its room, the item's sprite is sent to the game's own "taken" pose the frame the ability arrives; with no banner holding your game, it's gone the next frame. No banner, sound or flash in your game.
 - **Options considered:** vanish at once (chosen); flash it for a while first (needs our own timer, as the game's flash lasts only as long as a banner holds the game); leave it until you re-enter the room (the bug).
 - **Why:** it's the game's own removal path, one hook point (`rando.c`'s wrapper, which already sees the randomizer's projected item), and the partner's banner and the page's toast already say what happened.
+
+## D79: A tank's presence never travels with a room's blocks (#67, `agent-default`, 2026-12-30)
+- **Decision:** a partner's block that would remove a tank from your room, or put one back, is ignored, whatever *Share tanks* says. With sharing on, the tank leaves as the shared item arrives (`progress.c`). A hidden tank shot open is still open for both.
+- **Options considered:** always each game's own (chosen); only while *Share tanks* is off (a tank found before the rule was turned on would vanish from the partner's room without counting for them); the sender leaving tanks out (an older partner would still send them).
+- **Why:** the item list says who has a tank, so the room can't disagree with it. The same bug also put a taken tank back, to be taken twice.
+- **Unchanged:** turning *Share tanks* on mid-game shares earlier finds at the next link; until then they can still be found.

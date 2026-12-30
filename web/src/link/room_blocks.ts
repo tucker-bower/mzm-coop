@@ -8,6 +8,9 @@
 //   them to its game. A cell set from the partner is taken as this game's, so it isn't sent back.
 // Hatches are each game's own (they open and close as each Samus passes), except in a boss
 // room, whose locked doors are the fight's.
+// Whether a tank is there is each game's own too, whatever "Share tanks" says: with it on, the
+// partner's tank arrives as an item and the module takes its block away (progress.ts). A hidden
+// tank shot open is open for both (#67).
 import type { Game } from "../core.ts";
 import type { Mailbox, Presence } from "./mailbox.ts";
 import * as G from "../generated/game.ts";
@@ -93,6 +96,14 @@ export function hatchCells(game: Game, w: number): Set<number> {
   return out;
 }
 
+/** Whether a clipdata value is a tank's: hidden, in the open or underwater. */
+export function isTankClip(game: Game, clip: number): boolean {
+  // The game's behaviours run hidden, open, underwater, each with the same kinds in one order.
+  const kinds = G.CLIP_BEHAVIOR_POWER_BOMB_TANK - G.CLIP_BEHAVIOR_ENERGY_TANK + 1;
+  const b = game.read16(game.read32(G.gTilemapAndClipPointers + G.TC_CLIP_BEHAVIORS) + 2 * clip);
+  return b >= G.CLIP_BEHAVIOR_ENERGY_TANK - kinds && b <= G.CLIP_BEHAVIOR_POWER_BOMB_TANK + kinds;
+}
+
 export class RoomBlocks {
   send: (m: BlocksMessage) => void = () => {};
   stats = { asked: 0, answered: 0, set: 0, sentCells: 0 };
@@ -168,7 +179,9 @@ export class RoomBlocks {
   }
 
   /** A cell from the partner: to this game, if it differs, and taken as ours. */
-  private set(mailbox: Mailbox, maps: RoomMaps, room: number, c: number, bg1: number, clip: number): void {
+  private set(game: Game, mailbox: Mailbox, maps: RoomMaps, room: number, c: number, bg1: number, clip: number): void {
+    // A tank taken in one game only: each keeps its own.
+    if (clip !== maps.clip[c] && isTankClip(game, clip) !== isTankClip(game, maps.clip[c])) return;
     if (this.last && this.last.w === maps.w && this.last.h === maps.h) {
       this.last.bg1[c] = bg1;
       this.last.clip[c] = clip;
@@ -189,7 +202,7 @@ export class RoomBlocks {
     if (m.t === "cells") {
       const hatches = me.boss ? null : hatchCells(game, maps.w);
       for (let i = 0; i + 2 < m.c.length; i += 3) {
-        if (m.c[i] < maps.bg1.length && !hatches?.has(m.c[i])) this.set(mailbox, maps, me.room, m.c[i], m.c[i + 1], m.c[i + 2]);
+        if (m.c[i] < maps.bg1.length && !hatches?.has(m.c[i])) this.set(game, mailbox, maps, me.room, m.c[i], m.c[i + 1], m.c[i + 2]);
       }
       return;
     }
@@ -210,7 +223,7 @@ export class RoomBlocks {
     if (!bg1 || !clip || bg1.length !== clip.length || m.at + bg1.length > maps.w * maps.h) return;
     const hatches = me.boss ? null : hatchCells(game, maps.w);
     for (let i = 0; i < bg1.length; i++) {
-      if (!hatches?.has(m.at + i)) this.set(mailbox, maps, me.room, m.at + i, bg1[i], clip[i]);
+      if (!hatches?.has(m.at + i)) this.set(game, mailbox, maps, me.room, m.at + i, bg1[i], clip[i]);
     }
   }
 }
