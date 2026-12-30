@@ -49,7 +49,7 @@ PRES goes every frame (487 bytes: 9-byte header + 462-byte `CoopSamus` + 16-byte
 
 ## Signalling
 
-`hostRoom(code)` and `joinRoom(code)` meet on the ntfy.sh topic `mzmc` + the first 12 bytes, in hex, of SHA-256(`"mzm-coop/" + code`). The joiner posts an offer, and the host answers. ICE is gathered fully before sending (non-trickle). Joining gives up after 25 s, and a silent link after 20 s, each with a message saying what to try.
+`hostRoom(code)` and `joinRoom(code)` meet on the relay's room (`tools/signal-relay/`, D76; a WebSocket to `<relay>/room/<topic>`) whose topic is `mzmc` + the first 12 bytes, in hex, of SHA-256(`"mzm-coop/" + code`). Each message, JSON `{t, id, sdp}`, reaches whoever else is in the room then. The joiner sends an offer, and the host answers. ICE is gathered fully before sending (non-trickle). Joining gives up after 25 s, and a silent link after 20 s, each with a message saying what to try.
 
 ## Progression (M2, `web/src/link/progress.ts`, D26)
 

@@ -50,6 +50,7 @@ const options: esbuild.BuildOptions = {
   define: {
     __APP_VERSION__: JSON.stringify(VERSION),
     __REPORT_RELAY__: JSON.stringify(process.env.MZM_REPORT_RELAY ?? ""),
+    __SIGNAL_RELAY__: JSON.stringify(process.env.MZM_SIGNAL_RELAY ?? ""),
   },
 };
 

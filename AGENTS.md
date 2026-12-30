@@ -21,6 +21,7 @@ Each fact has one home. Read these only when the task needs them, and search the
 | `docs/research.md` | What we've learned: game internals, tools, hard-won lessons | You learn something a future agent would otherwise rediscover |
 | `docs/design/` | Designs for bigger work, with acceptance criteria | Before and while building it |
 | `docs/link-protocol.md` | The wire protocol | The protocol changes |
+| `docs/HOSTING.md` | The site and relays outside the browser, and how to redeploy them | A hosted piece, its account or its variables change |
 | `harness/README.md` | How to write tests | The test API changes |
 | `LOCAL.md` (git-ignored) | This machine, its devices, playtest workflow | The setup changes |
 

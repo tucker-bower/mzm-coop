@@ -18,6 +18,8 @@ The next deploy of the page sends reports through it. Reports go to the inbox SO
 uses. Their subjects start `[MZM]` and never say "bug report", so SOTN Co-op's nightly
 fetcher (`subject:(Bug report)`) leaves them alone. `tools/open_report.ts` unpacks one.
 
+Taking it over on another account, or replacing Cloudflare: `docs/HOSTING.md`.
+
 | File | Holds |
 |---|---|
 | `worker.js` | The Worker: accepts a report from the Pages site only, caps its size, and sends it through Resend labelled `[MZM]` (D61) |
