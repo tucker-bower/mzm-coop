@@ -61,7 +61,7 @@ export const jumpBlocks = (ab: Abilities) => (ab.space ? 30 : ab.hiJump ? 5 : 3)
 export function buildField(t: Terrain, ab: Abilities, target: Target): Field {
   const W = t.w, H = t.h, N = W * H * 2;
   const idx = (x: number, y: number, m: number) => (m * H + y) * W + x;
-  const pc = new Float32Array(W * H * 2);
+  const pc = new Float64Array(W * H * 2);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const m of [STAND, BALL]) {
     let c = passCost(t, ab, x, y, m);
     if (m === STAND) {
@@ -99,7 +99,8 @@ export function buildField(t: Terrain, ab: Abilities, target: Target): Field {
     }
     return false;
   };
-  const dist = new Float32Array(N).fill(Infinity);
+  // 64-bit, as the queue is: rounding to 32 made fresh entries look stale and cut off ball tunnels.
+  const dist = new Float64Array(N).fill(Infinity);
   const nxt = new Int32Array(N).fill(-1);
   // Dijkstra on the reversed graph, with a binary heap.
   const heap: number[] = [], hk: number[] = [];
