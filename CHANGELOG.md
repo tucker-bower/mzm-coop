@@ -9,6 +9,10 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 - Boss fights no longer run in slow motion with two players (#66, D79): Deorem (both places) and Ridley lagged on 20-50% of frames for the module's per-part work, which is now in the emulator's free-cycles window. Test `boss_speed`.
 
+- **A Metroid is one enemy, frozen or not (#64, D80):** freezing changes its sprite's id, which the module took for a new enemy. Its health no longer doubles each time it thaws, both players' missiles come off it, and either player's kill holds in both games. A waiting Space Pirate that joins the hunt had the same doubling.
+- **Rooms that lock until their enemies are dead unlock for both players (#65, D80):** Tourian's six Metroid rooms, the Long Beam's Dessgeega, the bugs, Kraid's Baristutes and the caterpillars.
+- An enemy a guest kills no longer comes back for a moment on a slow connection before its drop appears.
+
 ## [0.6.0] - 2026-12-24
 
 Back up and restore every world (#43, D75):

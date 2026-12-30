@@ -368,3 +368,8 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** with another area's map open, the partner's icon there shows 30 frames and hides 36, as on your own area's map, starting shown as the map changes. On your own area's map it's still opposite to yours.
 - **Options considered:** its own count in the same rhythm (chosen); always shown (reads as part of the map); running the game's stopped animation ourselves (writes the pause screen's data for the same look).
 - **Why:** the game doesn't run your icon's animation there, so timing theirs by it left it always on or always off.
+
+## D80: An enemy that changes its id is the same enemy, and locked rooms unlock by their event (#64, #65, `agent-default`, 2026-12-30)
+- **Decision:** `PSPRITE_FROZEN_METROID` is shared, and `enemies.c` compares sprites by `LivingId`, so a Metroid freezing or thawing, or a waiting pirate joining the hunt, stays one enemy. A guest's killed enemy stays dead until the authority has the kill, and its drop can't be picked up until then (one round trip). A room that locks until its enemies are dead unlocks as soon as its event is set, by a table of the ten rooms in `module/locked_rooms.c`.
+- **Options considered:** for health, only adding the id to the list (still rescales, and drops hits as the id changes) or marking every slot scaled for good (a new enemy in a reused slot would go unscaled). For doors, replaying the death in the guest's game as bosses do (misses a player who never had the enemy), or sending the partner's door state (a protocol change).
+- **Why:** the event already reaches both games, so the doors need nothing new on the wire.

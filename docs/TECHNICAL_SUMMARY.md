@@ -29,7 +29,8 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `damage.c`: Damage taken: rescales each drop in Samus's energy (D37).
   - `save.c`: joint saves: reports a station save; on the partner's, saves this file at their place with `SramSaveFile` (D39). Fills both first, with "Saving refills partner" (D41).
   - `revive.c`: a death held short of the Game Over while the host decides; a revive loads the partner's room and puts Samus at their place; boss kills shared through presence (D38).
-  - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health.
+  - `enemies.c`: shared enemies (M4). A guest takes the authority's sprites from the snapshot and reports its own hits; an authority applies the partner's hits with the game's damage code and scales new enemies' health. An enemy that changes its own id while alive (a Metroid freezing, a waiting pirate) stays the same one (`LivingId`, D80).
+  - `locked_rooms.c`: a room locked until its enemies are dead unlocks once its event is set, even if this game never ran the last death (D80).
   - `escape.c`: escapes together (D46): one timer, the ships wait for both.
   - `aim.c`: regular enemies go for the nearer Samus (D47).
   - `broken_blocks.c`: the partner's never-reform blocks into this game's lists (D45).

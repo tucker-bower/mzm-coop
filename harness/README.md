@@ -15,6 +15,8 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `tests/ext.ts` | The extension bank (D49) through the core: layout, states, tiles and palettes, order, GAME, affine, no line limit, lifetime, commands |
 | `tests/aim.ts` | Enemies go for the nearer Samus (D47): in both games, the two-block margin, not a partner down, gone or unlinked |
 | `tests/more_enemies.ts` | Each kind shared since D57, in a room it lives in: the authority's in the guest's game, and killed in both |
+| `tests/metroids.ts` | A Metroid frozen, thawed and killed by real shots from either player: one health in both games, one death, and both walk out of the locked room (#64, #65) |
+| `tests/locked_rooms.ts` | All ten rooms that lock until their enemies are dead unlock for a player whose game never ran the death (#65) |
 | `tests/ruins_test.ts` | The Ruins Test fought together (D62): the pull, either one starting it, the guest's symbol shots, either one stepping into the reflection, both get the suit |
 | `tests/report.ts` | A bug report (F9, D59/D61) from two linked games: places, link state, saves, savestates (one unpacked by tools/open_report.ts and loaded), the log |
 | `tests/power_bomb.ts` | The partner's power bomb blast plays in your game in the same room (D54), hits nothing there, and isn't played from another room or late |

@@ -109,6 +109,29 @@ static u32 Kind(const struct SpriteData* s) {
     return (s->properties & SP_SECONDARY_SPRITE) ? COOP_SLOT_SECONDARY : 0;
 }
 
+/* Some enemies change their own id while alive, and go on being the same enemy (#64): a
+ * Metroid as it freezes and thaws (metroid.c), a waiting Space Pirate as it joins the hunt
+ * (space_pirate.c). Every other id written over a live sprite is a drop's. */
+static u32 LivingId(u32 id) {
+    switch (id) {
+        case PSPRITE_FROZEN_METROID:
+            return PSPRITE_METROID;
+        case PSPRITE_SPACE_PIRATE_WAITING2:
+            return PSPRITE_SPACE_PIRATE;
+        default:
+            return id;
+    }
+}
+
+/* Whether a sprite is still the one that had this id and kind. Secondary sprites have ids of
+ * their own, which overlap the primary ones. */
+static boolu32 SameSprite(const struct SpriteData* s, u32 id, u32 kind) {
+    if (Kind(s) != kind) {
+        return FALSE;
+    }
+    return s->spriteId == id || (kind == 0 && LivingId(s->spriteId) == LivingId(id));
+}
+
 void CoopEnemiesReset(void) {
     u32 i;
     for (i = 0; i < COOP_SPRITES; i++) {
@@ -124,10 +147,16 @@ void CoopEnemiesReset(void) {
     gCoopState.snapshotSeq = 0;
 }
 
+/* Guest: whether this slot is an enemy our Samus killed that the authority may still have. */
+static boolu32 HoldingKill(const struct CoopSlot* c) {
+    return gCoopLink.role == COOP_ROLE_GUEST && c->hold != 0 && c->heldHealth == 0 && c->id != COOP_SLOT_NONE &&
+           !IsDrop(c->id) && !(c->flags & (COOP_SLOT_DYING | COOP_SLOT_SECONDARY));
+}
+
 /* Remembers each shared slot as this frame leaves it. */
 static void Remember(void) {
     struct CoopSlot* c;
-    const struct SpriteData* s;
+    struct SpriteData* s;
     u32 i, mask = 0;
 
     for (i = 0; i < COOP_SPRITES; i++) {
@@ -142,7 +171,13 @@ static void Remember(void) {
             continue;
         }
         mask |= 1 << i;
-        if (c->id != s->spriteId || (c->flags & COOP_SLOT_SECONDARY) != Kind(s)) {
+        if (IsDrop(s->spriteId) && HoldingKill(c)) {
+            /* The drop of our kill: not to be taken until the authority has the kill, and its own
+             * drop. Keeping the enemy's id keeps the authority's, still alive, from coming back. */
+            s->ignoreSamusCollisionTimer = 2;
+            continue;
+        }
+        if (!SameSprite(s, c->id, c->flags & COOP_SLOT_SECONDARY)) {
             c->flags = Kind(s); /* a new sprite here: not scaled yet */
         }
         c->id = s->spriteId;
@@ -181,7 +216,7 @@ static void ReportHits(void) {
             continue;
         }
         s = &gSpriteData[i];
-        same = (s->status & SPRITE_STATUS_EXISTS) && s->spriteId == c->id && Kind(s) == (c->flags & COOP_SLOT_SECONDARY);
+        same = (s->status & SPRITE_STATUS_EXISTS) && SameSprite(s, c->id, c->flags & COOP_SLOT_SECONDARY);
         flags = c->flags & COOP_SLOT_SECONDARY ? COOP_HIT_SECONDARY : 0;
         damage = 0;
         if (same && (s->health < c->health || s->freezeTimer > c->freeze)) {
@@ -344,7 +379,7 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
         }
         if (c->hold != 0) {
             /* We hit this one: keep our version until the authority has the hit too. */
-            caughtUp = !theirs || a->spriteId != c->id || (a->properties & SP_DESTROYED) ||
+            caughtUp = !theirs || !SameSprite(a, c->id, c->flags & COOP_SLOT_SECONDARY) || (a->properties & SP_DESTROYED) ||
                        ((c->flags & COOP_SLOT_HELD_FREEZE) ? a->freezeTimer != 0 : a->health <= c->heldHealth);
             if (!caughtUp) {
                 continue;
@@ -365,11 +400,11 @@ static void ApplySnapshot(const struct CoopSnapshot* snap) {
             continue;
         }
         /* Keep what is about our own Samus: standing on it, recently hurt by it. */
-        if ((s->status & SPRITE_STATUS_EXISTS) && s->spriteId == a->spriteId) {
+        if ((s->status & SPRITE_STATUS_EXISTS) && SameSprite(s, a->spriteId, Kind(a))) {
             standing = s->standingOnSprite;
             ignore = s->ignoreSamusCollisionTimer;
             samusBits = s->status & (SPRITE_STATUS_SAMUS_COLLIDING | SPRITE_STATUS_SAMUS_ON_TOP);
-            if (lead > 0 && Kind(s) == Kind(a)) {
+            if (lead > 0) {
                 prevDrawnX = s->xPosition;
                 prevDrawnY = s->yPosition;
                 hadSame = TRUE;
@@ -486,8 +521,8 @@ void CoopApplyHit(const u8* arg) {
         return;
     }
     s = &gSpriteData[slot];
-    if (!(s->status & SPRITE_STATUS_EXISTS) || s->spriteId != arg[1] ||
-        !(s->properties & SP_SECONDARY_SPRITE) != !(flags & COOP_HIT_SECONDARY)) {
+    if (!(s->status & SPRITE_STATUS_EXISTS) ||
+        !SameSprite(s, arg[1], flags & COOP_HIT_SECONDARY ? COOP_SLOT_SECONDARY : 0)) {
         return;
     }
     if (flags & COOP_HIT_TAKEN) {

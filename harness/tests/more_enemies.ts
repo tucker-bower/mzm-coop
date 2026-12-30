@@ -74,4 +74,34 @@ function kindTest(k: Kind): Test {
   };
 }
 
-export const tests: Test[] = KINDS.map(kindTest);
+/** Seeing Samus, it turns from WAITING2 to a plain Space Pirate: the same one, its health scaled once (#64). */
+const joinsTheHunt: Test = {
+  name: "a waiting Space Pirate that joins the hunt keeps its health",
+  async run() {
+    needRom();
+    const p = await linkedPair();
+    p.run(5);
+    const [a, b] = [p.a.game, p.b.game];
+    for (const g of [a, b]) setEvent(g, G.EVENT_MECHA_RIDLEY_KILLED);
+    for (const g of [a, b]) if (g.read8(G.gCurrentRoom) !== 91 || g.read8(G.gCurrentArea) !== 6) warp(g, 6, 91, 0xff, () => p.step());
+    const waiting = () => sprites(a).find((s) => s.id === G.PSPRITE_SPACE_PIRATE_WAITING2 && !s.secondary && s.health > 0);
+    for (let i = 0; i < 300 && !waiting(); i++) p.step();
+    const it = waiting()!;
+    assert.ok(it, "one is waiting");
+    p.run(5);
+    const before = waiting()!.health;
+    // Samus in front of it, on its floor.
+    a.write16(G.gSamusData + G.SD_X, Math.round((it.x + 4) * 64));
+    a.write16(G.gSamusData + G.SD_Y, Math.round(it.y * 64) - 1);
+    const now = (g: Game) => sprites(g).find((s) => s.slot === it.slot);
+    for (let i = 0; i < 300 && now(a)?.id !== G.PSPRITE_SPACE_PIRATE; i++) p.step();
+    p.run(5);
+    for (const g of [a, b]) {
+      assert.equal(now(g)?.id, G.PSPRITE_SPACE_PIRATE, "it's after her");
+      assert.equal(now(g)?.health, before, "with the health it had");
+    }
+    p.done();
+  },
+};
+
+export const tests: Test[] = [...KINDS.map(kindTest), joinsTheHunt];
