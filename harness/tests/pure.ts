@@ -35,6 +35,7 @@ import { glyphWidth, type PromptAction } from "../../web/src/ui/glyphs.ts";
 import { createWorld, migrateLegacyEntries } from "../../web/src/play/worlds.ts";
 import { backupAge, looksLikeBackup, makeBackup, planRestore, readBackup, type WorldCopy } from "../../web/src/play/backup.ts";
 import { worldRulesSummary } from "../../web/src/settings.ts";
+import { settingRow, ALWAYS_ON } from "../../web/src/ui/setting_row.ts";
 import { Key } from "../../web/src/core.ts";
 import { advance, Prediction, MAX_LEAD, SNAP, type Motion } from "../../web/src/link/predict.ts";
 
@@ -112,6 +113,25 @@ export const tests: Test[] = [
         for (let i = 0; i < 100; i++) x = step(d, x, -1);
         assert.equal(clamp(d, x), x, `${d.id} down`);
       }
+    },
+  },
+  {
+    name: "World settings rows tell the truth: always-on ones aren't SOON, and can't be switched off (#56)",
+    run() {
+      const v = defaults();
+      const row = (id: string, by?: string) => settingRow(ADVENTURE.find((d) => d.id === id)!, v[id], by);
+      for (const id of ["shareMap", "shareWorld"]) {
+        const r = row(id);
+        assert.equal(r.tag, undefined, `${id}: not SOON`);
+        assert.equal(r.value, ALWAYS_ON, id);
+        assert.ok(!r.disabled && r.fixed, `${id}: readable, not adjustable`);
+        assert.match(r.help!, /Always on/, id);
+        assert.equal(row(id, "Ann").value, ALWAYS_ON, `${id} as a joiner sees it`);
+      }
+      assert.equal(row("warp").tag, "SOON", "a setting still to come is still SOON");
+      assert.ok(row("warp").disabled);
+      assert.equal(row("shareTanks").value, "On", "a real switch shows its value");
+      assert.ok(!row("shareTanks").fixed && !row("shareTanks").tag);
     },
   },
   {

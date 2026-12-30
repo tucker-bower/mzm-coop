@@ -19,6 +19,8 @@ export interface SettingDef {
   default: number;
   /** False until the milestone that builds it: shown, marked SOON, not editable. */
   live: boolean;
+  /** Always on: built in, not (yet) a switch. Shown as "Always on", not editable (#56). */
+  always?: boolean;
   /** Set by the Difficulty: shown only when it's Custom. */
   custom?: boolean;
 }
@@ -37,9 +39,9 @@ export const ADVENTURE: SettingDef[] = [
     help: "Suits, beams, bombs and boots one of you finds are both of yours." },
   { id: "shareTanks", page: "Co-op", label: "Share tanks", kind: toggle, default: 1, live: true,
     help: "A tank either of you takes raises both your maximums, and is gone from both worlds. Off: you each find your own." },
-  { id: "shareMap", page: "Co-op", label: "Share the map", kind: toggle, default: 1, live: false,
+  { id: "shareMap", page: "Co-op", label: "Share the map", kind: toggle, default: 1, live: true, always: true,
     help: "Rooms either of you explores show on both maps." },
-  { id: "shareWorld", page: "Co-op", label: "Share the world", kind: toggle, default: 1, live: false,
+  { id: "shareWorld", page: "Co-op", label: "Share the world", kind: toggle, default: 1, live: true, always: true,
     help: "Bosses beaten, hatches opened and events are the same in both games." },
   { id: "refillBoth", page: "Co-op", label: "Tanks refill", kind: { type: "choice", options: [
     { value: 0, label: "Finder" }, { value: 1, label: "Both" }] }, default: 0, live: true,
