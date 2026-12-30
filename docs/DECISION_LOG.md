@@ -335,3 +335,10 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
 - **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
+
+
+## D79: The mod's bookkeeping costs the game no time in boss fights (#66, `agent-default`, 2026-12-30)
+- **Decision:** Use D68's free-cycles window (`CoopFreeBegin`/`CoopFreeEnd`, `module/ext.h`) for the module's own per-frame work: finding and aiming each boss part's and enemy's AI, presence, comparing shared sprites, matching sounds, and drawing the partner. The game's own code, the AIs included, is still charged in full.
+- **Options considered:** faster code only (a lookup table for the AIs, one Samus swap a frame): the copies and scans still cost something in rooms with no time to spare, and one swap a frame would show the game's other code the wrong Samus.
+- **Why:** measured at Deorem, the mod added 16-26% of a frame (while the boss aims at the partner, over two thirds of that was work repeated for each of its twenty parts), and the game had less than that to spare: about a third of frames lagged (Ridley's fight too). Now a frame or two in 900, against retail's none or one.
+- **Effect:** these fights run at the game's own speed, so faster than co-op players have seen them. To undo: make the two helpers do nothing.

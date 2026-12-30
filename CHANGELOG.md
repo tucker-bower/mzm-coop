@@ -7,6 +7,8 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 ## [Unreleased]
 
+- Boss fights no longer run in slow motion with two players (#66, D79): Deorem (both places) and Ridley lagged on 20-50% of frames for the module's per-part work, which is now in the emulator's free-cycles window. Test `boss_speed`.
+
 ## [0.6.0] - 2026-12-24
 
 Back up and restore every world (#43, D75):
