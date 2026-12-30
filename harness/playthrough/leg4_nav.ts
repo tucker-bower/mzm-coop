@@ -193,7 +193,12 @@ export class Nav {
   value(g: Game = this.g): number {
     const f = this.field;
     if (!f) return Infinity;
-    const p = samus(g), m = low(g) ? LOW : STAND, bx = Math.floor(p.x / 16), by = Math.floor((p.y - 1) / 16);
+    // (Up from a revive in a duct she stands a moment where only a crawl fits.)
+    const v = this.valueIn(g, low(g) ? LOW : STAND);
+    return v === Infinity && !low(g) && suitless(g) ? this.valueIn(g, LOW) + 1 : v;
+  }
+  private valueIn(g: Game, m: number): number {
+    const f = this.field!, p = samus(g), bx = Math.floor(p.x / 16), by = Math.floor((p.y - 1) / 16);
     let v = Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const c = f.at(bx + dx, by + dy, m);

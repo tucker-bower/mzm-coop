@@ -8,6 +8,8 @@ const SSPRITE_CHOZO_STATUE_PART = G.SSPRITE_CHOZO_BALL + 1; // the next in the g
 const PART_ARM = 0;
 /** ChozoStatuePartPose: an arm waiting to grab a ball for a hint. */
 const ARM_WAITS_FOR_HINT = 0x9;
+/** The same, for a refill. */
+const ARM_WAITS_TO_REFILL = 0x25;
 export const SPOSE_GRABBED = 32;
 
 export interface HintStatue {
@@ -35,6 +37,18 @@ export function hintStatue(g: Game, t: Terrain): HintStatue | null {
       if (t.solid(x, y)) cells.push({ x, y });
     }
     return { hand: { x: hx / 4, y: hy / 4 }, body: cells };
+  }
+  return null;
+}
+
+/** Where a ball must rest (still) for a used statue to refill energy and ammo, or null: the arm of a
+ *  statue whose item or hint was taken waits for it. */
+export function refillHand(g: Game): { x: number; y: number } | null {
+  for (let s = 0; s < G.SPRITE_SLOTS; s++) {
+    const a = G.gSpriteData + s * G.SPRITE_SIZE;
+    if (!(g.read16(a + G.SP_STATUS) & 1) || !(g.read8(a + G.SP_PROPERTIES) & G.SP_PROPS_SECONDARY)) continue;
+    if (g.read8(a + G.SP_ID) !== SSPRITE_CHOZO_STATUE_PART || g.read8(a + G.SP_ROOM_SLOT) !== PART_ARM || g.read8(a + G.SP_POSE) !== ARM_WAITS_TO_REFILL) continue;
+    return { x: (g.read16(a + G.SP_X) + ((g.read16(a + G.SP_STATUS) & 0x40) ? 56 : -56)) / 4, y: (g.read16(a + G.SP_Y) - 17) / 4 };
   }
   return null;
 }

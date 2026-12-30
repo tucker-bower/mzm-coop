@@ -3,6 +3,7 @@
 // Set-up: the Zebetites already destroyed, both by the room's door. Then buttons only.
 //   node harness/playthrough/repro_mbshut.ts          B goes in, then A tries for 2400 frames
 //   node harness/playthrough/repro_mbshut.ts first    control: B waits outside, A goes in the same way
+//   node harness/playthrough/repro_mbshut.ts auth     A (the authority) goes in first, then B tries
 //   node harness/playthrough/repro_mbshut.ts map      B goes in and stands on her block, then A tries L on the map
 import { startAt, EV, G, K, playing, samus, energy } from "./leg3_kit.ts";
 import { Gunner } from "./leg3_mb.ts";
@@ -13,6 +14,15 @@ const leg = await startAt("repro_mbshut", 4, 4, 3, [EV.ZEB1, EV.ZEB1 + 1, EV.ZEB
 const inside = (g: Game) => samus(g).x < 300;
 const tunnel = (g: Game) => [18, 19, 20, 21].map((x) => (terrain(g).solid(x, 11) ? "#" : ".")).join("");
 const say = (t: string) => console.log(`${t}: tunnel (cols 18-21, row 11) A ${tunnel(leg.A)} B ${tunnel(leg.B)}; A ${samus(leg.A).x | 0},${samus(leg.A).y | 0} e${energy(leg.A)}, B ${samus(leg.B).x | 0},${samus(leg.B).y | 0} e${energy(leg.B)}`);
+console.log(`roles: A ${leg.p.a.enemies.role} B ${leg.p.b.enemies.role} (authority ${G.COOP_ROLE_AUTHORITY})`);
+if (mode === "auth") {
+  const x = new Gunner(leg.A, 17), y = new Gunner(leg.B, 22);
+  if (!leg.until(() => inside(leg.A), 3000, () => [x.keys(), y.keys()])) { say("A never got in"); process.exit(2); }
+  leg.run(30, 0, 0); say("A is in"); y.goal = 14;
+  const t0 = leg.frame, got = leg.until(() => inside(leg.B), 2400, () => [x.keys(), y.keys()]);
+  say(got ? `B GOT IN after ${leg.frame - t0} frames` : `B SHUT OUT for ${leg.frame - t0} frames`);
+  process.exit(got ? 0 : 1);
+}
 const a = new Gunner(leg.A, 22), b = new Gunner(leg.B, mode === "first" ? 22 : 17);
 say("start");
 if (mode !== "first" && !leg.until(() => inside(leg.B), 3000, () => [a.keys(), b.keys()])) { say("B never got in"); process.exit(2); }

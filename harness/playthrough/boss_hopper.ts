@@ -13,11 +13,16 @@ export class Hopper {
     if (AIR.has(spose(g))) return -1;
     return this.plats.findIndex((p) => Math.abs(me.y - p.y) < 6 && me.x > p.x0 - 9 && me.x < p.x1 + 9);
   }
+  /** Hanging on a ledge: A toward it pulls her up (Up only aims). */
+  climb(g: Game): number {
+    this.t++;
+    return (g.read8(G.gSamusData + 14) & (K.Left | K.Right)) | (this.t % 12 < 3 ? K.A : 0);
+  }
   /** Keys toward platform `goal`; null once standing on it within `slack` of `x` (default its middle). */
   go(g: Game, goal: number, x = mid(this.plats[goal]), slack = 5): number | null {
     this.t++;
     const me = pos(g), p = spose(g), at = this.on(g);
-    if (p === HANGING) return this.t % 12 < 6 ? K.Up | K.A : 0;
+    if (p >= HANGING && p <= 28) return this.climb(g);
     if (MORPHS.has(p)) return this.t % 10 < 4 ? K.Up : 0;
     if (AIR.has(p)) {
       const T = this.to ?? this.plats[goal], tx = this.plats.indexOf(T) === goal ? Math.max(T.x0 + 2, Math.min(T.x1 - 2, x)) : mid(T);
@@ -36,7 +41,7 @@ export class Hopper {
       const edge = dir < 0 ? me.x - here.x0 : here.x1 - me.x;
       const gap = dir < 0 ? here.x0 - next.x1 : next.x0 - here.x1;
       if (edge > 6) return key; // up to the edge
-      this.hold = gap <= 34 ? 9 : 18;
+      this.hold = gap <= 34 ? 9 : gap <= 70 ? 11 : 18;
       return key | K.A;
     }
     // Fallen: back up to the nearest platform toward the goal (or any).

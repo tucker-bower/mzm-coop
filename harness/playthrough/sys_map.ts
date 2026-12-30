@@ -25,8 +25,6 @@ function oam(g: Game): Obj[] {
 }
 const theirs = (g: Game) => oam(g).find((s) => s.slot === G.MAP_ICON_SLOT && s.palette === G.MAP_PARTNER_PALETTE);
 const yours = (g: Game) => oam(g).find((s) => s.slot !== G.MAP_ICON_SLOT && [0, 2, 4].includes(s.tile - G.MAP_ICON_TILE) && s.palette === G.MAP_ICON_PALETTE);
-/** The map area being shown (the pause screen's; Select changes it). */
-const shownArea = (g: Game) => g.read8(G.gNonGameplayRam + 0x0); // logged only, not asserted
 
 const results: string[] = [];
 const fail = (s: string) => { results.push("FAIL " + s); log("FAIL " + s); };
@@ -93,23 +91,26 @@ for (const [ai, bi] of [[0, 1], [2, 3], [5, 6], [6, 4]] as const) {
   const o = observe(w);
   if (o.seen.length) fail(`${w.label}: B drawn on A's own area's map (${AREA[ai]}) at ${o.seen[0]}`);
   else ok(`${w.label}: not on ${AREA[ai]}'s map`);
-  // Select through the other areas' maps.
-  const clip = new Clip(1200);
-  w.clipA = clip;
-  const notes: string[] = [];
+  // Select through the other areas' maps: their icon blinks on their area's, and on no other.
+  // (Which map is which: the sheet.)
+  const clip = new Clip(1600), shown: { n: number; at?: number[] }[] = [];
   for (let k = 0; k < 7; k++) {
     w.step(Key.Select);
+    w.clipA = clip;
     w.run(50);
-    const o2 = observe(w);
-    notes.push(`${k}:${o2.seen.length ? `shown@${o2.seen[0]}` : "-"}`);
+    const o2 = observe(w, clip);
+    shown.push({ n: o2.seen.length, at: o2.seen[0] });
   }
-  w.clipA = null;
-  clip.sheet(`sys_map_select_${ai}_${bi}`, 30);
-  log(`     Select through the areas' maps (B in ${AREA[bi]}): ${notes.join(" ")}`);
+  clip.sheet(`sys_map_select_${ai}_${bi}`, 48);
+  const on = shown.filter((s) => s.n > 0);
+  const line = shown.map((s, k) => `${k}:${s.n ? `${s.n}/140@${s.at}` : "-"}`).join(" ");
+  if (on.length !== 1) fail(`${w.label}: B shown on ${on.length} of the 7 maps Select goes through, want 1: ${line}`);
+  else if (on[0].n > 130) fail(`${w.label}: B's icon doesn't blink: ${line}`);
+  else ok(`${w.label}: B blinks on one map only: ${line}`);
   closeMap(w);
 }
 log("\n== summary");
 for (const r of results) log(r);
 log(`watch failures: ${w.failures.length}`);
 for (const f of w.failures) log(`  ${f.key}: ${f.what}`);
-process.exit(0);
+process.exit(results.some((r) => r.startsWith("FAIL")) || w.failures.length ? 1 : 0);

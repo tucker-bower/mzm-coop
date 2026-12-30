@@ -3,7 +3,7 @@ import { G, Key, playing, sprites, type Game } from "../lib.ts";
 import { Leg, gearOf, hasEvent, roomKey, samus } from "./leg.ts";
 import { deoremBot } from "./boss_deorem.ts";
 import { pointGoal } from "./pilot.ts";
-import { mustGo, rooms, settle, take } from "./leg1_kit.ts";
+import { mustGo, refill, rooms, saveBoth, settle, shootTunnel, take, to } from "./leg1_kit.ts";
 
 export interface Segment { name: string; what: string; play: (l: Leg) => void | Promise<void> }
 
@@ -21,8 +21,8 @@ function deorem(l: Leg, second = false): void {
   const by = (g: Game) => Math.abs(samus(g).x - midX - side * 64) < 40 && samus(g).y > 130;
   l.pa.setGoal(pointGoal(midX + side * 80, 160, 12, "beside Deorem too"));
   mustGo(l, l.until(() => by(l.A) && l.pa.reached, 60 * 60, () => [l.pa.keys(), l.pb.hold()]), "both beside Deorem");
-  const to = (g: Game, x: number) => ((x - samus(g).x) * side < -2 ? (side > 0 ? Key.Left : Key.Right) : 0);
-  l.until(() => !!eye(), 60 * 15, () => [to(l.A, midX + side * 24), Math.abs(samus(l.A).x - midX) < 60 ? to(l.B, midX) : 0]);
+  const step = (g: Game, x: number) => ((x - samus(g).x) * side < -2 ? (side > 0 ? Key.Left : Key.Right) : 0);
+  l.until(() => !!eye(), 60 * 15, () => [step(l.A, midX + side * 24), Math.abs(samus(l.A).x - midX) < 60 ? step(l.B, midX) : 0]);
   mustGo(l, !!eye(), "Deorem came out");
   l.clip("deorem", "a", 400);
   // Beaten, or gone: 15 s after the first hit it leaves, and waits at 0:19 (the retail game's rule).
@@ -46,15 +46,24 @@ export const SEGMENTS: Segment[] = [
     // Beaten, it drops the Charge Beam (B takes it); gone, they meet it again at 0:19.
     if (hasEvent(l.A, G.EVENT_DEOREM_SECOND)) take(l, "Charge Beam", "b", [21, 9]);
   } },
-  { name: "long", what: "back up 0:7 and 0:3 to the Long Beam (B)", play: (l) => {
-    rooms(l, [7, 6, 3, 4, 5]);
+  { name: "long", what: "back up 0:7 and 0:3 to the Long Beam (B)", play: async (l) => {
+    rooms(l, [7, 34]);
+    await saveBoth(l, 160, "b");
+    rooms(l, [7, 6, 3, 4]);
+    // The left half is behind a low tunnel closed by shot blocks.
+    for (const who of ["a", "b"] as const) { to(l, who, 534, 144, 6); shootTunnel(l, who, -1, 150); }
+    rooms(l, [5]);
     take(l, "Long Beam", "b");
+    refill(l, "a");
+    refill(l, "b");
   } },
   { name: "bombs", what: "the red door in 0:7, Deorem again at 0:19, the Bombs (A)", play: (l) => {
     rooms(l, [4, 3, 6, 7, 13, 14, 15, 16, 19]);
     if (!hasEvent(l.A, G.EVENT_DEOREM_SECOND)) { deorem(l, true); settle(l); }
     rooms(l, [20, 31, 24, 25], "b");
     take(l, "Bombs", "a");
+    refill(l, "b");
+    refill(l, "a");
   } },
 ];
 
