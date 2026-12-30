@@ -13,7 +13,7 @@ export interface L2Field {
   breaks(x: number, y: number, m: number): string | null;
 }
 
-export function leg2Field(t: Terrain, ab: Can, goal: { x: number; y: number }[], avoid?: (x: number, y: number) => boolean): L2Field {
+export function leg2Field(t: Terrain, ab: Can, goal: { x: number; y: number; m?: number }[], avoid?: (x: number, y: number) => boolean): L2Field {
   const W = t.w, H = t.h, n = W * H, id = (x: number, y: number, m: number) => (m * H + y) * W + x;
   const goals = new Set(goal.map((c) => c.y * W + c.x));
   const block = new Float64Array(n * 2), why: (string | null)[] = new Array(n).fill(null);
@@ -87,7 +87,7 @@ export function leg2Field(t: Terrain, ab: Can, goal: { x: number; y: number }[],
     }
     return top;
   };
-  for (const c of goal) for (const m of [0, 1]) if (c.x >= 0 && c.y >= 0 && c.x < W && c.y < H) { const i = id(c.x, c.y, m); dist[i] = 0; push(i, 0); }
+  for (const c of goal) for (const m of c.m === undefined ? [0, 1] : [c.m]) if (c.x >= 0 && c.y >= 0 && c.x < W && c.y < H) { const i = id(c.x, c.y, m); dist[i] = 0; push(i, 0); }
   const done = new Uint8Array(n * 2);
   while (hi.length) {
     const i = pop();

@@ -39,7 +39,7 @@ export function can(g: Game): Can {
 export interface NavGoal {
   name: string;
   /** Blocks to reach (feet row). */
-  cells: (g: Game, t: Terrain) => { x: number; y: number }[];
+  cells: (g: Game, t: Terrain) => { x: number; y: number; m?: number }[];
   reached: (g: Game) => boolean;
   /** A lift to ride: hold this on it. */
   lift?: number;
@@ -83,10 +83,10 @@ export function door(g: Game, id: number, extra: Partial<NavGoal> = {}): NavGoal
     reached: (gg) => (key(gg) !== from || (lift && pose(gg) === G.SPOSE_USING_AN_ELEVATOR)), ...extra,
   };
 }
-/** To a block (feet row), within a block. */
+/** To stand on a block (feet row), or one to the side. */
 export function spot(bx: number, by: number, extra: Partial<NavGoal> = {}): NavGoal {
   return { name: `spot${bx},${by}`, cells: () => [{ x: bx, y: by, m: STAND }],
-    reached: (g) => { const p = samus(g); return Math.floor(p.x / 16) === bx && Math.floor((p.y - 1) / 16) === by && onGround(g) && !inBall(g); }, ...extra };
+    reached: (g) => { const p = samus(g); return Math.abs(p.x / 16 - bx - 0.5) < 1.5 && Math.floor((p.y - 1) / 16) === by && onGround(g) && !inBall(g); }, ...extra };
 }
 const gearKey = (g: Game) => { const E = G.gEquipment; return [G.EQ_MAX_ENERGY, G.EQ_MAX_MISSILES].map((o) => g.read16(E + o)).join() + "," + [G.EQ_MAX_SUPERS, G.EQ_MAX_PBS, G.EQ_BEAMS, G.EQ_SUIT].map((o) => g.read8(E + o)).join(); };
 /** Touch the item at a block: done when the equipment changes. */

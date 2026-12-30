@@ -492,7 +492,7 @@ export async function runBoss(s: BossSpec, seed = 1): Promise<BossResult> {
     if (dierHost && dieAt >= 0 && revivedAt < 0 && s.mini && dierHost.revive.stats.revived > rev0) { revivedAt = t; log(`${s.dier!.toUpperCase()} revived ${t - dieAt} f after dying, mid-fight (mini-boss) in ${room(dierHost.game)} at ${pos(dierHost.game).x},${pos(dierHost.game).y}`); }
     if (dierHost && dieAt >= 0 && !s.mini && wonAt < 0 && !s.beaten(dierHost === p.a ? B : A) && s.present(dierHost === p.a ? B : A) && dierHost.revive.stats.revived > rev0) { holdOk = false; w.fail("revive-early", `${s.dier} revived while the boss lived`); }
     const other = s.dier === "a" ? B : A;
-    if (dying(other) && !(s.dier && dieAt >= 0 && other === p[s.dier].game)) { if (!(dierHost && other === dierHost.game)) { log(`the survivor died too at t${t}: game over`); break; } }
+    if (dying(other) && !(s.dier && dieAt >= 0 && other === p[s.dier].game)) { if (!(dierHost && other === dierHost.game)) { log(`the survivor died too at t${t}: game over`); res.left = "both died"; w.fail("both-down", `both down at t${t}`); break; } }
     if (t % 30 === 0) {
       const sum = sprites(A).concat(sprites(B)).reduce((n, x) => n + x.health * (x.id + 1), 0);
       if (sum !== hpSum) { hpSum = sum; hpAt = t; }
@@ -509,6 +509,13 @@ export async function runBoss(s: BossSpec, seed = 1): Promise<BossResult> {
   log(lag.report());
   res.won = wonAt >= 0;
   if (!res.won) w.fail("won", `not beaten: A ${s.beaten(A)} B ${s.beaten(B)}`);
+  if (!res.won && (res.left === "both died" || dying(A) || dying(B))) {
+    // Nothing left to check: stop here.
+    clip.save(`boss_${slug(s.name)}_tail`);
+    res.fails = w.fails; res.frames = c.frame;
+    p.done();
+    return res;
+  }
   // After: cutscenes, the revive.
   const killFrame = sheet.frames.length;
   for (let t = 0; t < 60 * 30; t++) {

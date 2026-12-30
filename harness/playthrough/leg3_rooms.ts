@@ -3,9 +3,10 @@
 // Workaround for #64/#65 (hits on a frozen Metroid aren't shared; only the player whose own game
 // kills the last one gets the doors released): both fire at every Metroid. A player still
 // locked in goes to the partner from the map, once the partner is through the door.
-import { G, K, playing, samus, roomKey, hasEvent, locked, metroids, energy, missiles, supers, pose, grabbed } from "./leg3_kit.ts";
+import { G, K, playing, samus, roomKey, hasEvent, locked, metroids, energy, missiles, supers, pose, grabbed, cam } from "./leg3_kit.ts";
 import { Hunter } from "./leg3_hunter.ts";
 import { Walker, WAYS } from "./leg3_walk.ts";
+import { bankObjects } from "../ext.ts";
 import { doorTo } from "./pilot.ts";
 import { OUTDIR, type Leg } from "./leg.ts";
 import { writePng, type Game } from "../lib.ts";
@@ -44,6 +45,10 @@ export function cross(leg: Leg, to: number, event: number | null, seed = 1, max 
     const ks = [key(0), key(1)];
     leg.step(ks[0], ks[1]);
     if (process.env.SHOT && leg.frame >= +process.env.SHOT && leg.frame < +process.env.SHOT + 48 && leg.frame % 4 === 0) shots.push(leg.A.video().slice(), leg.B.video().slice());
+    if (process.env.OBJ && leg.frame >= +process.env.OBJ && leg.frame < +process.env.OBJ + 90 && leg.frame % 3 === 0) {
+      const c = cam(leg.A), b = samus(leg.B), pr = leg.p.a.partnerPresence as unknown as Record<string, unknown> | null, n = leg.p.a.mailbox.partnerOamCount;
+      console.log(`OBJ ${leg.frame} B at screen ${(b.x - c.x) | 0},${(b.y - c.y) | 0} pose ${pose(leg.B)}; ${n} objects ${bankObjects(leg.A).slice(0, n).map((o) => `${o[1] & 511},${o[0] & 255}`).join(" ")} ${pr ? Object.keys(pr).slice(0, 0) : "no presence"}`);
+    }
     if (process.env.T && leg.frame - start > +process.env.T && leg.frame - start < +process.env.T + 160 && leg.frame % 4 === 0) console.log(leg.frame, gs.map((g, i) => `${"AB"[i]} ${samus(g).x | 0},${samus(g).y | 0} p${pose(g)} k${ks[i].toString(16)} grab${grabbed(g)} ${metroids(g).filter((m) => Math.abs(m.py - samus(g).y) < 60).map((m) => `${m.px | 0},${m.py | 0} p${m.pose.toString(16)} f${m.frozen}`)}`).join(" | "));
     done = gs.every((g) => roomKey(g) === next && playing(g));
     if (process.env.V && (leg.frame - start) % 600 === 0) leg.note(`  A w${walk[0].i} ${say(leg.A)} | B w${walk[1].i} ${say(leg.B)}`);

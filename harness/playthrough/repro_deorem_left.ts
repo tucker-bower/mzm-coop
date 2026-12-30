@@ -1,8 +1,9 @@
-// Repro: Deorem LEAVES 0:12 (its 15 s run out) while the partner is down. The partner gets up with
-// event 25 (Deorem met at its first place) unset, so their game spawns it again; the survivor
-// walking under it starts that copy, its walls go solid in both games, and the copy is then dropped
-// by the sync: both are shut between invisible walls (columns 13 and 26) for good.
-// Buttons only (boss_deorem.ts's fight, B with 12 energy). Control: B alive (`nodie`): events agree.
+// Repro: when Deorem LEAVES 0:12 (its 15 s run out), only the authority's file learns it (event 25).
+// The guest's game never sets it, whether the guest was fighting (`nodie`) or down (default), so
+// it spawns Deorem there again. With the guest down and getting up in the room, the survivor
+// walking under that stale copy starts it: its walls go solid in both games, the sync then drops
+// the copy, and both are shut between invisible walls (columns 13 and 26) for good.
+// Buttons only (boss_deorem.ts's fight). The authority's game is the control: it sets the event.
 //   node harness/playthrough/repro_deorem_left.ts [nodie]
 import { runBoss, sprites, pos, terrain, event, playing, room } from "./boss_ai.ts";
 import { deorem } from "./boss_deorem.ts";

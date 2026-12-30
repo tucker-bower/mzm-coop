@@ -136,12 +136,13 @@ export class Run4 {
     const e0 = this.games().map(energy), j0 = joint();
     if (!L.until(() => alarm(g) === 0, 1200)) L.note("the alarm never ended");
     if (!this.solo(i, pointGoal(at.x * 16, (at.y - 1) * 16, 3, "platform"))) { L.note(`${"AB"[i]} couldn't get to the platform`); return false; }
-    if (!L.until(() => !!cursor(), 900)) { L.note(`no save prompt (samus ${JSON.stringify(samus(g))}, platform ${at.x},${at.y})`); return false; }
+    // The platform fills her energy, says so in a banner (A), then asks.
+    if (!L.until(() => !!cursor(), 900, () => [this.na.hold(), this.nb.hold()])) { L.note(`no save prompt (samus ${JSON.stringify(samus(g))}, platform ${at.x},${at.y})`); return false; }
     this.run(40);
     L.clip(`save_${roomNo(g)}`, "a", 300); L.clip(`save_${roomNo(g)}`, "b", 300);
     this.run(3, i ? 0 : Key.A, i ? Key.A : 0);
     const ok = L.until(() => joint() > j0 && !cursor(), 400);
-    this.run(240);
+    L.until(() => this.games().every((q) => onGround(q) && pose(q) !== G.SPOSE_SAVING_LOADING_GAME) && !sprites(g).some((s) => s.id === psprite("MESSAGE_BANNER")), 600, () => [this.na.hold(), this.nb.hold()]);
     L.note(`${"AB"[i]} saved in ${roomKey(g)}; the partner's file ${ok ? "too" : "NOT saved"}; energy ${e0} -> ${this.games().map(energy)}`);
     return ok;
   }
