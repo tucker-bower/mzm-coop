@@ -21,3 +21,4 @@ env.toml
 # committed: building it needs the ROM, which GitHub never has (D31).
 web/public/core/
 .wrangler/
+harness/playthrough/out/
