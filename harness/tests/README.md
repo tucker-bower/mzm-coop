@@ -18,6 +18,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `shots.ts`, `power_bomb.ts` | The partner's shots, effects and power bombs (D50, D53, D54) |
 | `sounds.ts` | Partner's sounds in your room, attenuated by distance, zero echo (#22, D71) |
 | `progress.ts` | Shared progression by real pickups (M2, D26) |
+| `own_tanks.ts` | Sharing off: each player's own tanks and upgrades (D79) |
 | `world.ts`, `blocks.ts` | The shared world and blocks (D43, D45) |
 | `map_partner.ts`, `go.ts` | The partner on the map; L to go to them (D40, D44) |
 | `save.ts`, `revive.ts` | Joint saves; falling, revives and the Game Over (D38, D39, D63) |

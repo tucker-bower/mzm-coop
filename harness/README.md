@@ -21,6 +21,7 @@ Headless tests in Node, real games at ~40× speed: `npm test` (tiers and flags i
 | `ext.ts` | Not a test: reading the extension bank |
 | `spriteset.ts` | Not a test: which sprite graphics slots a room's spriteset loads (finding crowded rooms) |
 | `tests/progress.ts` | Shared progression with real pickups: tanks, upgrades, late join, pause, sharing off |
+| `tests/own_tanks.ts` | Share tanks and Share upgrades off (#67): each takes their own by real pickups, in a shared room, arriving, hidden, and with the rule changed mid-game |
 | `tests/shots.ts` | The partner's shots, fired both ways, drawn exactly as their own game draws them; nothing from another room; drawn only; their effects too (D53) |
 | `tests/bosses.ts` | One boss (D36): hits from both, at the same moment, a kill by either killing it in both its own way, the guest's fight a frame behind; aggro switching; health and damage taken by Difficulty (D37) |
 | `tests/late_bosses.ts` | The bosses behind story events, each set in the file first (D42): Ridley, the Acid Worm and Deorem (both places) fought together as in `bosses.ts`; Deorem's health check with two players; a partner who comes back mid-fight gets the room's blocks |
