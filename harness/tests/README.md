@@ -23,6 +23,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `save.ts`, `revive.ts` | Joint saves; falling, revives and the Game Over (D38, D39, D63) |
 | `enemies.ts`, `more_enemies.ts`, `aim.ts` | Shared enemies, all kinds, going for the nearer Samus (M4, D29, D47, D57, D58, D64) |
 | `metroids.ts`, `locked_rooms.ts` | Metroids shared while frozen; rooms that lock until their enemies are dead unlock for both (D80) |
+| `metroid_hold.ts`, `on_screen.ts` | A Metroid's hold on either player and its end by their bombs; enemies that wait to be on screen, for either player (D81) |
 | `bosses.ts`, `late_bosses.ts`, `bosses_all.ts`, `together.ts`, `ruins_test.ts` | Bosses and scenes together, every boss beaten to completion (D35, D36, D42, D62, D70) |
 | `escape.ts` | Escapes together (D46) |
 | `zero_suit.ts` | Zero Suit section & Chozodia: shared alarm, revive, pending abilities, Ruins Test cutscenes, cross-suit warp guard, joint save (D69) |

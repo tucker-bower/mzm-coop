@@ -21,6 +21,8 @@ The C that runs inside the game, built with `make` by `build.sh` against the met
 | `save.c` | Joint saves (D39): a station save reported; the partner's saved here, at their place |
 | `revive.c` | Falling with a partner (D38): the death held at its end, the revive at the partner's place, boss kills shared; down in a boss fight, the game's Game Over screen until the partner wins (D63) |
 | `enemies.c` | Shared enemies: taking the authority's snapshot, reporting and applying hits, enemy health |
+| `latch.c` | A Metroid holding on to one of you (#73, D81): each game speaks for its own Samus, who is held, letting go, and the flag that slows her |
+| `on_screen.c` | Enemies that wait to be on screen: the partner's screen counts too (#74, D81) |
 | `locked_rooms.c` | Rooms that lock until their enemies are dead unlock once their event is set, whoever's game ran the last death (#65, D80) |
 | `escape.c` | Escapes together (D46): the partner's escape time and state (`COOP_CMD_ESCAPE`), and the gunship and escape ship held until both are aboard |
 | `broken_blocks.c` | Blocks that never reform (D45): the partner's put in this game's per-area lists the game's way (`COOP_CMD_BROKEN`), and out of the room Samus is in |
