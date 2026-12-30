@@ -363,3 +363,8 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Options considered:** faster code only (a lookup table for the AIs, one Samus swap a frame): the copies and scans still cost something in rooms with no time to spare, and one swap a frame would show the game's other code the wrong Samus.
 - **Why:** measured at Deorem, the mod added 16-26% of a frame (while the boss aims at the partner, over two thirds of that was work repeated for each of its twenty parts), and the game had less than that to spare: about a third of frames lagged (Ridley's fight too). Now a frame or two in 900, against retail's none or one.
 - **Effect:** these fights run at the game's own speed, so faster than co-op players have seen them. To undo: make the two helpers do nothing.
+
+## D80: The partner's icon keeps its own blink on another area's map (#68, `agent-default`, 2026-12-30)
+- **Decision:** with another area's map open, the partner's icon there shows 30 frames and hides 36, as on your own area's map, starting shown as the map changes. On your own area's map it's still opposite to yours.
+- **Options considered:** its own count in the same rhythm (chosen); always shown (reads as part of the map); running the game's stopped animation ourselves (writes the pause screen's data for the same look).
+- **Why:** the game doesn't run your icon's animation there, so timing theirs by it left it always on or always off.
