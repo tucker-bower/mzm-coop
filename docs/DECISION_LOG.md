@@ -357,3 +357,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Options considered:** always each game's own (chosen); only while *Share tanks* is off (a tank found before the rule was turned on would vanish from the partner's room without counting for them); the sender leaving tanks out (an older partner would still send them).
 - **Why:** the item list says who has a tank, so the room can't disagree with it. The same bug also put a taken tank back, to be taken twice.
 - **Unchanged:** turning *Share tanks* on mid-game shares earlier finds at the next link; until then they can still be found.
+
+## D79: The mod's bookkeeping costs the game no time in boss fights (#66, `agent-default`, 2026-12-30)
+- **Decision:** Use D68's free-cycles window (`CoopFreeBegin`/`CoopFreeEnd`, `module/ext.h`) for the module's own per-frame work: finding and aiming each boss part's and enemy's AI, presence, comparing shared sprites, matching sounds, and drawing the partner. The game's own code, the AIs included, is still charged in full.
+- **Options considered:** faster code only (a lookup table for the AIs, one Samus swap a frame): the copies and scans still cost something in rooms with no time to spare, and one swap a frame would show the game's other code the wrong Samus.
+- **Why:** measured at Deorem, the mod added 16-26% of a frame (while the boss aims at the partner, over two thirds of that was work repeated for each of its twenty parts), and the game had less than that to spare: about a third of frames lagged (Ridley's fight too). Now a frame or two in 900, against retail's none or one.
+- **Effect:** these fights run at the game's own speed, so faster than co-op players have seen them. To undo: make the two helpers do nothing.

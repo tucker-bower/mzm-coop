@@ -208,6 +208,7 @@ static void WritePresence(struct CoopLink* l) {
     struct CoopSamus* s = &l->self;
     u16 size;
 
+    CoopFreeBegin();
     s->valid = gMainGameMode == GM_INGAME && gSubGameMode1 == SUB_GAME_MODE_PLAYING; /* (not a Game Over's stage) */
     s->area = gCurrentArea;
     s->room = gCurrentRoom;
@@ -237,6 +238,7 @@ static void WritePresence(struct CoopLink* l) {
     s->suitMiscAct = gEquipment.suitMiscActivation;
     s->weapon = gSamusWeaponInfo;
     CoopCopy32(&s->screwSpeed, &gScrewSpeedAnimation, sizeof(s->screwSpeed));
+    CoopFreeEnd();
 }
 
 /* Chozodia stealth alarm (D69, #16): shared ship-wide while both players are in Chozodia.
@@ -324,14 +326,18 @@ void CoopVBlank(void) {
     if (gCoopLink.magic != COOP_MAGIC) {
         return;
     }
+    CoopFreeBegin();
     CoopSoundsCapture();
+    CoopFreeEnd();
     CoopSoundsPlay();
+    CoopFreeBegin();
     CoopRecolorSelf();
     CoopExtBegin();
     EXT16(COOP_EXT_HEADER + COOP_EXT_H_FADE) = 0; /* playing: the game's palettes as they are */
     CoopDrawPartner();
     CoopDrawPartnerShots();
     CoopExtEnd();
+    CoopFreeEnd();
 }
 
 /* Replaces VBlankCodeInGameLoad, the vblank callback through a door's fades: the partner is

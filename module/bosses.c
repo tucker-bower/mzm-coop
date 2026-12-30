@@ -17,6 +17,7 @@
  *   share of its health. Never mid-fight: the rows change only with no boss alive.
  */
 #include "module.h"
+#include "ext.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
@@ -235,12 +236,14 @@ void CoopBossAI(void) {
     u32 i, key = gCurrentSprite.spriteId | ((gCurrentSprite.properties & SP_SECONDARY_SPRITE) ? COOP_AI_SECONDARY : 0);
     u16 real = 0, view = 0;
 
+    CoopFreeBegin(); /* a boss of twenty parts comes through here twenty times a frame (#66) */
     for (i = 0; i < COOP_AI_HOOKS; i++) {
         if (gCoopAIHooked[i] == key) {
             ai = gCoopAIOriginal[i];
             break;
         }
     }
+    CoopFreeEnd();
     if (ai == 0) {
         return; /* can't happen: only these entries point here */
     }
@@ -264,11 +267,13 @@ void CoopBossAI(void) {
         IoUpdateDispcnt(FALSE, DCNT_BG2);
         return;
     }
+    CoopFreeBegin();
     eye = DeoremEye(key);
     if (eye != 0) {
         real = eye->health;
         eye->health = view = DeoremView(real);
     }
+    CoopFreeEnd();
     if (key == (SSPRITE_RUINS_TEST_SAMUS_REFLECTION_END | COOP_AI_SECONDARY)) {
         ReflectionBefore();
         RunAI(ai);
@@ -339,11 +344,13 @@ static void RunAI(void (*ai)(void)) {
     struct SamusPhysics physics;
     u16 energy;
 
+    CoopFreeBegin();
     if (st->rngFrom) {
         gSpriteRng = ARRAY_ACCESS(sSpriteRandomNumberTable, st->rngFrame8 + CoopCurrentSlot() + st->rngFrame16 / 16 +
                                                                gCurrentSprite.xPosition + gCurrentSprite.yPosition);
     }
     if (!st->aimAtPartner || !p->valid || p->area != gCurrentArea || p->room != gCurrentRoom) {
+        CoopFreeEnd();
         ai();
         return;
     }
@@ -352,11 +359,14 @@ static void RunAI(void (*ai)(void)) {
     energy = gEquipment.currentEnergy;
     gSamusData = p->data;
     gSamusPhysics = p->physics;
+    CoopFreeEnd();
     ai();
+    CoopFreeBegin();
     gSamusData = samus;
     gSamusPhysics = physics;
     gEquipment.currentEnergy = energy;
     st->aimed++;
+    CoopFreeEnd();
 }
 
 static void __attribute__((noinline)) RunPoseBossAI(void (*ai)(void)) {
@@ -367,13 +377,17 @@ static void __attribute__((noinline)) RunPoseBossAI(void (*ai)(void)) {
     boolu32 swap = st->aimAtPartner && p->valid && p->area == gCurrentArea && p->room == gCurrentRoom;
 
     if (swap) {
+        CoopFreeBegin();
         samusCopy = gSamusDataCopy;
         weapon = gSamusWeaponInfo;
+        CoopFreeEnd();
     }
     RunAI(ai);
     if (swap) {
+        CoopFreeBegin();
         gSamusDataCopy = samusCopy;
         gSamusWeaponInfo = weapon;
+        CoopFreeEnd();
     }
 }
 

@@ -14,6 +14,7 @@
  * while you were down stays dead when you get up in its room.
  */
 #include "module.h"
+#include "ext.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
@@ -74,7 +75,9 @@ static void ShareBossEvents(u32 theirs) {
     if (!gCoopLink.partner.valid && !(gCoopLink.partner.flags & COOP_SELF_DYING)) {
         return; /* no presence, or one from a partner out of play: their file may not be loaded */
     }
+    CoopFreeBegin();
     mine = CoopBossEvents();
+    CoopFreeEnd();
     theirs &= ~mine & ((1 << ARRAY_SIZE(sBossEvents)) - 1);
     if (theirs == 0 || (gSubGameMode1 == SUB_GAME_MODE_PLAYING && CoopBossHere())) {
         return;

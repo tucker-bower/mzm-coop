@@ -24,6 +24,7 @@ Each file exports `tests: Test[]`; `harness/run.ts` runs them (`npm test`, which
 | `save.ts`, `revive.ts` | Joint saves; falling, revives and the Game Over (D38, D39, D63) |
 | `enemies.ts`, `more_enemies.ts`, `aim.ts` | Shared enemies, all kinds, going for the nearer Samus (M4, D29, D47, D57, D58, D64) |
 | `bosses.ts`, `late_bosses.ts`, `bosses_all.ts`, `together.ts`, `ruins_test.ts` | Bosses and scenes together, every boss beaten to completion (D35, D36, D42, D62, D70) |
+| `boss_speed.ts` | No lag for the mod's work in the big fights: Ridley, the Acid Worm, both Deorems (#66, D79) |
 | `escape.ts` | Escapes together (D46) |
 | `zero_suit.ts` | Zero Suit section & Chozodia: shared alarm, revive, pending abilities, Ruins Test cutscenes, cross-suit warp guard, joint save (D69) |
 | `softlocks.ts` | Two-player soft-lock audit tests: elevator/tunnel L-warp guards, asymmetric Imago supers, simultaneous saves, dying-during-scene, revive-during-escape (#17) |

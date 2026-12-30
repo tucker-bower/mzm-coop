@@ -88,6 +88,18 @@
  * no time). Begin; queue copies and lists; Flush runs what's queued (so a feature can count
  * its objects); End publishes them for the next frame. Objects last one frame. */
 void CoopExtFastCode(void);
+
+/* The mod's own bookkeeping (looking things up, copying state in and out) costs the game no
+ * time between these: the core stops charging cycles (COOP_EXT_H_FREE). Never around the
+ * game's code that we wrap (an AI must cost what it costs), nor a DMA, and never nested: the
+ * first End ends it. */
+static inline void CoopFreeBegin(void) {
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FREE) = 1;
+}
+static inline void CoopFreeEnd(void) {
+    EXT16(COOP_EXT_HEADER + COOP_EXT_H_FREE) = 0;
+}
+
 void CoopExtBegin(void);
 void CoopExtCopy(const void* source, u32 bankOffset, u32 bytes);
 void CoopExtList(const void* list, s32 x, s32 y, u32 flags, u32 look);

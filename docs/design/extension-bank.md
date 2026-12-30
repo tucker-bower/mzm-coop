@@ -10,7 +10,7 @@ The GBA has 128 objects, 32 KB of sprite tiles and 16 sprite palettes, and a roo
 
 | Offset | What | Size |
 |---|---|---|
-| 0x00000 | Header: magic `CEXT`, version 4, control, object count, FRESH, RUN, REMAP, CLOCK, FAST window, FADE | 0x2A |
+| 0x00000 | Header: magic `CEXT`, version 5, control, object count, FRESH, RUN, REMAP, CLOCK, FAST window, FADE, FREE | 0x2E |
 | 0x01000 | 64 palettes of 16 colours | 2 KB |
 | 0x02000 | 256 objects: the GBA's attr0-2, then attr3 (tile bits 10-11, palette bits 4-5, FRONT, GAME) | 2 KB |
 | 0x02800 | 32 affine matrices (pa, pb, pc, pd) | 256 B |
@@ -33,6 +33,7 @@ The game fades a room in and out through a door by fading its palettes in RAM, w
 ## Speed
 
 - **The mod's code runs fast** (FAST_START, FAST_END; D51). The module names its code's cartridge window each frame, and the core fetches instructions there with no wait states, as from IWRAM; the game's own code keeps its cartridge timing. The game runs with the cartridge's prefetch off, so this halves the mod's cost or better: in Kraid's fight the guest's game lagged on a third of its frames for the mod's work, and now lags as little as the game alone (test `bosses`).
+- **The mod's bookkeeping is free** (FREE; D68, D79). Between a store of 1 and a store of 0 the core charges the game no cycles, up to 500,000. The module wraps its own work in `CoopFreeBegin`/`CoopFreeEnd` (`ext.h`): the partner's body, the snapshot, presence, drawing, and what goes round each boss part's and enemy's AI. Never the game's own code that we wrap (the AI itself), never a DMA, and never nested: the first End ends it. Without it the big fights ran in slow motion (#66; test `boss_speed`).
 - **A clock** (CLOCK): a store there latches the CPU's cycles so far, so the module can time its own code (a frame is 280,896 cycles).
 
 ## Everything else
