@@ -576,6 +576,8 @@ export async function runBoss(s: BossSpec, seed = 1): Promise<BossResult> {
   res.stays = inAgain.includes(-1) ? `couldn't re-enter (A ${room(A)} B ${room(B)})` : gone[0] && gone[1] ? "yes, in both" : `NO: A ${gone[0]} B ${gone[1]}`;
   if (!inAgain.includes(-1) && !(gone[0] && gone[1])) w.fail("stays", `boss back on re-entry: present A ${s.present(A)} B ${s.present(B)}, beaten A ${s.beaten(A)} B ${s.beaten(B)}`);
   log(`stays beaten: ${res.stays}`);
+  if (s.watchEvents?.length) log(`events at the end: ${s.watchEvents.map((e) => `${e}: A ${event(A, e)} B ${event(B, e)}`).join("; ")}`);
+  for (const e of s.watchEvents ?? []) if (event(A, e) !== event(B, e)) w.fail(`endevent${e}`, `at the end event ${e} is A ${event(A, e)} B ${event(B, e)}`);
   sheet.save(`boss_${slug(s.name)}_leave`, leaveAt);
   clip.save(`boss_${slug(s.name)}_tail`);
   res.fails = w.fails;

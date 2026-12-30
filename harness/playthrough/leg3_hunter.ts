@@ -37,6 +37,8 @@ export class Hunter {
   noMissiles = false;
   private sel = 0;
   private dropFor = 0;
+  private out = 0;
+  private outDir = 0;
   constructor(g: Game, seed: number) { this.g = g; this.r = rng(seed); }
 
   near(max = 220): Metroid[] {
@@ -62,26 +64,37 @@ export class Hunter {
       return 0;
     }
     this.ball = 0;
+    const armed = missiles(g) > 0 || supers(g) > 0;
+    const ms = armed ? this.near() : [];
+    if (inBall && !ms.length) return null; // bombing her way: not our business
     if (inBall) { this.stand++; return this.stand % 12 < 3 ? K.Up : 0; }
     this.stand = 0;
-    const ms = this.near();
     if (!ms.length) return this.pickUp();
     const me = samus(g), gunY = me.y - 24;
     // A frozen one first (missiles), else the nearest.
-    const fz = ms.filter((m) => m.frozen > 20);
+    const fz = ms.filter((m) => m.frozen > 0);
     const m = fz[0] ?? ms[0];
     const dx = m.px - me.x, dy = (m.py - 4) - gunY, ax = Math.abs(dx);
     const face = dx < 0 ? K.Left : K.Right;
     const grounded = g.read8(G.gSamusData + G.SD_STANDING) === G.STANDING_GROUND;
     let aim = -1;
-    if (Math.abs(dy) < 14) aim = 0;
+    if (Math.abs(dy) < 11) aim = 0;
     else if (dy < 0 && ax < 12) aim = K.Up;
-    else if (dy < 0 && Math.abs(ax + dy) < 16) aim = K.L;
-    else if (dy > 0 && Math.abs(ax - dy) < 16) aim = K.L | K.Down;
+    else if (dy < 0 && Math.abs(ax + dy) < 11) aim = K.L;
+    else if (dy > 0 && Math.abs(ax - dy) < 11) aim = K.L | K.Down;
     else if (dy > 0 && ax < 12 && !grounded) aim = K.Down;
     let k = 0;
-    const isF = m.frozen > 20;
+    // Refrozen well before it thaws: a thaw doubles its health (#64).
+    const isF = m.frozen > 50;
     if (isF && this.noMissiles) return 0;
+    // Right on top of her (or she's under a frozen one): step out to where she can shoot it.
+    if (ax < 16 && Math.abs(dy) < 20) { if (this.out <= 0) { this.outDir = this.wall(K.Right) || this.r() < 0.5 ? K.Left : K.Right; this.out = 24; } }
+    if (this.out > 0) { this.out--; return this.outDir | (this.out > 20 && grounded ? K.A : 0); }
+    const crouched = [4, 5, 6 /* SPOSE_CROUCHING.. (constants/samus.h) */].includes(pose(g));
+    const right0 = (g.read16(G.gSamusData + G.SD_LAST_WALL_MID_AIR + 2) & K.Right) !== 0;
+    if (m.frozen > 0 && Math.abs(dy) < 14) aim = 0;
+    // A frozen one just below her gun: crouch to it.
+    else if (m.frozen > 0 && grounded && dy >= 14 && dy < 30 && ax > 16 && !crouched) return right0 !== dx > 0 ? face : this.t % 8 < 2 ? K.Down : 0;
     if (aim >= 0) {
       k |= aim | (aim === K.Up || aim === K.Down ? 0 : face);
       // Holding the direction walks; only press it to turn, most frames.

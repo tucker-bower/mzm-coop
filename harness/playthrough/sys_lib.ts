@@ -380,3 +380,17 @@ export const PSPRITE = { MORPH_BALL: G.PSPRITE_MORPH_BALL, CHARGE_BEAM: 68, POWE
 export const POSE = { CROUCHING: 4, MORPHING: 16, MORPH_BALL: 17, ROLLING: 18, UNMORPHING: 19, USING_AN_ELEVATOR: 29, FACING_THE_FOREGROUND: 30 } as const;
 /** Frames the game holds Samus still (an item's banner); 16 bits. */
 export const heldStill = (g: Game) => g.read16(G.gPreventMovementTimer);
+/** Whether a block is solid to Samus by collision type (air and pass-through ones aren't); outside the room is. */
+export function isSolid(g: Game, x: number, y: number): boolean {
+  const T = G.gTilemapAndClipPointers, B = G.gBgPointersAndDimensions, w = g.read16(B + G.BG_CLIP_WIDTH);
+  if (x < 0 || y < 0 || x >= w || y >= g.read16(B + G.BG_CLIP_HEIGHT)) return true;
+  const clip = g.read16(g.read32(B + G.BG_CLIP_DECOMP) + (y * w + x) * 2);
+  return g.read8(g.read32(T + 4) + clip) !== 0;
+}
+/** Whether Samus, standing where she is, overlaps a solid block (blocks at her middle column). */
+export function inWall(g: Game): boolean {
+  const p = pos(g), bx = Math.floor(p.x / 16), low = [POSE.MORPH_BALL, POSE.ROLLING, 20].includes(poseOf(g) as 17);
+  return (low ? [4] : [4, 14, 26]).some((up) => isSolid(g, bx, Math.floor((p.y - up) / 16)));
+}
+/** The room's effect (the decompilation's RoomEffect: 1 water, 2 and 4 lava, 3 and 5 acid) and its surface, in pixels. */
+export const effectOf = (g: Game) => ({ kind: g.read8(G.gCurrentRoomEntry + 16), y: g.read16(G.gEffectYPosition) / 4 });

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { itemsOf } from "../lib.ts";
-import { G, Key, warp, playing, sprites, AREA, OUTDIR, gear, pos, room, worldDiff, world, watchedPair, logger, Clip, clipAt, placeAt, PSPRITE, POSE, type Watch } from "./sys_lib.ts";
+import { G, Key, warp, playing, sprites, AREA, OUTDIR, gear, pos, room, worldDiff, world, watchedPair, logger, Clip, clipAt, placeAt, PSPRITE, POSE, isSolid, type Watch } from "./sys_lib.ts";
 import type { Game } from "../lib.ts";
 
 const args = process.argv.slice(2);
@@ -45,14 +45,6 @@ const isTank = (c: number) => c >= G.CLIP_BEHAVIOR_ENERGY_TANK - 4 && c <= G.CLI
 const live = (g: Game, it: Item) => { const c = clipAt(g, it.x, it.y); return c >= G.CLIP_BEHAVIOR_ENERGY_TANK && c <= G.CLIP_BEHAVIOR_POWER_BOMB_TANK + 4; };
 const entries = (g: Game, it: Item) => itemsOf(g, it.area).filter((i) => i[0] === it.room && (it.kind === "U" ? i[1] === G.ITEM_TYPE_ABILITY : i[2] === it.x && i[3] === it.y)).length;
 const k2 = (side: Side, k: number): [number, number] => (side === "a" ? [k, 0] : [0, k]);
-/** Solid by collision type (air is type 0). */
-function isSolid(g: Game, x: number, y: number): boolean {
-  const T = G.gTilemapAndClipPointers, B = G.gBgPointersAndDimensions;
-  const w = g.read16(B + G.BG_CLIP_WIDTH);
-  if (x < 0 || y < 0 || x >= w || y >= g.read16(B + G.BG_CLIP_HEIGHT)) return true;
-  const clip = g.read16(g.read32(B + G.BG_CLIP_DECOMP) + (y * w + x) * 2);
-  return g.read8(g.read32(T + 4) + clip) !== 0;
-}
 
 /** Reveals a hidden tank with a real power bomb laid from the nearest standing spot. */
 function reveal(w: Watch, side: Side, it: Item): boolean {
@@ -143,7 +135,7 @@ const fresh = args.includes("fresh");
 const mine = items.map((it, n) => ({ it, n })).filter(({ it, n }) => (only.length ? only.includes(`${it.area}:${it.room}`) : n % part[1] === part[0]));
 for (const { it, n } of mine) {
   const by: Side = n % 2 ? "b" : "a", other: Side = by === "a" ? "b" : "a";
-  const together = sharing ? Math.floor(n / 2) % 3 !== 2 : true;
+  const together = sharing && !(it.area === 3 && it.room === 19) ? Math.floor(n / 2) % 3 !== 2 : true;
   const T = w.p[by].game, P = w.p[other].game;
   const label = `${AREA[it.area]} ${it.room} ${it.name}${it.hidden ? " (hidden)" : ""}${it.kind === "U" ? "" : ` @${it.x},${it.y}`}`;
   w.label = `item ${it.area}:${it.room} ${it.name}`;

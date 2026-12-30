@@ -71,7 +71,14 @@ export function buildField4(t: Terrain, targets: Cell[], o: FieldOpts): Field4 {
   const JL = o.suitless ? 0 : ab.space ? 5 : ab.hiJump ? 3 : 0; // the ball jumps with Hi-Jump
   const H1 = (x: number, y: number, m: number) => (fits(x, y, m) ? hag[m * S + y * W + x] : Infinity);
   const up = (x: number, y: number, m: number) => Math.min(H1(x, y, m), H1(x - 1, y, m), H1(x + 1, y, m)) <= (m === STAND ? J : JL);
+  /** Beside a wall (within three blocks) she can kick up higher than she jumps. */
+  const kick = (x: number, y: number, m: number) => {
+    if (m !== STAND || H1(x, y, m) > 16) return false;
+    for (let dx = -3; dx <= 3; dx++) if (dx && x + dx >= 0 && x + dx < W && pc[S + y * W + x + dx] === Infinity) return true;
+    return false;
+  };
   const air = (x: number, y: number, m: number) => {
+    if (kick(x, y, m)) return true;
     if (H1(x, y, m) <= (m === STAND ? J + 1 : JL + 1)) return true;
     if (m === LOW && o.suitless) return false;
     for (let dx = -5; dx <= 5; dx++) for (let dy = 0; dy <= 3; dy++) if (H1(x + dx, y + dy, m) === 0) return true;
@@ -124,11 +131,12 @@ export function buildField4(t: Terrain, targets: Cell[], o: FieldOpts): Field4 {
       if (floor(x, y) && fits(x + dx, y + 1, m) && floor(x + dx, y + 1) && (t.slope(x + dx, y + 1) || t.slope(x, y) || t.slope(x, y + 1))) relax(x + dx, y + 1, m, i, 1.2);
       // Off a ledge she hung from: up to two blocks above what the jump alone reaches.
       if (m === STAND && floor(x, y) && ab.grip) {
-        for (const k of [1, 2]) if (fits(x + dx, y + k, STAND) && fits(x + dx, y, LOW) && up(x + dx, y + k, STAND)) relax(x + dx, y + k, STAND, i, 3 + k);
+        for (const k of [1, 2]) if (fits(x + dx, y + k, STAND) && fits(x + dx, y, LOW) && (up(x + dx, y + k, STAND) || kick(x + dx, y + k, STAND))) relax(x + dx, y + k, STAND, i, 3 + k);
       }
     }
     relax(x, y - 1, m, i, 0.5); // falls in from above
     if (up(x, y, m)) relax(x, y + 1, m, i, 1.5); // rises in from below
+    else if (kick(x, y, m)) relax(x, y + 1, m, i, 3);
     if (fits(x, y, 1 - m) && (floor(x, y) || !o.suitless)) relax(x, y, 1 - m, i, 1.5);
   }
   return {

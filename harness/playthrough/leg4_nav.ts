@@ -139,6 +139,8 @@ export class Nav {
   private start = { area: -1, room: -1 };
   private field: Field4 | null = null;
   private fieldKey = "";
+  /** Blocks and hatches in the way on the path ahead: breaking one is progress. */
+  private inTheWay: { x: number; y: number }[] = [];
   private rnd: () => number;
   private dismissFor = 0;
 
@@ -182,6 +184,22 @@ export class Nav {
       .map((s) => ({ x: Math.floor(s.x), y0: Math.floor(s.y) - 4, y1: Math.floor(s.y) - 1 }));
     this.field = buildField4(t, this.goal!.cells(g, t), { ab, suitless: none, gates });
     this.fieldKey = key;
+  }
+
+  private lookAhead(): void {
+    const g = this.g, f = this.field!, p = samus(g), t = terrain(g);
+    this.inTheWay = [];
+    let c: { x: number; y: number; m: number } | null = { x: Math.floor(p.x / 16), y: Math.floor((p.y - 1) / 16), m: low(g) ? LOW : STAND };
+    if (f.at(c.x, c.y, c.m) === Infinity) c = [0, -1, 1].map((d) => ({ ...c!, x: c!.x + d })).find((q) => f.at(q.x, q.y, q.m) < Infinity) ?? null;
+    for (let i = 0; c && i < 14; i++, c = f.next(c.x, c.y, c.m)) for (const dy of c.m === STAND ? [0, 1] : [0]) {
+      const y: number = c.y - dy, x: number = c.x;
+      if (t.solid(x, y) && !t.slope(x, y) && !this.inTheWay.some((q) => q.x === x && q.y === y)) this.inTheWay.push({ x, y });
+    }
+  }
+  private broken(sim: Game): number {
+    if (!this.inTheWay.length) return 0;
+    const t = terrain(sim);
+    return this.inTheWay.filter((q) => !t.solid(q.x, q.y)).length;
   }
 
   /** This frame's keys for the real game. */
@@ -269,6 +287,7 @@ export class Nav {
     const g = this.g, sim = scratch!;
     this.plans++;
     const goal = this.goal!;
+    if (this.field) this.lookAhead();
     const root: Node = { state: g.saveState(), h: this.value(), g: 0, path: [] };
     const e0 = energy(g), al0 = alarm(g), from = { area: area(g), room: roomNo(g) };
     const wall = this.o.stealth ?? 4;
@@ -309,8 +328,8 @@ export class Nav {
         }
         if (goal.reached(sim, from)) { found = child; break; }
         child.state = sim.saveState();
-        child.h = this.value(sim) + Math.max(0, e0 - energy(sim)) * 0.06 + (alarm(sim) > al0 ? wall : 0);
-        const key = `${Math.round(p.x / 6)},${Math.round(p.y / 6)},${low(sim) ? 1 : 0},${pose(sim) === CROUCH ? 1 : 0},${onGround(sim) ? 1 : 0}`;
+        child.h = this.value(sim) - 2.5 * this.broken(sim) + Math.max(0, e0 - energy(sim)) * 0.06 + (alarm(sim) > al0 ? wall : 0);
+        const key = `${Math.round(p.x / 6)},${Math.round(p.y / 6)},${low(sim) ? 1 : 0},${pose(sim) === CROUCH ? 1 : 0},${onGround(sim) ? 1 : 0},${this.broken(sim)}`;
         const c = child.h + W * child.g, prev = seen.get(key);
         if (prev !== undefined && prev <= c + 0.05) continue;
         seen.set(key, c);

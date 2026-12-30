@@ -98,6 +98,7 @@ export type Pair = Awaited<ReturnType<typeof linkedPair>>;
 
 export class Leg {
   readonly name: string;
+  readonly seed: number;
   readonly p: Pair;
   readonly A: Game;
   readonly B: Game;
@@ -122,6 +123,7 @@ export class Leg {
 
   private constructor(name: string, p: Pair, seed: number) {
     this.name = name;
+    this.seed = seed;
     this.p = p;
     this.A = p.a.game;
     this.B = p.b.game;
@@ -195,6 +197,7 @@ export class Leg {
     while (this.reportedFailures < this.watch.failures.length) {
       const f = this.watch.failures[this.reportedFailures++];
       this.note(`INVARIANT ${f.check} [${f.who}] ${f.detail}`);
+      for (const w of ["a", "b"] as const) this.clip(`inv_${f.frame}_${f.check.replace(/\W/g, "_")}`, w, 60); // look at it
     }
   }
   private reportedFailures = 0;

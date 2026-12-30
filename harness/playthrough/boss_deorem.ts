@@ -27,26 +27,28 @@ export function deoremBot(g: Game, seed: number, midX: number, side: number) {
       const e = eye(g);
       if (!e || e.health === 0) return null;
       const open = vulnerable(g, e.slot);
-      if (hp >= 0 && e.health < hp) shut = 60;
+      if (hp >= 0 && e.health < hp) shut = 24;
       hp = e.health;
       if (shut > 0) shut--;
-      if (!open) { shut = 0; return null; }
+      if (!open) { return null; }
       // Only from below (the jaw covers its sides), so not while it's down.
-      return shut > 0 || e.y * 16 > 100 ? null : { x: e.x * 16, y: e.y * 16 + 5, r: 8 };
+      return shut > 0 || e.y * 16 > 84 || e.y * 16 < 30 ? null : { x: e.x * 16, y: e.y * 16 + 5, r: 8 };
     },
-    weapon: () => "missile", minX: midX - 76, maxX: midX + 76, near: 44, far: 100, gap: 16, lines: side ? ["up", "up45"] : ["up"],
+    weapon: () => "missile", minX: midX - 76, maxX: midX + 76, near: 44, far: 100, gap: 11, lines: ["up"],
     rest: (g) => { const e = eye(g); return e ? (e.x * 16 > midX ? e.x * 16 - 52 - side : e.x * 16 + 52 + side) : midX; },
     hazards: (g) => sprites(g).filter((x) => x.secondary && x.id === THORN).map((x) => ({ x: x.x * 16, y: x.y * 16 })),
   });
   return Object.assign(() => s.keys(), { s });
 }
-export function deorem(second: boolean, seed = 1, die = true): BossSpec {
+/** `half`: "Enemy health" at 50%, so the pair's Deorem has a lone one's three missiles of health. */
+export function deorem(second: boolean, seed = 1, die = true, half = false): BossSpec {
   const id = second ? G.PSPRITE_DEOREM_SECOND_LOCATION : G.PSPRITE_DEOREM_FIRST_LOCATION;
   let fa: (() => number) | null = null, fb: (() => number) | null = null;
   const midX = 20 * 16;
   return {
     name: second ? "Deorem 2nd" : "Deorem 1st", area: 0, ante: second ? 16 : 7, room: second ? 19 : 12,
     kit: second ? KITS.deorem2 : KITS.deorem1, watchEvents: [EV.DEOREM_FIRST, EV.DEOREM_SECOND, EV.DEOREM_KILLED],
+    rules: half ? { enemyHp: 50 } : undefined,
     dier: die ? "b" : undefined, dierEnergy: 12,
     fight: (c: Ctx) => {
       const A = c.p.a.game, B = c.p.b.game;
@@ -65,7 +67,7 @@ export function deorem(second: boolean, seed = 1, die = true): BossSpec {
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const which = process.argv[2] ?? "first", seed = Number(process.argv[3] ?? 1);
-  const r = await runBoss(deorem(which === "second", seed, process.argv[4] !== "nodie"));
+  const r = await runBoss(deorem(which === "second", seed, !process.argv.includes("nodie"), process.argv.includes("half")));
   console.log(table([r]));
   process.exit(r.fails.length ? 1 : 0);
 }

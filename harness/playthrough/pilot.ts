@@ -198,6 +198,7 @@ export class Pilot {
     this.field = null;
     this.track = [];
     this.first = [];
+    this.guide = null;
     this.start = { area: area(this.g), room: roomNo(this.g) };
   }
 
@@ -305,10 +306,12 @@ export class Pilot {
   private dismissFor = 0;
   /** The leg opened the pause screen itself (the map): leave it alone. */
   menuOwned = false;
+  /** Nothing on the screen waits for a button (no banner, no status screen). */
+  get free(): boolean { return this.g.read16(G.gMainGameMode) === G.GM_INGAME && this.g.read16(G.gPreventMovementTimer) === 0; }
   private dismiss(): number {
     const g = this.g;
     const mode = g.read16(G.gMainGameMode);
-    const banner = mode === G.GM_INGAME && g.read8(G.gPreventMovementTimer) > 0;
+    const banner = mode === G.GM_INGAME && g.read16(G.gPreventMovementTimer) > 0;
     if ((mode === G.GM_MAP_SCREEN && !this.menuOwned) || banner) {
       this.dismissFor++;
       this.queue = [];
@@ -329,6 +332,8 @@ export class Pilot {
   private hard = 0;
   /** Moves to try first (the partner's, through the same door). */
   first: Nav.Step[] = [];
+  /** A partner's way to the same goal: tried first, from the step that ends nearest to her. */
+  guide: (() => { x: number; y: number; steps: Nav.Step[] } | null) | null = null;
   /** The moves planned since the goal was set, for a partner to try. */
   track: Nav.Step[] = [];
 
@@ -344,6 +349,16 @@ export class Pilot {
       ? { name: "hand", cells: () => [{ x: Math.floor(sub.hand.x / 16), y: Math.floor((sub.hand.y - 1) / 16) }], reached: (gg) => pose(gg) === SPOSE_GRABBED }
       : door ?? { name: goal.name, cells: (gg, t) => goal.cells(gg, t), reached: (gg) => goal.reached(gg, start) || (goal.idle?.(gg) ?? false) };
     const budget = (this.o.budget ?? 40) * [250, 500, 1000, 1500][Math.min(3, this.hard)];
+    const gd = this.guide?.();
+    if (gd && gd.steps.length && !this.first.length) {
+      const p = samus(g), near = (q: { x: number; y: number }) => Math.abs(q.x - p.x) < 14 && Math.abs(q.y - p.y) < 6;
+      let from = near(gd) ? 0 : -1;
+      gd.steps.forEach((q, i) => { if (near(q)) from = i + 1; });
+      if (from >= 0) this.first = gd.steps.slice(from);
+    }
+    // Damage costs more than the search's own small price for it, and more still when she's low.
+    const e0 = energy(g);
+    nav.bias = (gg) => Math.max(0, e0 - energy(gg)) * (e0 < 50 ? 0.6 : 0.25);
     const p = Nav.plan(g, nav, { chunk: 24, budget: this.field && this.value() === Infinity ? 1500 : budget, noCache: true, seed: 1 + Math.floor(this.rnd() * 1e6), first: this.first.length ? this.first : undefined });
     this.first = [];
     if (!p.steps.length) {

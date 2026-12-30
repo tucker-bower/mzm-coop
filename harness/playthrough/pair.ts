@@ -1,5 +1,5 @@
 // Two Samuses moving together (pilot.ts drives each): a leader goes for the goal, the other
-// follows a few steps behind with a drifting gap, takes the same door after them, and the
+// follows a few steps behind with a drifting gap, takes the same door by the leader's own moves, and the
 // leader waits for a partner who falls behind or is still in the last room. Either can lead
 // (`lead: "b"` for B to take a pickup).
 import type { Game } from "../lib.ts";
@@ -40,7 +40,15 @@ export class Duo {
     const follow = dg.follow !== false;
     let followDoor: number | null = null;
     const where = () => ({ ...samus(L.g), room: roomKey(L.g) });
-    if (follow) F.setGoal(followGoal(where, this.gap));
+    // Through a door: the follower goes for the same door from the start, a moment behind, by the
+    // leader's own moves where they work for them too.
+    const begin = samus(L.g), same = follow && goal.door !== undefined && roomKey(F.g) === startRoom;
+    const delay = 15 + Math.floor(this.rnd() * 45);
+    if (same) {
+      followDoor = goal.door!;
+      F.setGoal(doorGoal(F.g, goal.door!));
+      F.guide = () => ({ ...begin, steps: L.track });
+    } else if (follow) F.setGoal(followGoal(where, this.gap));
     else F.setGoal(null);
     const max = dg.max ?? 60 * 300;
     let waitFrames = 0;
@@ -55,7 +63,7 @@ export class Duo {
         followDoor = goal.door;
         F.setGoal(doorGoal(F.g, goal.door));
       }
-      if (followDoor !== null && roomKey(F.g) === roomKey(L.g)) {
+      if (followDoor !== null && roomKey(F.g) === roomKey(L.g) && roomKey(F.g) !== startRoom) {
         followDoor = null;
         F.setGoal(followGoal(where, this.gap));
       }
@@ -64,7 +72,7 @@ export class Duo {
       const far = sameRoom && Math.hypot(samus(L.g).x - samus(F.g).x, samus(L.g).y - samus(F.g).y) > 150;
       const wait = follow && !L.reached && L.between && (far || (!sameRoom && roomKey(L.g) !== startRoom)) && waitFrames < 60 * 30;
       if (wait) waitFrames++; else if (!far && sameRoom) waitFrames = 0;
-      const kl = wait ? L.hold() : L.keys(), kf = F.keys();
+      const kl = wait ? L.hold() : L.keys(), kf = same && f < delay ? F.hold() : F.keys();
       frame(leadA ? kl : kf, leadA ? kf : kl);
       if (onFrame && onFrame()) return { ok: false, frames: f, stuck: null };
       if (L.reached && (!follow || roomKey(F.g) === roomKey(L.g) || !goal.roomOk)) return { ok: true, frames: f, stuck: null };

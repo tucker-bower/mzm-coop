@@ -56,6 +56,7 @@ export class Mover {
       }
       const p = N.plan(g, this.goal, { chunk: 30, seed: this.seed, first, budget: 30000 + 20000 * Math.min(3, this.fails) });
       this.plans++; this.simFrames += p.cached ? 0 : p.frames;
+      if (process.env.NAVLOG) console.log(`   ${this.name} ${roomKey(g)} ${this.goal.name} @${JSON.stringify(samus(g))} found ${p.found} h ${p.h0.toFixed(0)}->${p.h.toFixed(0)} sim ${p.cached ? "cached" : p.frames} nodes ${p.nodes} play ${p.steps.reduce((n, q) => n + q.keys.length, 0)} | ${p.steps.slice(-8).map((q) => q.name).join(" ")}`);
       this.q = p.steps; this.at = 0;
       if (!p.found && !(p.h0 - p.h >= 2)) { this.fails++; this.seed++; } else this.fails = 0;
       s = this.q[0];
@@ -106,6 +107,19 @@ export class Run {
     for (const e of list) { const [goal, o] = Array.isArray(e) ? e : [e, {}]; if (!this.go(goal, o)) return false; }
     return true;
   }
+}
+export interface Step { goal?: GoalOf; o?: GoOpts; door?: number; got?: Partial<Gear>; events?: number[]; run?: (r: Run) => boolean; name?: string }
+/** Both hold a direction (firing at what's ahead) until each is `done`: a Speed Booster run, through doors. */
+export function sprint(r: Run, dir: number, done: (g: Game) => boolean, max = 900, gap = 18): boolean {
+  const t0 = r.leg.frame;
+  let ok = false;
+  for (let i = 0; i < max && !ok; i++) {
+    const k = [r.leg.A, r.leg.B].map((g, w) => (done(g) || i < w * gap ? 0 : dir | (i % 6 === 0 ? K.B : 0)));
+    r.leg.step(k[0], k[1]);
+    ok = [r.leg.A, r.leg.B].every((g) => done(g) && playing(g));
+  }
+  r.leg.note(`sprint: ${ok ? "ok" : "FAILED"} ${r.leg.frame - t0} f, A ${roomKey(r.leg.A)} ${JSON.stringify(samus(r.leg.A))} B ${roomKey(r.leg.B)} ${JSON.stringify(samus(r.leg.B))}`);
+  return ok;
 }
 /** Story events a normal run has just after Kraid, by constants/event.h's order. */
 export const AFTER_KRAID = [3, 8, 9, 10, 16, 20, 25, 26, 27, 28, 29, 30, 32, 46];

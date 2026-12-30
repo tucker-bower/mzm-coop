@@ -1,47 +1,54 @@
-// Leg 3's Metroid rooms: both players sweep a room, freeze and missile what wakes, and leave by
-// the next door. Buttons only. Workaround for #64 (hits on a frozen Metroid aren't shared, and
-// only the player who kills the last one gets the doors released): both fire at every Metroid,
-// and a player is "clear" when their own game's doors are released.
-import { K, playing, samus, roomKey, hasEvent, locked, metroids, energy, missiles, supers, type Metroid } from "./leg3_kit.ts";
+// Leg 3's rooms: both players sweep one by its waypoints (leg3_walk.ts), freeze and missile the
+// Metroids that wake (leg3_hunter.ts), and leave by the next door. Buttons only.
+// Workaround for #64/#65 (hits on a frozen Metroid aren't shared; only the player whose own game
+// kills the last one gets the doors released): both fire at every Metroid. A player still
+// locked in goes to the partner from the map, once the partner is through the door.
+import { G, K, playing, samus, roomKey, hasEvent, locked, metroids, energy, missiles, supers, pose, grabbed } from "./leg3_kit.ts";
 import { Hunter } from "./leg3_hunter.ts";
-import { Pilot, doorGoal, doorTo, pointGoal } from "./pilot.ts";
+import { Walker, WAYS } from "./leg3_walk.ts";
+import { doorTo } from "./pilot.ts";
 import type { Leg } from "./leg.ts";
 import type { Game } from "../lib.ts";
 
-/** Clears the Metroid room both are in. Returns whether both games' doors are released. */
-export function clearRoom(leg: Leg, event: number, seed: number, max = 60 * 150): boolean {
-  const hs = [new Hunter(leg.A, seed), new Hunter(leg.B, seed + 50)];
-  const ps = [leg.pa, leg.pb], gs = [leg.A, leg.B];
-  const clear = (g: Game) => hasEvent(g, event) && !locked(g);
-  const goalOf = ["", ""];
-  const start = leg.frame;
-  const key = (i: number): number => {
-    const g = gs[i], p: Pilot = ps[i];
-    if (!playing(g)) return p.hold();
-    const k = hs[i].keys();
-    if (k !== null) { if (goalOf[i]) { p.setGoal(null); goalOf[i] = ""; } return k; }
-    // Nothing awake in view: go and wake the nearest one left.
-    const me = samus(g);
-    const m = metroids(g).sort((a: Metroid, b: Metroid) => Math.hypot(a.px - me.x, a.py - me.y) - Math.hypot(b.px - me.x, b.py - me.y))[0];
-    if (!m) return p.hold();
-    const want = `${m.slot}`;
-    if (goalOf[i] !== want || p.reached) { goalOf[i] = want; p.setGoal(pointGoal(m.px, m.py + 32, 70, `metroid${m.slot}`)); }
-    return p.keys();
-  };
-  while (leg.frame - start < max && !(clear(leg.A) && clear(leg.B))) {
-    leg.step(key(0), key(1));
-    if ((leg.frame - start) % 900 === 0) leg.note(`  ${gs.map((g, i) => `${"AB"[i]} ${samus(g).x | 0},${samus(g).y | 0} e${energy(g)} m${missiles(g)} s${supers(g)} left ${metroids(g).map((m) => `${m.px | 0},${m.py | 0}:hp${m.health}${m.frozen ? "F" : ""}`).join(" ") || "none"}`).join(" | ")}`);
-  }
-  const ok = clear(leg.A) && clear(leg.B);
-  leg.note(`${roomKey(leg.A)} ${ok ? "cleared" : "NOT CLEARED"} in ${leg.frame - start} f; latches A ${hs[0].latches} B ${hs[1].latches}; missiles A ${hs[0].stats.missiles} B ${hs[1].stats.missiles}; doors A ${locked(leg.A) ? "locked" : "open"} B ${locked(leg.B) ? "locked" : "open"}`);
-  for (const p of ps) p.setGoal(null);
-  return ok;
-}
+const say = (g: Game) => `${roomKey(g)} ${samus(g).x | 0},${samus(g).y | 0} e${energy(g)} m${missiles(g)} s${supers(g)} left ${metroids(g).map((m) => `${m.px | 0},${m.py | 0}:hp${m.health}${m.frozen ? "F" : ""}`).join(" ") || "none"}`;
+const onMap = (g: Game) => g.read16(G.gMainGameMode) === G.GM_MAP_SCREEN && g.read8(G.gSubGameModeStage) === G.PAUSE_RUNNING &&
+  g.read8(G.gNonGameplayRam + G.PAUSE_STATE) === G.PAUSE_STATE_MAP;
 
-/** Both through the door to `room`. */
-export function through(leg: Leg, room: number, lead: "a" | "b" = "a"): boolean {
-  const d = doorTo(lead === "a" ? leg.A : leg.B, room);
-  if (!d) throw new Error(`no door to ${room} from ${roomKey(leg.A)}`);
-  return leg.go({ goal: (g) => doorGoal(g, d.id), lead, max: 60 * 90 }, `to 4:${room}`);
+/** Through a room to the next one, both; `event` set: it's a Metroid room and must be cleared first. */
+export function cross(leg: Leg, to: number, event: number | null, seed = 1, max = 60 * 120): boolean {
+  const gs = [leg.A, leg.B], from = roomKey(leg.A), room = +from.split(":")[1], next = `4:${to}`;
+  const door = doorTo(leg.A, to)!.id;
+  const walk = gs.map((g) => new Walker(g, WAYS[`${room}>${to}`] ?? [], door, `${room}>${to}`));
+  const hunt = [new Hunter(leg.A, seed), new Hunter(leg.B, seed + 50)];
+  const clear = (g: Game) => event === null || (hasEvent(g, event) && !locked(g));
+  const start = leg.frame, deaths = [0, 0], fought = [false, false];
+  let done = false, went = "";
+  const key = (i: number): number => {
+    const g = gs[i], o = gs[1 - i];
+    if (roomKey(g) !== from) return 0;
+    if (pose(g) === G.SPOSE_DYING) deaths[i]++;
+    // Locked in while the partner is out (#65): the map, then L.
+    if (event !== null && hasEvent(g, event) && locked(g) && !metroids(g).length && roomKey(o) === next && playing(o)) {
+      if (!went) { went = "AB"[i]; leg.note(`WORKAROUND #65: ${went} is locked in ${from}; goes to the partner by the map`); }
+      const t = leg.frame % 240;
+      return playing(g) ? (t < 4 ? K.Start : 0) : onMap(g) && t % 60 === 0 ? K.L : 0;
+    }
+    if (!playing(g)) return 0;
+    const k = event === null ? null : hunt[i].keys();
+    if (k !== null) { fought[i] = true; return k; }
+    if (fought[i]) { fought[i] = false; walk[i].locate(); }
+    return walk[i].keys(clear(g));
+  };
+  while (leg.frame - start < max && !done) {
+    const ks = [key(0), key(1)];
+    leg.step(ks[0], ks[1]);
+    if (process.env.T && leg.frame - start > +process.env.T && leg.frame - start < +process.env.T + 160 && leg.frame % 4 === 0) console.log(leg.frame, gs.map((g, i) => `${"AB"[i]} ${samus(g).x | 0},${samus(g).y | 0} p${pose(g)} k${ks[i].toString(16)} grab${grabbed(g)} ${metroids(g).filter((m) => Math.abs(m.py - samus(g).y) < 60).map((m) => `${m.px | 0},${m.py | 0} p${m.pose.toString(16)} f${m.frozen}`)}`).join(" | "));
+    done = gs.every((g) => roomKey(g) === next && playing(g));
+    if (process.env.V && (leg.frame - start) % 600 === 0) leg.note(`  A w${walk[0].i} ${say(leg.A)} | B w${walk[1].i} ${say(leg.B)}`);
+  }
+  const extra = event === null ? "" : `; latches A ${hunt[0].latches} B ${hunt[1].latches}`;
+  leg.note(`${from}>${to} ${done ? "ok" : "FAILED"} in ${leg.frame - start} f${extra}; deaths ${deaths.map((d) => (d ? 1 : 0))}; walker stuck ${JSON.stringify(walk.flatMap((q) => q.stuckAt))}; A ${say(leg.A)} | B ${say(leg.B)}`);
+  if (went && done) leg.feature("warp to partner (map, L)", `${went} out of ${from}`);
+  if (done) leg.run(20);
+  return done;
 }
-void K;

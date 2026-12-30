@@ -77,7 +77,7 @@ export class Sniper {
     if (Math.abs(want - me.x) > (M && want === M.x ? 3 : 6)) k |= want < me.x ? K.Left : K.Right;
     const facing = (g.read8(G.gSamusData + SD_DIRECTION) & K.Right) ? 1 : -1;
     const need = M ? (M.x > me.x ? 1 : -1) : facing;
-    const turning = M && facing !== need;
+    const turning = M && facing !== need && aim !== "up";
     const onLine = M && bestErr <= M.r;
     if (M && (onLine || Math.abs(want - me.x) <= 6) && turning && aim !== "up") k = (k & ~(K.Left | K.Right)) | (need > 0 ? K.Right : K.Left);
     else if (onLine && !turning && !air) k &= ~(K.Left | K.Right); // stand and shoot
