@@ -11,11 +11,12 @@ import { HATCH_MISSILE } from "../../web/src/generated/game.ts";
 import { snapTerrain, samus, pose, area, roomNo, energy, areaDoors, doorTarget, hatches, breaker, onGround, romSym, CLIP, BEH, type Terrain } from "./room.ts";
 import { leg2Field, BALL, STAND, type L2Field, type Can } from "./leg2_field.ts";
 
-const NAV_VERSION = 1;
+const NAV_VERSION = 2;
 // The hatch types run normal, missile, super, power bomb (constants/hatch enum order).
 const HATCH_SUPER_MISSILE = HATCH_MISSILE + 1;
 const PLANS = join(import.meta.dirname, "out", "leg2", "plans");
 const BALLS = new Set([16, 17, 18, 20, 43, 49, 50]);
+const ZIPS = new Set([40, 41, 42, 43]);
 const HANGS = new Set([21, 22, 23, 24, 25]);
 export const inBall = (g: Game) => BALLS.has(pose(g));
 export const hanging = (g: Game) => HANGS.has(pose(g));
@@ -132,6 +133,14 @@ function clipHash(g: Game): string {
   return createHash("md5").update(r.subarray(o, o + n)).digest("latin1");
 }
 
+/** The unknown items' blocks (Plasma, Gravity, Space Jump): solid by their sprite, and a shot opens them once she has the item. */
+const ITEM_BLOCKS = new Set([0xaa, 0xab, 0xac]);
+function softBlocks(g: Game, w: number): Set<number> {
+  const out = new Set<number>();
+  for (const s of sprites(g)) if (!s.secondary && ITEM_BLOCKS.has(s.id)) for (const dx of [-0.5, 0.5]) for (const dy of [-0.5, 0.5]) out.add(Math.floor(s.y + dy) * w + Math.floor(s.x + dx));
+  return out;
+}
+
 /** Keys to fire at what's straight ahead: a closed hatch, a block in the way, an enemy. */
 function reflex(g: Game, i: number): number {
   if (inBall(g) || hanging(g)) return 0;
@@ -175,7 +184,7 @@ function search(real: Game, goal: NavGoal, o: PlanOpts): Plan {
   const fieldNow = (gg: Game): L2Field => {
     const k = clipHash(gg);
     let f = fields.get(k);
-    if (!f) { const t = snapTerrain(gg); f = leg2Field(t, ab, goal.cells(gg, t), goal.avoid); if (fields.size > 400) fields.clear(); fields.set(k, f); }
+    if (!f) { const t = snapTerrain(gg); f = leg2Field(t, ab, goal.cells(gg, t), goal.avoid, softBlocks(gg, t.w)); if (fields.size > 400) fields.clear(); fields.set(k, f); }
     return f;
   };
   const e0 = energy(real), from = key(real);
@@ -220,7 +229,7 @@ function search(real: Game, goal: NavGoal, o: PlanOpts): Plan {
     if (old && old.g <= c.g + 4) return null;
     c.pages = pack(g.saveState(), node);
     seen.set(c.cell, c); nodes.push(c);
-    if (c.h < best.h - 0.01 && (onGround(g) || inBall(g))) best = c;
+    if (c.h < best.h - 0.01 && (onGround(g) || hanging(g))) best = c;
     return c;
   };
   // The partner's own moves through the same door, tried first.
@@ -278,6 +287,12 @@ function moves(g: Game, f: L2Field, ab: Can, goal: NavGoal, rnd: () => number): 
     add("climbF", 2, 40, () => dk(facing(g)), (i, gg) => i > 6 && !hanging(gg) && onGround(gg), true);
     add("letgo", 0.5, 30, (i) => (i < 3 ? K.Down : 0), landed, true);
     for (const d of [1, -1]) add(`hop${d}`, 0.8, 70, (i) => (i > 1 && i < 24 ? K.A : 0) | dk(d), landed, true);
+    return out;
+  }
+  if (ZIPS.has(pose(g))) {
+    add("ride", 4, 60, () => 0, (i, gg) => !ZIPS.has(pose(gg)), true);
+    add("ridelong", 3, 240, () => 0, (i, gg) => !ZIPS.has(pose(gg)), true);
+    for (const d of [0, 1, -1]) add(`zipoff${d}`, 0.5, 60, (i) => (i < 3 ? K.A : 0) | (i > 3 ? dk(d) : 0), landed, true);
     return out;
   }
   if (ball) {

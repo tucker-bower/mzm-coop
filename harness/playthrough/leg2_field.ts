@@ -13,7 +13,7 @@ export interface L2Field {
   breaks(x: number, y: number, m: number): string | null;
 }
 
-export function leg2Field(t: Terrain, ab: Can, goal: { x: number; y: number; m?: number }[], avoid?: (x: number, y: number) => boolean): L2Field {
+export function leg2Field(t: Terrain, ab: Can, goal: { x: number; y: number; m?: number }[], avoid?: (x: number, y: number) => boolean, soft?: Set<number>): L2Field {
   const W = t.w, H = t.h, n = W * H, id = (x: number, y: number, m: number) => (m * H + y) * W + x;
   const goals = new Set(goal.map((c) => c.y * W + c.x));
   const block = new Float64Array(n * 2), why: (string | null)[] = new Array(n).fill(null);
@@ -28,6 +28,7 @@ export function leg2Field(t: Terrain, ab: Can, goal: { x: number; y: number; m?:
     else if (ty === CLIP.DOOR) c = b === BEH.GRAY_DOOR ? 40 : 2;
     else if (ty === CLIP.TANK) c = 0;
     else if (t.solid(x, y)) c = t.slope(x, y) ? 0.3 : Infinity;
+    if (soft?.has(i) && c === Infinity) { c = 3; why[i] = "shot"; }
     if (b === BEH.LAVA) c += ab.varia ? 0.4 : 4;
     if (b === BEH.STRONG_ACID || b === BEH.WEAK_ACID) c += 4;
     if (goals.has(i)) c = Math.min(c, 1);

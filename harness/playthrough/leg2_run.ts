@@ -74,7 +74,13 @@ export class Run {
   static async start(name: string, kit: Gear, events: number[], at: [number, number, number], o: { seed?: number } = {}): Promise<Run> {
     await N.initNav();
     const leg = await Leg.start(name, o);
-    for (const g of [leg.A, leg.B]) { gear(g, kit); for (const e of events) setEvent(g, e); }
+    for (const g of [leg.A, leg.B]) {
+      gear(g, kit);
+      for (const e of events) setEvent(g, e);
+      // The unknown items a normal run holds by now (Plasma Beam, Space Jump): owned, not usable.
+      const E = G.gEquipment;
+      g.write8(E + G.EQ_BEAMS, g.read8(E + G.EQ_BEAMS) | UNKNOWN.beams); g.write8(E + G.EQ_SUIT, g.read8(E + G.EQ_SUIT) | UNKNOWN.misc);
+    }
     for (const g of [leg.A, leg.B]) Mailbox.of(g).command(G.COOP_CMD_WARP, ...at);
     leg.until(() => [leg.A, leg.B].every((g) => playing(g) && roomKey(g) === `${at[0]}:${at[1]}`), 1500);
     leg.run(40);
@@ -122,5 +128,6 @@ export function sprint(r: Run, dir: number, done: (g: Game) => boolean, max = 90
   return ok;
 }
 /** Story events a normal run has just after Kraid, by constants/event.h's order. */
-export const AFTER_KRAID = [3, 8, 9, 10, 16, 20, 25, 26, 27, 28, 29, 30, 32, 46];
+const UNKNOWN = { beams: 0x08, misc: 0x04 };
+export const AFTER_KRAID = [3, 8, 9, 10, 16, 20, 22, 24, 25, 26, 27, 28, 29, 30, 32, 46];
 export const KIT0: Gear = { energy: 499, missiles: 60, beams: 0x93, misc: 0xc0 };

@@ -2,8 +2,8 @@
 // the room, or elsewhere and coming later; then both going through at once, from one side and
 // from both. Hatches are each game's own; what a missile, super or power bomb hatch needs is shared.
 //   node harness/playthrough/sys_doors.ts [text in a case's name ...] [part/of] [mutate]
-// mutate: the partner's game forgets the opened hatches, so the sweep must fail.
-import { G, Key, warp, playing, gear, pos, room, poseOf, mode, POSE, placeAt, isSolid, inWall, hatches, doors, setEvent, watchedPair, logger, Clip, type Watch, type Hatch } from "./sys_lib.ts";
+// mutate: the other never hears of it (in the room), or forgets it (coming later): must fail.
+import { G, Key, warp, playing, gear, pos, cam, room, poseOf, mode, POSE, placeAt, isSolid, inWall, hatches, doors, setEvent, watchedPair, logger, Clip, type Watch, type Hatch } from "./sys_lib.ts";
 import type { Game } from "../lib.ts";
 
 const args = process.argv.slice(2), mutate = args.includes("mutate");
@@ -35,7 +35,9 @@ function stand(w: Watch, s: Side, door: number, off = 0): string | null {
     const x = h.x + inward * d;
     if (!isSolid(g, x, floor) || [1, 2, 3].some((up) => isSolid(g, x, floor - up))) continue;
     placeAt(g, x * 16 + 8, floor * 16 - 0.25);
-    press(w, s, 3, dir); w.run(150); // (the camera catches up: a door taken before it has hangs the retail game too)
+    press(w, s, 3, dir);
+    // The camera catches up: a door taken long before it has hangs the retail game too.
+    for (let i = 0, still = 0, last = ""; i < 1500 && still < 20; i++) { const c = cam(g), now = `${c.x},${c.y}`; still = now === last ? still + 1 : 0; last = now; w.step(); }
     return null;
   }
   return `nowhere level to stand by door ${door} in ${room(g)}`;
@@ -123,7 +125,7 @@ for (const [type, area, r, door] of SPOTS) for (const s of ["a", "b"] as const) 
     if (why) return [`SCRIPT: ${why}`];
     if (!opened(w, bad)) return bad;
     if (type > 2) {
-      if (mutate) setBit(w.p[o].game, area, door);
+      if (mutate) { w.p.la.close(); w.p.lb.close(); } // the news never comes
       // Plain, or already open (the partner's power bomb goes off in your room too).
       const seen = () => hatchAt(w.p[o].game, door);
       const n = w.until(() => seen()?.type === 2 || seen()?.state !== 0, 120);

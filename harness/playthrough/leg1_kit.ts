@@ -23,17 +23,18 @@ export function rooms(l: Leg, list: (number | string)[], lead: Who = "a"): void 
   }
 }
 const gearStr = (g: Game) => JSON.stringify(gearOf(g));
-/** One of them takes an item (a tank's block, or an item statue's ball); the other comes along. */
-export function take(l: Leg, what: string, who: Who, at?: [number, number]): void {
+/** One of them takes an item (a tank's block, or an item statue's ball); the other comes along,
+ *  or waits where they are (`alone`: somewhere that hurts). */
+export function take(l: Leg, what: string, who: Who, at?: [number, number], o: { alone?: boolean } = {}): void {
   const g = who === "a" ? l.A : l.B, was = gearStr(g);
   const taken = (q: Game) => gearStr(q) !== was;
   const goal: Goal = at ? touchGoal(at[0], at[1], taken, what) : ballGoal(taken, what);
-  mustGo(l, l.go({ goal: () => goal, lead: who }), what);
+  mustGo(l, l.go({ goal: () => goal, lead: who, follow: !o.alone }), what);
   settle(l);
   mustGo(l, gearStr(l.A) === gearStr(l.B), `${what}: shared (A ${gearStr(l.A)} B ${gearStr(l.B)})`);
 }
 /** Banners and status screens dismissed, both back in play. */
-export function settle(l: Leg, n = 40): void {
+export function settle(l: Leg, n = 5): void {
   let calm = 0;
   for (let i = 0; i < 1800 && calm < n; i++) {
     l.step(l.pa.hold(), l.pb.hold());

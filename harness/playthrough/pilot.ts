@@ -346,8 +346,8 @@ export class Pilot {
     const goal = this.goal!, sub = this.sub, start = { area: area(g), room: roomNo(g) };
     const door = goal.door !== undefined ? Nav.door(g, goal.door) : null;
     const nav: Nav.NavGoal = sub
-      ? { name: "hand", cells: () => [{ x: Math.floor(sub.hand.x / 16), y: Math.floor((sub.hand.y - 1) / 16) }], reached: (gg) => pose(gg) === SPOSE_GRABBED }
-      : door ?? { name: goal.name, cells: (gg, t) => goal.cells(gg, t), reached: (gg) => goal.reached(gg, start) || (goal.idle?.(gg) ?? false) };
+      ? { name: "hand", cells: () => [{ x: Math.floor(sub.hand.x / 16), y: Math.floor((sub.hand.y - 1) / 16), m: BALL }], reached: (gg) => pose(gg) === SPOSE_GRABBED }
+      : door ?? { name: goal.name, cells: (gg, t) => goal.cells(gg, t).map((c) => (c.m < 0 ? { x: c.x, y: c.y } : c)), reached: (gg) => goal.reached(gg, start) || (goal.idle?.(gg) ?? false) };
     const budget = (this.o.budget ?? 40) * [250, 500, 1000, 1500][Math.min(3, this.hard)];
     const gd = this.guide?.();
     if (gd && gd.steps.length && !this.first.length) {

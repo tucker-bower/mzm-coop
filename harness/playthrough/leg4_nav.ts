@@ -18,6 +18,7 @@ const CRAWL = poses("CROUCHING_TO_CRAWL", "CRAWLING_STOPPED", "STARTING_TO_CRAWL
 const BALL = poses("MORPHING", "MORPH_BALL", "ROLLING", "MORPH_BALL_MIDAIR", "GETTING_HURT_IN_MORPH_BALL", "GETTING_KNOCKED_BACK_IN_MORPH_BALL");
 const HANG = poses("HANGING_ON_LEDGE", "GRABBING_A_LEDGE_SUITLESS");
 const PULL = poses("PULLING_YOURSELF_UP_FROM_HANGING", "PULLING_YOURSELF_FORWARD_FROM_HANGING", "PULLING_YOURSELF_INTO_A_MORPH_BALL_TUNNEL");
+const HURT = poses("GETTING_HURT", "GETTING_KNOCKED_BACK", "GETTING_HURT_IN_MORPH_BALL", "GETTING_KNOCKED_BACK_IN_MORPH_BALL");
 const CROUCH = spose("CROUCHING_SUITLESS");
 const GATES = new Set([psprite("SECURITY_GATE_DEFAULT_OPEN"), psprite("SECURITY_GATE_DEFAULT_CLOSED")]);
 export const low = (g: Game) => CRAWL.has(pose(g)) || BALL.has(pose(g));
@@ -122,6 +123,14 @@ export function stun(g: Game): number {
   return c >= 66 && ahead ? 0 : Key.B;
 }
 
+/** Nowhere to go while the alarm holds a gate shut: face the nearest pirate, stun it, again. */
+export function standOff(g: Game): number {
+  const p = samus(g), list = pirates(g, 16).filter((s) => !stunned(g, s.slot)).sort((a, b) => Math.abs(a.x - p.x / 16) - Math.abs(b.x - p.x / 16));
+  if (!list.length) return pirates(g, 16).length && !low(g) ? Key.B : 0;
+  const d = Math.sign(list[0].x - p.x / 16) || 1;
+  return (facing(g) !== d ? dk(d) : 0) | stun(g);
+}
+
 /** Whether an enemy stands ahead on her level, to shoot. */
 export function enemyAhead(g: Game, reach = 9): boolean {
   const p = samus(g), f = facing(g), cy = p.y / 16 - (low(g) ? 0.5 : 1.6);
@@ -200,16 +209,24 @@ export class Nav {
     const t = snapTerrain(g);
     const gates = sprites(g).filter((s) => !s.secondary && GATES.has(s.id))
       .map((s) => ({ x: Math.floor(s.x), y0: Math.floor(s.y) - 4, y1: Math.floor(s.y) - 1 }));
+    this.gateCells = gates;
     this.field = buildField4(t, this.goal!.cells(g, t), { ab, suitless: none, gates });
     this.fieldKey = key;
   }
 
-  private lookAhead(): void {
+  /** A gate shut by the alarm on the next stretch of the path, close by. */
+  private gateShut(): boolean {
+    if (!(alarm(this.g) > 0) || !this.gateCells.length) return false;
+    this.lookAhead(8);
+    return this.inTheWay.some((q) => this.gateCells.some((c) => c.x === q.x && q.y >= c.y0 && q.y <= c.y1));
+  }
+  private gateCells: { x: number; y0: number; y1: number }[] = [];
+  private lookAhead(steps = 14): void {
     const g = this.g, f = this.field!, p = samus(g), t = terrain(g);
     this.inTheWay = [];
     let c: { x: number; y: number; m: number } | null = { x: Math.floor(p.x / 16), y: Math.floor((p.y - 1) / 16), m: low(g) ? LOW : STAND };
     if (f.at(c.x, c.y, c.m) === Infinity) c = [0, -1, 1].map((d) => ({ ...c!, x: c!.x + d })).find((q) => f.at(q.x, q.y, q.m) < Infinity) ?? null;
-    for (let i = 0; c && i < 14; i++, c = f.next(c.x, c.y, c.m)) for (const dy of c.m === STAND ? [0, 1] : [0]) {
+    for (let i = 0; c && i < steps; i++, c = f.next(c.x, c.y, c.m)) for (const dy of c.m === STAND ? [0, 1] : [0]) {
       const y: number = c.y - dy, x: number = c.x;
       if (t.solid(x, y) && !t.slope(x, y) && !this.inTheWay.some((q) => q.x === x && q.y === y)) this.inTheWay.push({ x, y });
     }
@@ -245,6 +262,8 @@ export class Nav {
       if (Math.abs(p.x - q.x) > 5 || Math.abs(p.y - q.y) > 5) this.queue = [];
       q = this.queue[0];
     }
+    if (!q && HURT.has(pose(g))) return 0;
+    if (!q && suitless(g) && this.gateShut()) { this.stuck = 0; return onGround(g) ? standOff(g) : 0; }
     if (!q) {
       this.plan();
       q = this.queue[0];
@@ -314,7 +333,7 @@ export class Nav {
     const seen = new Map<string, number>();
     const W = 0.02;
     let best = root, found: Node | null = null, spent = 0;
-    const cap = root.h === Infinity ? 0 : (this.o.frames ?? 9000) * (1 + Math.min(3, this.failedPlans));
+    const cap = root.h === Infinity ? 0 : (onGround(g) ? this.o.frames ?? 9000 : 2500) * (1 + Math.min(1, this.failedPlans));
     const ahead = this.o.ahead ?? 7;
     while (spent < cap && open.length && !found) {
       let bi = 0;
@@ -359,6 +378,7 @@ export class Nav {
       if (best !== root && best.h < root.h - ahead) break;
     }
     this.searched += spent;
+    if (process.env.PLANS) console.log(`  ${this.o.name} f${this.frame} ${roomNo(g)} ${JSON.stringify(samus(g))} p${pose(g)} h ${root.h.toFixed(1)} -> ${(found ? 0 : best.h).toFixed(1)}${found ? " FOUND" : ""} spent ${spent} alarm ${al0} way ${JSON.stringify(this.inTheWay.slice(0, 3))}`);
     const pick = found ?? (best !== root && best.h < root.h - 0.4 ? best : null);
     if (!pick) {
       this.failedPlans++;

@@ -13,7 +13,7 @@ export interface Seg { start: [number, number, number]; kit: Gear; events: numbe
 export const SEGS: Record<string, Seg> = {
   // Kraid's room, just beaten -> Speed Booster -> up out of Kraid -> Brinstar -> Norfair.
   s1: { start: [1, 37, 89], kit: KIT0, events: AFTER_KRAID, steps: [
-    door(90), item(6, 6, { misc: 0xc2 }), { goal: S(9, 9) },
+    door(90), item(6, 6, { misc: 0xc2 }), { goal: S(4, 10) },
     // The blocks in 1:37 need a run from inside 1:34: straight through the door.
     // It carries on up 1:28's slope and through 1:27's.
     { name: "speed run 1:34->1:27", door: 82, run: (r) => sprint(r, K.Right, (g) => roomKey(g) === "1:27" && samus(g).x > 192) },
