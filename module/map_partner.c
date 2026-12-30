@@ -1,5 +1,7 @@
 /* The partner on the pause screen's map (M1, D44): where they are, as the game marks Samus,
  * with their head icon tinted, shown while yours blinks off (as sotn-coop's partner map marker).
+ * On another area's map yours isn't there and the game stops its animation: theirs blinks by a
+ * count of its own, in the same rhythm, on first (#68).
  *
  * The map's sprites are rebuilt by the pause screen each frame and copied to the hardware at
  * vblank. Our map-screen hook runs right after that copy, before the pause screen's frame, so
@@ -25,6 +27,9 @@ extern const struct RoomEntryRom* sAreaRoomEntryPointers[]; /* declared in room.
 #define PAUSE_OFF_CURRENT_AREA 0x12
 
 #define ICON_ON_FROM 3       /* yours turns, goes blank (frame 4) and turns back: theirs is on */
+/* The same rhythm where yours is stopped, in frames (sSamusIconOam_Suit's timers: 66, 30 from frame 3). */
+#define BLINK_FRAMES 66
+#define BLINK_ON 30
 
 /* While the partner is in play: the map tile they're on, as the minimap works out Samus's
  * (MinimapCheckForUnexploredTile). Kept while they pause or load, so the map still shows them. */
@@ -57,6 +62,22 @@ static void TintPalette(void) {
     }
 }
 
+/* Whether theirs is on this frame, on the map of `area`. */
+static boolu32 BlinkOn(u32 area) {
+    struct CoopState* st = &gCoopState;
+    boolu32 on;
+
+    if (area == gCurrentArea) {
+        st->mapBlink = 0;
+        return PAUSE_U8(COOP_PAUSE_OFF_SAMUS_ICON_FRAME) >= ICON_ON_FROM;
+    }
+    on = st->mapBlink < BLINK_ON;
+    if (++st->mapBlink >= BLINK_FRAMES) {
+        st->mapBlink = 0;
+    }
+    return on;
+}
+
 /* Each map-screen frame, before the pause screen's. */
 void CoopMapPartnerDraw(void) {
     struct CoopState* st = &gCoopState;
@@ -68,13 +89,14 @@ void CoopMapPartnerDraw(void) {
         return;
     }
     if (gSubGameModeStage != COOP_PAUSE_RUNNING || PAUSE_U8(COOP_PAUSE_OFF_STATE) != PAUSE_SCREEN_STATE_MAP_SCREEN ||
-        PAUSE_U8(COOP_PAUSE_OFF_ON_WORLD_MAP) ||
+        PAUSE_U8(COOP_PAUSE_OFF_ON_WORLD_MAP) || PAUSE_U8(COOP_PAUSE_OFF_CHANGING_MAP) ||
         PAUSE_U8(PAUSE_OFF_CURRENT_AREA) != st->partnerMapArea - 1) {
+        st->mapBlink = 0; /* (changing maps, the screen still shows the last one) */
         return;
     }
     TintPalette();
-    if (PAUSE_U8(COOP_PAUSE_OFF_SAMUS_ICON_FRAME) < ICON_ON_FROM) {
-        return; /* off while yours shows: the next vblank's copy has cleared the slot */
+    if (!BlinkOn(st->partnerMapArea - 1)) {
+        return; /* off (while yours shows, on your own area's map): the next vblank's copy has cleared the slot */
     }
     /* As the pause screen places Samus's icon: bound to the map's background. */
     x = st->partnerMapX * 8 - SUB_PIXEL_TO_PIXEL_((s16) gBg3HOFS_NonGameplay) + gOamXOffset_NonGameplay - 8;

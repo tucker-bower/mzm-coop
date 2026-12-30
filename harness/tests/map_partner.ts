@@ -1,6 +1,7 @@
 // The partner on the pause screen's map (D44, docs/design/go-to-partner.md), in real games: on
 // the tile their own game marks them on, as Samus's head tinted blue, shown while yours blinks
-// off; and not on another area's map, nor on the status screen.
+// off, and by its own count on another area's map (#68); and not on a map they aren't on, nor on
+// the status screen.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
 import { needRom, linkedPair, warp, G, Key, type Game } from "../lib.ts";
@@ -136,6 +137,43 @@ export const tests: Test[] = [
       const other = icons(A);
       p.run(70);
       assert.equal(icons(A), other, "none on another area's map");
+      p.done();
+    },
+  },
+  {
+    name: "on another area's map, where your icon isn't, your partner's blinks too, whenever you switched to it (#68)",
+    async run() {
+      needRom();
+      const p = await linkedPair();
+      const A = p.a.game, B = p.b.game;
+      const frameOf = () => A.read8(G.gNonGameplayRam + G.PAUSE_SAMUS_ICON_FRAME);
+      for (const g of [A, B]) g.write8(G.gEquipment + G.EQ_MAP_STATUS, 0x7f); // set-up: every area's map
+      warp(B, 1, 20, 0xff, () => p.step());
+      p.run(40);
+      for (const want of [0, 4]) {
+        const how = `switched with your icon ${want ? "off" : "on"}`;
+        openMap(p);
+        for (let i = 0; i < 200 && frameOf() !== want; i++) p.step();
+        p.run(3, Key.Select); // Brinstar's map to Kraid's, where B is
+        const seen: boolean[] = [];
+        const places = new Set<string>();
+        for (let i = 0; i < 240; i++) {
+          p.step();
+          const t = theirs(A);
+          seen.push(!!t);
+          if (t) places.add(`${t.x},${t.y}`);
+          assert.equal(yours(A), undefined, "yours isn't on this map");
+        }
+        assert.ok(seen.indexOf(true) >= 0 && seen.indexOf(true) < 12, `${how}: shown at once (frame ${seen.indexOf(true)})`);
+        const runs = seen.map(Number).join("").match(/0+|1+/g)!.slice(1, -1);
+        const shown = seen.filter(Boolean).length;
+        assert.ok(shown >= 90 && shown <= 130, `${how}: shown ${shown} of 240 frames`);
+        assert.ok(runs.length >= 5 && runs.every((r) => r.length === (r[0] === "1" ? 30 : 36)), `${how}: 30 on, 36 off (${runs.map((r) => r[0] + "x" + r.length)})`);
+        assert.equal(places.size, 1, `${how}: in one place (${[...places].join(" ")})`);
+        p.run(4, Key.Start);
+        for (let i = 0; i < 300 && A.read16(G.gMainGameMode) !== G.GM_INGAME; i++) p.step();
+        p.run(30);
+      }
       p.done();
     },
   },

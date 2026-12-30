@@ -183,7 +183,7 @@ struct CoopState {
     u8 powerBombs;        /* our blasts started (CoopSamus.powerBombs) */
     u8 ownBlast;          /* ours was playing last frame */
     u8 partnerPowerBombs; /* the partner's count, as last seen */
-    u8 pad2;
+    u8 mapBlink;          /* map_partner.c: the partner's icon's own blink, on another area's map */
     u16 partnerBlasts;    /* the partner's blasts played here (tests) */
     /* bosses.c */
     u8 kraidRow;          /* Kraid's body palette row as last set here (a guest's: KraidBody) */
