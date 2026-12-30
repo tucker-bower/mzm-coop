@@ -48,7 +48,7 @@ struct CoopSlot {
 
 /* Sprite AIs bosses.c wraps (gCoopAIHooked), and stats-table windows it scales. */
 #define COOP_AI_HOOKS 67
-#define COOP_SHARED_IDS 96 /* enemies.c's gCoopSharedIds: regular enemies and drops */
+#define COOP_SHARED_IDS 97 /* enemies.c's gCoopSharedIds: regular enemies and drops */
 /* Shared primary sprites: regular enemies and drops. Not statues, items, stations,
  * elevators, gates, event triggers or scenery. */
 #define COOP_SHARED_LIST(X, a) \
@@ -74,7 +74,7 @@ struct CoopSlot {
     X(PSPRITE_BARISTUTE_KRAID_LOWER, a) X(PSPRITE_WORKER_ROBOT, a) \
     /* D57, D58: Tourian's, Chozodia's waiting pirates, the eye doors, the Imago larvae and the tangle
      * vines (harness/tests/more_enemies.ts; the last two move by gSubSpriteData: bosses.c CoopSubSpritesHere) */ \
-    X(PSPRITE_METROID, a) X(PSPRITE_SPACE_PIRATE_WAITING1, a) X(PSPRITE_SPACE_PIRATE_WAITING2, a) \
+    X(PSPRITE_METROID, a) X(PSPRITE_FROZEN_METROID, a) X(PSPRITE_SPACE_PIRATE_WAITING1, a) X(PSPRITE_SPACE_PIRATE_WAITING2, a) \
     X(PSPRITE_SPACE_PIRATE_WAITING3, a) X(PSPRITE_IMAGO_LARVA_RIGHT_SIDE, a) X(PSPRITE_GADORA_KRAID, a) \
     X(PSPRITE_GADORA_RIDLEY, a) X(PSPRITE_CANNON, a) X(PSPRITE_CANNON2, a) X(PSPRITE_CANNON3, a) \
     X(PSPRITE_RINKA_MOTHER_BRAIN, a) X(PSPRITE_RINKA_MOTHER_BRAIN2, a) X(PSPRITE_RINKA_MOTHER_BRAIN3, a) \
@@ -311,6 +311,7 @@ boolu32 CoopGoFrame(void);
 void CoopSetBlock(const u8* arg);
 void CoopWorldBits(const u8* arg);
 void CoopWorldFrame(void);
+void CoopLockedRoomFrame(void);
 void CoopNeverReform(const u8* arg);
 
 /* aim.c */
