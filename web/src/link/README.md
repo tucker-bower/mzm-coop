@@ -13,7 +13,7 @@ Everything between a running game and its partner: the mailbox, the protocol, co
 | `netsim.ts` | Seeded simulated internet (delay, gamma jitter, Gilbert-Elliott burst loss, spikes, reordering, outages) for tests and browser debug lag sim (#13) |
 | `progress.ts` | Shared progression: items and abilities as a union (M2, D26) |
 | `world.ts` | The shared world: events, scenes seen, map, hatches (D43) |
-| `room_blocks.ts`, `never_reform.ts` | A shared room's blocks; blocks that never reform (D42, D45) |
+| `room_blocks.ts`, `never_reform.ts` | A shared room's blocks (a tank's presence is each game's own, D79); blocks that never reform (D42, D45) |
 | `enemies.ts` | Shared enemies: room authority, snapshots and hits (M4, D29) |
 | `together.ts` | Boss rooms and scenes for both (D35) |
 | `revive.ts` | What a fall becomes: up beside the partner, down in a boss fight, or the Game Over (D38, D63) |

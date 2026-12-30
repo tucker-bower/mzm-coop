@@ -335,3 +335,10 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
 - **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
+
+
+## D79: A tank's presence never travels with a room's blocks (#67, `agent-default`, 2026-12-30)
+- **Decision:** a partner's block that would remove a tank from your room, or put one back, is ignored, whatever *Share tanks* says. With sharing on, the tank leaves as the shared item arrives (`progress.c`). A hidden tank shot open is still open for both.
+- **Options considered:** always each game's own (chosen); only while *Share tanks* is off (a tank found before the rule was turned on would vanish from the partner's room without counting for them); the sender leaving tanks out (an older partner would still send them).
+- **Why:** the item list says who has a tank, so the room can't disagree with it. The same bug also put a taken tank back, to be taken twice.
+- **Unchanged:** turning *Share tanks* on mid-game shares earlier finds at the next link; until then they can still be found.
