@@ -244,6 +244,8 @@ enum CoopRandoItem {
     RANDO_ITEMS
 };
 boolu32 CoopRandoAI(u32 key, void (*ai)(void));
+/* item_taken.c (#49): the current ability sprite, owned already, sent to its "taken" pose */
+void CoopItemTaken(void);
 void CoopRandoFrame(void);
 
 void CoopGameOverFrame(void);

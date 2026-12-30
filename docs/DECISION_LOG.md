@@ -346,3 +346,8 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Share the map* and *Share the world* stay as rows in World settings, valued **Always on**, readable but not adjustable (no SOON tag, no arrows), with "Always on in co-op: it isn't a switch yet." in their help. A setting is marked `always: true` in `web/src/settings.ts`; `web/src/ui/setting_row.ts` draws it.
 - **Options considered:** hide the rows until their toggles exist (hides two of co-op's main features from a new player); make them real switches (work in the module and the world sync, and a game-feel call); keep them SOON (reads as missing features).
 - **Why:** the rows say what's true, and they still tell a new player what co-op shares. Making either a real switch later is a one-line change to its definition plus the feature. (D76 is taken by the relay, PR #53.)
+
+## D78: A shared item vanishes from the partner's room at once (#49, `agent-default`, 2026-12-29)
+- **Decision:** When the partner takes an ability while you're in its room, the item's sprite is sent to the game's own "taken" pose the frame the ability arrives; with no banner holding your game, it's gone the next frame. No banner, sound or flash in your game.
+- **Options considered:** vanish at once (chosen); flash it for a while first (needs our own timer, as the game's flash lasts only as long as a banner holds the game); leave it until you re-enter the room (the bug).
+- **Why:** it's the game's own removal path, one hook point (`rando.c`'s wrapper, which already sees the randomizer's projected item), and the partner's banner and the page's toast already say what happened.

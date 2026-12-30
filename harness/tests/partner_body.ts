@@ -4,7 +4,7 @@
 // and falls back cleanly to presence when disabled.
 import assert from "node:assert/strict";
 import type { Test } from "../test.ts";
-import { needRom, linkedPair, Key, G, equip, warp } from "../lib.ts";
+import { needRom, linkedPair, Key, G, equip, warp, playing } from "../lib.ts";
 
 export const tests: Test[] = [
   {
@@ -125,6 +125,45 @@ export const tests: Test[] = [
       warp(b.game, 0, 4, 0xff, () => run(1));
       run(10);
       assert.ok(a.mailbox.readPartnerBody().active, "body active after room warp");
+      done();
+    },
+  },
+  {
+    name: "partner body holds still where the partner is while an item's banner freezes them (#50)",
+    async run() {
+      needRom();
+      const { a, b, step, run, done } = await linkedPair(undefined, undefined, 4);
+      const A = a.game;
+      run(10);
+      // Both on the floor right of the Morph Ball's pillar (setup); then A plays: runs left,
+      // hops the small pillar and jumps into the ball, pressing A now and then during the banner
+      // (buttons A's frozen game ignores, but the body's simulation got).
+      A.write16(G.gSamusData + G.SD_X, 330 * 4);
+      A.write16(G.gSamusData + G.SD_Y, 495.75 * 4);
+      b.game.write16(G.gSamusData + G.SD_X, 372 * 4);
+      b.game.write16(G.gSamusData + G.SD_Y, 495.75 * 4);
+      run(150);
+      let grab = -1;
+      const held = new Set<string>();
+      let frames = 0;
+      for (let f = 0; f < 400; f++) {
+        const ka = f < 90 ? Key.Left | ((f >= 10 && f < 30) || (f >= 48 && f < 60) ? Key.A : 0) : f % 12 < 2 ? Key.A : 0;
+        step(ka, 0);
+        const frozen = playing(A) && A.read16(G.gPreventMovementTimer) !== 0;
+        if (grab < 0 && frozen) grab = f;
+        if (grab < 0 || !frozen) continue;
+        if (f < grab + 12) continue; // the first presence showing the freeze reaches B
+        const body = b.mailbox.readPartnerBody();
+        assert.ok(body.active, "body active");
+        const ax = A.read16(G.gSamusData + G.SD_X), ay = A.read16(G.gSamusData + G.SD_Y);
+        held.add(`${body.x - ax},${body.y - ay},${body.pose}`);
+        frames++;
+      }
+      assert.ok(grab >= 0 && equip(A).suit & G.SMF_MORPH_BALL, "A took the Morph Ball (the game's own pickup)");
+      assert.ok(frames >= 100, `A's banner held ${frames} frames`);
+      const seen = [...held];
+      assert.equal(seen.length, 1, `one place and pose for the whole banner (offset from A x,y,pose: ${seen.slice(0, 6).join(" | ")}${seen.length > 6 ? " ..." : ""})`);
+      assert.match(seen[0], /^0,0,/, `on A (${seen[0]})`);
       done();
     },
   },

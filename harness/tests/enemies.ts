@@ -137,7 +137,8 @@ export const tests: Test[] = [
     name: "the guest's own sprites are never overwritten: A takes the Morph Ball, B's is still there",
     async run() {
       needRom();
-      const p = await linkedPair();
+      // Abilities not shared: B doesn't get it, so B's ball stays (a shared one leaves, #49).
+      const p = await linkedPair({ ...defaults(), shareAbilities: 0 });
       const { a, b } = p;
       p.run(20);
       assert.equal(b.enemies.role, G.COOP_ROLE_GUEST, "both in the first room: B is the guest");
