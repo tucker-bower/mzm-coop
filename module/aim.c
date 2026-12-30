@@ -6,6 +6,7 @@
  * does that, to them. Both games take the same view (each has the other as its partner), so a
  * guest's prediction goes the way the authority's game does. docs/design/shared-enemies.md. */
 #include "module.h"
+#include "ext.h"
 #include "macros.h"
 #include "gba.h"
 #include "globals.h"
@@ -50,6 +51,7 @@ void CoopEnemyAI(void) {
         ai();
         return;
     }
+    CoopFreeBegin();
     c = &st->slot[CoopCurrentSlot()];
     mine = Distance(&gSamusData);
     theirs = Distance(&p->data);
@@ -61,6 +63,7 @@ void CoopEnemyAI(void) {
         c->flags |= COOP_SLOT_AIM_PARTNER;
     }
     if (!(c->flags & COOP_SLOT_AIM_PARTNER)) {
+        CoopFreeEnd();
         ai();
         return;
     }
@@ -70,10 +73,13 @@ void CoopEnemyAI(void) {
     grabbed = gEquipment.grabbedByMetroid;
     gSamusData = p->data;
     gSamusPhysics = p->physics;
+    CoopFreeEnd();
     ai();
+    CoopFreeBegin();
     gSamusData = samus;
     gSamusPhysics = physics;
     gEquipment.currentEnergy = energy;
     gEquipment.grabbedByMetroid = grabbed;
     st->enemyAims++;
+    CoopFreeEnd();
 }

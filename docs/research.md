@@ -48,6 +48,7 @@ A 4bpp sheet at ROM 0x415460. Glyph *c*'s top tile is *c*, its bottom tile *c* +
 - mGBA at 134f589 builds with Emscripten once given `-D_GNU_SOURCE -include limits.h`. Its default logger prints every DMA, so the adapter installs a quiet one.
 - Headless in Node it runs at about 40× real time on this machine (WSL2).
 - `skipBios` with the high-level BIOS: no BIOS file needed.
+- **Finding where the time goes:** store to the bank's CLOCK before and after a piece of module code, add the differences up in the bank's RAM, and read them from the harness each frame (a frame is 280,896 cycles). For a retail figure, load a co-op game's state into the retail ROM and point `gVBlankCallback` back at the game's `VBlankCodeInGame`. Boss fights are where it matters: anything done per sprite runs twenty times a frame at Deorem (#66).
 
 ## Releasing on GitHub Pages
 

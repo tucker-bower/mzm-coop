@@ -460,17 +460,21 @@ void CoopEnemiesFrame(void) {
         gCoopState.snapshotSeq = snap->seq; /* only snapshots sent from now on */
     }
     if (role == COOP_ROLE_GUEST) {
+        CoopFreeBegin();
         ReportHits();
+        CoopFreeEnd();
         if (snap->seq != gCoopState.snapshotSeq && snap->area == gCurrentArea && snap->room == gCurrentRoom &&
             snap->spriteset == gSpriteset) {
             gCoopState.snapshotSeq = snap->seq;
             ApplySnapshot(snap);
         }
     }
+    CoopFreeBegin();
     Remember();
     if (role != COOP_ROLE_GUEST) {
         ScaleNewEnemies(l->enemyHealth);
     }
+    CoopFreeEnd();
 }
 
 /* Authority: the partner's hit, if the sprite is still the one they hit. */
