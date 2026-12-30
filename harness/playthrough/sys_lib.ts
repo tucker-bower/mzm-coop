@@ -237,7 +237,7 @@ export class Watch {
         for (let i = 0; i < v.length; i += 97) h = (h * 31 + v[i]) | 0;
         this.sameVideo[side] = h === this.lastVideo[side] && playing(g) ? this.sameVideo[side] + 4 : 0;
         this.lastVideo[side] = h;
-        if (this.sameVideo[side] > 300 && k) this.fail(`${side.toUpperCase()} frozen`, `picture unchanged 5 s in play at ${place}`);
+        if (this.sameVideo[side] > 300 && k && !g.read16(G.gPreventMovementTimer)) /* (a banner is a still picture) */ this.fail(`${side.toUpperCase()} frozen`, `picture unchanged 5 s in play at ${place}`);
       }
       // A bright frame while a room loads (the screen should be dark: #51, #54).
       if (g.read16(G.gMainGameMode) === G.GM_INGAME && g.read16(G.gSubGameMode1) === 0) {
@@ -378,3 +378,10 @@ export function logger(name: string) {
   };
   return { log, lines, path };
 }
+
+/** Pickup sprites game.ts doesn't export (the decompilation's PrimarySprite enum). */
+export const PSPRITE = { MORPH_BALL: G.PSPRITE_MORPH_BALL, CHARGE_BEAM: 68, POWER_GRIP: 76 } as const;
+/** Samus poses game.ts doesn't export (the decompilation's SamusPose enum). */
+export const POSE = { CROUCHING: 4, MORPHING: 16, MORPH_BALL: 17, ROLLING: 18, UNMORPHING: 19, USING_AN_ELEVATOR: 29, FACING_THE_FOREGROUND: 30 } as const;
+/** Frames the game holds Samus still (an item's banner); 16 bits. */
+export const heldStill = (g: Game) => g.read16(G.gPreventMovementTimer);

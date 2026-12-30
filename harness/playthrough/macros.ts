@@ -66,6 +66,39 @@ export const shoot = (d: number, aim = 0, missile = false, n = 3): Macro => ({ n
 export const jumpShootDown = (): Macro => ({ name: "jumpShootDown", max: 60, noFire: true,
   keys: (i) => (i < 10 ? Key.A : 0) | (i > 6 ? Key.Down : 0) | (i > 8 && i % 6 === 0 ? Key.B : 0), done: landed });
 
+/** Poses 21-28: hanging from a ledge (Power Grip) and pulling herself up. */
+export const HANG_FIRST = 21, HANG_LAST = 25;
+/** Up from a ledge she hangs from. */
+export const climb = (): Macro => ({ name: "climb", max: 70, noFire: true,
+  keys: (i) => (i < 4 ? Key.Up : i % 12 === 6 ? Key.A : 0), done: (i, g) => i > 8 && (pose(g) < HANG_FIRST || pose(g) > 28) && onGround(g) });
+export const letGo = (): Macro => ({ name: "letGo", max: 90, noFire: true, keys: (i) => (i < 4 ? Key.Down : 0), done: landed });
+/** On an elevator's platform: Down or Up, until it takes her out of the room. */
+export const lift = (up: boolean): Macro => ({ name: up ? "liftUp" : "liftDown", max: 700, noFire: true, keys: (i) => (i >= 4 && i < 8 ? (up ? Key.Up : Key.Down) : 0),
+  done: (i, g) => i > 40 && pose(g) !== G.SPOSE_USING_AN_ELEVATOR && pose(g) !== 31 && pose(g) !== 30 });
+/** Down twice in the air, then steer: a ball before she lands (into a tunnel's mouth). */
+export const airMorph = (d: number): Macro => ({ name: `airMorph${d || ""}`, max: 80, noFire: true,
+  keys: (i) => (i < 2 || (i >= 4 && i < 6) ? Key.Down : 0) | (i >= 7 ? dirKey(d) : 0), done: landed });
+/** A jump that turns into a ball at frame `at`. */
+export const jumpMorph = (d: number, hold: number, at: number): Macro => ({ name: `jumpMorph${d > 0 ? "R" : "L"}${hold}@${at}`, max: 100, noFire: true,
+  keys: (i) => (i < hold ? Key.A : 0) | ((i >= at && i < at + 2) || (i >= at + 4 && i < at + 6) ? Key.Down : 0) | (i < at || i > at + 7 ? dirKey(d) : 0), done: landed });
+/** A run-up, then a long jump. */
+export const runJump = (d: number, n: number): Macro => ({ name: `runJump${d > 0 ? "R" : "L"}${n}`, max: n + 100,
+  keys: (i) => dirKey(d) | (i >= n && i < n + 26 ? Key.A : 0), done: (i, g) => i > n + 4 && onGround(g) });
+/** Space Jump: A again each time she starts to fall. */
+export const spaceJump = (d: number, n = 90): Macro => ({ name: `space${d > 0 ? "R" : "L"}`, max: n,
+  keys: (i, g) => dirKey(d) | (i < 14 || (g.readS16(G.gSamusData + G.SD_Y_VELOCITY) < -40 && i % 2 === 0) ? Key.A : 0), done: (i, g) => i > 20 && onGround(g) });
+/** A power bomb laid as a ball (R armed), and time for it to spread. */
+export const powerBomb = (): Macro => ({ name: "powerBomb", max: 200, noFire: true, keys: (i) => (i < 8 ? Key.R : 0) | (i >= 4 && i < 6 ? Key.B : 0) });
+/** Standing, aiming diagonally (L; Down with it aims low). */
+export const shootDiag = (d: number, up: boolean): Macro => ({ name: `diag${d > 0 ? "R" : "L"}${up ? "up" : "dn"}`, max: 26, noFire: true,
+  keys: (i) => (i < 2 ? dirKey(d) : 0) | (i >= 2 ? Key.L : 0) | (i >= 4 && !up ? Key.Down : 0) | (i >= 8 && i % 8 < 2 ? Key.B : 0) });
+/** Crouched, straight ahead (a block at her knees), then up again. */
+export const crouchShoot = (d: number): Macro => ({ name: `crouch${d > 0 ? "R" : "L"}`, max: 40, noFire: true,
+  keys: (i) => (i < 2 ? dirKey(d) : 0) | (i >= 4 && i < 6 ? Key.Down : 0) | (i >= 12 && i < 32 && i % 8 < 2 ? Key.B : 0) | (i >= 34 && i < 36 ? Key.Up : 0) });
+/** Straight up in the air, shooting up (blocks overhead). */
+export const jumpShootUp = (): Macro => ({ name: "jumpShootUp", max: 80, noFire: true,
+  keys: (i) => (i < 20 ? Key.A : 0) | (i > 4 ? Key.Up : 0) | (i > 8 && i % 6 === 0 ? Key.B : 0), done: landed });
+
 /** The things worth shooting straight ahead, from where she stands: enemies, closed hatches
  *  and shot blocks. Returns keys for this frame (a 1-frame B every 6 frames, R for a red hatch). */
 export function reflexFire(g: Game, i: number, opts: { enemies?: boolean } = {}): number {
@@ -94,7 +127,8 @@ export function reflexFire(g: Game, i: number, opts: { enemies?: boolean } = {})
       const a = G.gSpriteData + s * G.SPRITE_SIZE;
       if (!(g.read16(a + G.SP_STATUS) & 1) || g.read16(a + G.SP_HEALTH) === 0) continue;
       const col = g.read8(a + G.SP_SAMUS_COLLISION);
-      if (col < 3) continue;
+      const ball = (g.read8(a + G.SP_PROPERTIES) & G.SP_PROPS_SECONDARY) !== 0 && g.read8(a + G.SP_ID) === G.SSPRITE_CHOZO_BALL && col === 1; // a closed item ball
+      if (col < 3 && !ball) continue;
       const ex = g.read16(a + G.SP_X) / 64, ey = g.read16(a + G.SP_Y) / 64;
       const dx = (ex - p.x / 16) * f;
       if (dx > 0.3 && dx < 8 && Math.abs(ey - cy) < 1.4) { fire = true; break; }

@@ -9,6 +9,20 @@ export interface Abilities {
   speed: boolean; screw: boolean; space: boolean; grip: boolean; varia: boolean; gravity: boolean;
 }
 
+/** The terrain with some blocks taken away (a statue that will sit down). */
+export function without(t: Terrain, cells: { x: number; y: number }[]): Terrain {
+  const gone = new Set(cells.map((c) => c.y * t.w + c.x));
+  const is = (x: number, y: number) => x >= 0 && x < t.w && gone.has(y * t.w + x);
+  return {
+    w: t.w, h: t.h, val: t.val,
+    type: (x, y) => (is(x, y) ? CLIP.AIR : t.type(x, y)),
+    behav: (x, y) => (is(x, y) ? 0 : t.behav(x, y)),
+    solid: (x, y) => !is(x, y) && t.solid(x, y),
+    floor: (x, y) => !is(x, y) && t.floor(x, y),
+    slope: (x, y) => !is(x, y) && t.slope(x, y),
+  };
+}
+
 export const STAND = 0, BALL = 1;
 export type Cell = { x: number; y: number; m: number };
 
@@ -50,6 +64,8 @@ export function passCost(t: Terrain, ab: Abilities, x: number, y: number, m: num
   }
   if (ty === CLIP.TANK) return 0; // touching it takes it
   if (t.solid(x, y)) return t.slope(x, y) ? 0.3 : Infinity;
+  if (b === BEH.STRONG_ACID) return 5;
+  if (b === BEH.WEAK_ACID || b === BEH.LAVA) return ab.gravity || (b === BEH.LAVA && ab.varia) ? 0.5 : 2;
   return 0;
 }
 
@@ -84,16 +100,21 @@ export function buildField(t: Terrain, ab: Abilities, target: Target): Field {
     }
   }
   const J = jumpBlocks(ab);
-  const JB = ab.bombs ? 2 : 0; // a bomb jump in the ball
+  const JB = ab.bombs ? 40 : 0; // bomb jumps in the ball, one after another
+  // A ledge beside this column at this height: with Power Grip she hangs from it and climbs up.
+  const ledge = (x: number, y: number) => ab.grip && [-1, 1].some((d) => fits(x + d, y, BALL_OK) && supported(x + d, y) && !t.slope(x + d, y));
+  const BALL_OK = ab.morph ? BALL : STAND;
   const reachUp = (x: number, y: number, m: number) => {
     const lim = m === STAND ? J : JB;
     for (const dx of [0, -1, 1]) if (fits(x + dx, y, m) && hag[idx(x + dx, y, m)] <= lim) return true;
+    if (m === STAND) for (let k = 0; k <= 2; k++) if (ledge(x, y - k) && hag[idx(x, y - k, STAND)] <= J + 2) return true;
     return false;
   };
   // Air we can move sideways in: near the ground below, or a gap with ground near at this height.
   const airOk = (x: number, y: number, m: number) => {
-    if (hag[idx(x, y, m)] <= (m === STAND ? J + 1 : 2)) return true;
-    for (let dx = -4; dx <= 4; dx++) for (let dy = 0; dy <= 2; dy++) {
+    if (hag[idx(x, y, m)] <= (m === STAND ? J + 1 : ab.bombs ? 40 : 2)) return true;
+    const R = m === STAND ? 6 : 4;
+    for (let dx = -R; dx <= R; dx++) for (let dy = 0; dy <= 2; dy++) {
       const xx = x + dx, yy = y + dy;
       if (xx >= 0 && xx < W && yy < H && fits(xx, yy, m) && supported(xx, yy)) return true;
     }
@@ -154,12 +175,12 @@ export function buildField(t: Terrain, ab: Abilities, target: Target): Field {
     // walk/drift into (x,y) from a side: the side cell must be on ground or in reachable air
     for (const dx of [-1, 1]) {
       const sx = x + dx;
-      if (fits(sx, y, m) && (supported(sx, y) || airOk(sx, y, m)) && (supported(x, y) || airOk(x, y, m))) relax(sx, y, m, i, sideCost);
+      if (fits(sx, y, m) && (supported(sx, y) || airOk(sx, y, m)) && (supported(x, y) || airOk(x, y, m))) relax(sx, y, m, i, sideCost + (m === BALL && hag[idx(sx, y, m)] > 2 && hag[idx(sx, y, m)] !== Infinity ? 3 : 0));
     }
     // fall into (x,y) from above
     relax(x, y - 1, m, i, 0.5);
     // rise into (x,y) from below
-    if (reachUp(x, y, m)) relax(x, y + 1, m, i, m === BALL ? 3 : 1.5);
+    if (reachUp(x, y, m)) relax(x, y + 1, m, i, m === BALL ? 5 : 1.5);
     // change mode here
     if (ab.morph && fits(x, y, 1 - m)) relax(x, y, 1 - m, i, 2);
   }

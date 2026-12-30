@@ -269,7 +269,7 @@ export interface BotOpts {
  *  within a band, jumps now and then. Reads the game, never writes. */
 export class Bot {
   g: Game; o: BotOpts; r: () => number;
-  t = 0; gap = 0; charge = 0; jumpHold = 0; walk = 0; walkDir = 0; superOn = false; sel = 0; stuck = 0; lastX = 0; mash = 0;
+  t = 0; gap = 0; charge = 0; jumpHold = 0; walk = 0; walkDir = 0; superOn = false; sel = 0; stuck = 0; lastX = 0; mash = 0; blocked = 0;
   shots = 0;
   constructor(g: Game, seed: number, o: BotOpts) { this.g = g; this.o = o; this.r = rng(seed); }
   ri(a: number, b: number) { return a + Math.floor(this.r() * (b - a + 1)); }
@@ -285,6 +285,9 @@ export class Bot {
     if ((w === "missile" || w === "super") && wantSuper !== this.superOn && (wantSuper ? supers(g) > 0 : true)) { this.superOn = wantSuper; this.sel = 4; return 0; }
     // Stuck in place in the air (grabbed): mash.
     if (Math.abs(me.x - this.lastX) < 0.1 && air && vy(g) === 0) this.stuck++; else this.stuck = 0;
+    // Walking into a step: hop it.
+    if (Math.abs(me.x - this.lastX) < 0.1 && !air && this.walk > 0) this.blocked++; else if (!air) this.blocked = 0;
+    if (this.blocked > 8 && !air) { this.jumpHold = 14; this.walk = 24; this.blocked = 0; }
     this.lastX = me.x;
     if (this.stuck > 20) { this.mash++; return [K.A, K.B, K.Left, K.Right, K.Up][this.mash % 5] | (this.mash % 2 ? K.A : 0); }
     if (!T) {
@@ -335,6 +338,24 @@ export function walkTo(g: Game, x: number, t: number): number {
   return k;
 }
 
+/** Counts lag: frames in play where the game's own frame counter didn't move. */
+export class Lag {
+  games: Game[]; last: number[]; n: number[]; of: number[]; bins: number[][];
+  constructor(games: Game[]) { this.games = games; this.last = games.map((g) => g.read16(G.gFrameCounter16Bit)); this.n = games.map(() => 0); this.of = games.map(() => 0); this.bins = games.map(() => []); }
+  tick(): void {
+    this.games.forEach((g, i) => {
+      const f = g.read16(G.gFrameCounter16Bit);
+      if (playing(g)) {
+        const b = Math.floor(this.of[i]++ / 300);
+        this.bins[i][b] ??= 0;
+        if (f === this.last[i]) { this.n[i]++; this.bins[i][b]++; }
+      }
+      this.last[i] = f;
+    });
+  }
+  report(): string { return "lag frames in the fight: " + this.games.map((_, i) => `${"AB"[i]} ${this.n[i]}/${this.of[i]} (per 300: ${this.bins[i].join(",")})`).join("; "); }
+}
+
 // ---- One boss, start to end ------------------------------------------------------------------
 export interface Ctx { p: Pair; w: Watch; log: (s: string) => void; frame: number }
 export interface BossSpec {
@@ -373,6 +394,10 @@ export interface BossSpec {
   /** Events to watch for agreement. */
   watchEvents?: number[];
   maxFight?: number;
+  /** The fight ended some other way (e.g. Deorem leaves): why, or null. */
+  ended?: (c: Ctx) => string | null;
+  /** Give up the fight when no enemy's health has changed in either game for this long (default 90 s). */
+  stall?: number;
   /** Navigation keys to a door, if the default (walk + jump) won't do. */
   nav?: (g: Game, d: DoorRow, t: number) => number;
 }
@@ -457,20 +482,31 @@ export async function runBoss(s: BossSpec, seed = 1): Promise<BossResult> {
   const dierHost = s.dier ? p[s.dier] : null;
   const rev0 = dierHost?.revive.stats.revived ?? 0;
   const max = s.maxFight ?? 60 * 60 * 6;
+  let hpSum = -1, hpAt = 0;
+  const lag = new Lag([A, B]);
   for (let t = 0; t < max; t++) {
     const [ka, kb] = s.fight(c);
     step(ka, kb);
+    lag.tick();
     if (dierHost && dieAt < 0 && dying(dierHost.game)) { dieAt = t; log(`${s.dier!.toUpperCase()} died at t${t}`); }
     if (dierHost && dieAt >= 0 && revivedAt < 0 && s.mini && dierHost.revive.stats.revived > rev0) { revivedAt = t; log(`${s.dier!.toUpperCase()} revived ${t - dieAt} f after dying, mid-fight (mini-boss) in ${room(dierHost.game)} at ${pos(dierHost.game).x},${pos(dierHost.game).y}`); }
-    if (dierHost && dieAt >= 0 && !s.mini && wonAt < 0 && !s.beaten(dierHost === p.a ? B : A) && dierHost.revive.stats.revived > rev0) { holdOk = false; w.fail("revive-early", `${s.dier} revived while the boss lived`); }
+    if (dierHost && dieAt >= 0 && !s.mini && wonAt < 0 && !s.beaten(dierHost === p.a ? B : A) && s.present(dierHost === p.a ? B : A) && dierHost.revive.stats.revived > rev0) { holdOk = false; w.fail("revive-early", `${s.dier} revived while the boss lived`); }
     const other = s.dier === "a" ? B : A;
     if (dying(other) && !(s.dier && dieAt >= 0 && other === p[s.dier].game)) { if (!(dierHost && other === dierHost.game)) { log(`the survivor died too at t${t}: game over`); break; } }
-    if (t % 900 === 0) log(`t${t}: boss hp ${sprites(A).filter((x) => !x.secondary && x.health > 1).map((x) => x.id.toString(16) + ":" + x.health).join(" ")} A e${energy(A)} m${missiles(A)} B e${energy(B)} m${missiles(B)}`);
+    if (t % 30 === 0) {
+      const sum = sprites(A).concat(sprites(B)).reduce((n, x) => n + x.health * (x.id + 1), 0);
+      if (sum !== hpSum) { hpSum = sum; hpAt = t; }
+      else if (t - hpAt > (s.stall ?? 5400)) { log(`stalled: no health changed for ${t - hpAt} f; A ${pos(A).x},${pos(A).y} B ${pos(B).x},${pos(B).y}`); break; }
+    }
+    if (t % 900 === 0) log(`t${t}: A ${pos(A).x.toFixed(0)},${pos(A).y.toFixed(0)} B ${pos(B).x.toFixed(0)},${pos(B).y.toFixed(0)} boss hp ${sprites(A).filter((x) => !x.secondary && x.health > 1).map((x) => x.id.toString(16) + ":" + x.health).join(" ")} A e${energy(A)} m${missiles(A)} B e${energy(B)} m${missiles(B)}`);
+    const end = s.ended?.(c);
+    if (end) { log(`t${t}: ${end}`); break; }
     if (s.beaten(A) && s.beaten(B)) { wonAt = t; log(`beaten in both at t${t} (${(t / 60).toFixed(1)} s)`); break; }
     if (wonAt < 0 && s.beaten(A) !== s.beaten(B) && t % 60 === 0) log(`beaten A ${s.beaten(A)} B ${s.beaten(B)}; boss here A ${p.a.self().boss} B ${p.b.self().boss}; modes ${A.read16(G.gMainGameMode)}/${B.read16(G.gMainGameMode)}; B revive decision ${p.b.revive.stats.decision}`);
   }
   sheet.save(`boss_${slug(s.name)}_fight`, enterAt, Math.min(sheet.frames.length, enterAt + 60));
   if (sheet.frames.length - enterAt > 60) sheet.save(`boss_${slug(s.name)}_fight2`, sheet.frames.length - 48);
+  log(lag.report());
   res.won = wonAt >= 0;
   if (!res.won) w.fail("won", `not beaten: A ${s.beaten(A)} B ${s.beaten(B)}`);
   // After: cutscenes, the revive.

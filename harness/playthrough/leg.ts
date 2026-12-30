@@ -192,7 +192,6 @@ export class Leg {
         this.lastGear[i] = now;
       }
     }
-    for (const f of this.watch.failures.splice(this.reportedFailures)) void f;
     while (this.reportedFailures < this.watch.failures.length) {
       const f = this.watch.failures[this.reportedFailures++];
       this.note(`INVARIANT ${f.check} [${f.who}] ${f.detail}`);
