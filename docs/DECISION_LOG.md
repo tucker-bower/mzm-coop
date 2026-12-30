@@ -341,3 +341,10 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** `PSPRITE_FROZEN_METROID` is shared, and `enemies.c` compares sprites by `LivingId`, so a Metroid freezing or thawing, or a waiting pirate joining the hunt, stays one enemy. A guest's killed enemy stays dead until the authority has the kill, and its drop can't be picked up until then (one round trip). A room that locks until its enemies are dead unlocks as soon as its event is set, by a table of the ten rooms in `module/locked_rooms.c`.
 - **Options considered:** for health, only adding the id to the list (still rescales, and drops hits as the id changes) or marking every slot scaled for good (a new enemy in a reused slot would go unscaled). For doors, replaying the death in the guest's game as bosses do (misses a player who never had the enemy), or sending the partner's door state (a protocol change).
 - **Why:** the event already reaches both games, so the doors need nothing new on the wire.
+
+
+## D81: Each game speaks for its own Samus in a Metroid's hold, and either screen wakes an enemy (#73, #74, `agent-default`, 2026-12-30)
+- **Decision:** A Metroid holds whoever touches it, in that player's own game first; a guest reports the hold and its end like a hit. One Metroid can hold each player at once. It lets go if the one it holds falls or leaves. In the authority's game, the partner's screen counts for enemies that wait to be on screen, only at the step that waits. A guest keeps its own on-screen bits.
+- **Options considered:** sending the guest's bombs to the authority to test there (late, and the presence doesn't say which shots are bombs); working out the guest's touch in the authority's game (misses what the guest sees on a slow connection); counting the partner's screen for every enemy and step (the authority would hear enemies it can't see).
+- **Why:** shared enemies already work this way: the player's own game decides what touches them, the authority runs the enemy.
+- **Changes the feel:** a guest away from the authority can now be hurt by enemies that used to pass through them.

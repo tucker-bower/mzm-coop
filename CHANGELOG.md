@@ -9,6 +9,8 @@ All notable changes to Zero Mission Co-op are documented here and published as [
 
 - **A Metroid is one enemy, frozen or not (#64, D80):** freezing changes its sprite's id, which the module took for a new enemy. Its health no longer doubles each time it thaws, both players' missiles come off it, and either player's kill holds in both games. A waiting Space Pirate that joins the hunt had the same doubling.
 - **Rooms that lock until their enemies are dead unlock for both players (#65, D80):** Tourian's six Metroid rooms, the Long Beam's Dessgeega, the bugs, Kraid's Baristutes and the caterpillars.
+- **A Metroid that holds you lets go for your own bombs, whichever player you are (#73, D81).** It takes hold of whoever it touches, slows only them, and lets go if they fall or leave. Before, one holding the guest ignored the guest's bombs, or drained them without ever taking hold.
+- **Enemies that wait to be on screen wake for either player (#74, D81):** Metroids, Skrees, the Long Beam's Dessgeega, Polyps, Rinkas, cannons and black Space Pirates. Enemies off the authority's screen can also touch the guest now; before, they passed through.
 - An enemy a guest kills no longer comes back for a moment on a slow connection before its drop appears.
 
 ## [0.6.0] - 2026-12-24
