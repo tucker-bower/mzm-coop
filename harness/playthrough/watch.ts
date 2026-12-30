@@ -3,7 +3,8 @@
 // energy and ammo stay sane, and no garbage flashes through a room load. `Watch.step()` after
 // each frame of both games; `failures` collects what broke, with frame numbers and context.
 import { createHash } from "node:crypto";
-import { G, playing, brightness, Region, type Game } from "../lib.ts";
+import { G, playing, brightness, type Game } from "../lib.ts";
+import { bankObjects } from "../ext.ts";
 import type { CoopHost } from "../../web/src/link/host.ts";
 
 export interface Failure { frame: number; check: string; who: string; detail: string }
@@ -30,20 +31,23 @@ const room = (g: Game) => `${g.read8(G.gCurrentArea)}:${g.read8(G.gCurrentRoom)}
 const pos = (g: Game) => ({ x: g.read16(G.gSamusData + G.SD_X) / 4, y: g.read16(G.gSamusData + G.SD_Y) / 4 });
 const cam = (g: Game) => ({ x: g.read16(G.gBg1XPosition) / 4, y: g.read16(G.gBg1YPosition) / 4 });
 
-/** OAM entries (of 128) drawn within `r` px of a screen point. */
-function oamNear(g: Game, sx: number, sy: number, r: number): number {
-  const oam = g.region(Region.OAM);
-  let n = 0;
-  for (let i = 0; i < 128; i++) {
-    const a0 = oam[i * 8] | (oam[i * 8 + 1] << 8), a1 = oam[i * 8 + 2] | (oam[i * 8 + 3] << 8);
-    if ((a0 & 0x300) === 0x200) continue; // hidden
-    let y = a0 & 0xff, x = a1 & 0x1ff;
-    if (y >= 160) y -= 256;
-    if (x >= 240) x -= 512;
-    if (Math.abs(x + 8 - sx) < r && Math.abs(y + 8 - sy) < r) n++;
+/** Object widths and heights in pixels, by shape (attr0 bits 14-15) then size (attr1 bits 14-15). */
+const OBJ_SIZE = [[[8, 8], [16, 16], [32, 32], [64, 64]], [[16, 8], [32, 8], [32, 16], [64, 32]], [[8, 16], [8, 32], [16, 32], [32, 64]]];
+/** How far (px, the larger axis) the drawn partner is from a screen point: 0 when their objects'
+ * box holds it. The partner's objects are the bank's first `n` (D49), never the game's OAM. */
+export function partnerOff(g: Game, n: number, sx: number, sy: number): number {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [a0, a1] of bankObjects(g).slice(0, n)) {
+    const [w, h] = OBJ_SIZE[a0 >> 14]?.[a1 >> 14] ?? [8, 8];
+    const x = (((a1 & 0x1ff) - sx + 256) & 0x1ff) - 256, y = (((a0 & 0xff) - sy + 128) & 0xff) - 128; // both wrap
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x + w);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y + h);
   }
-  return n;
+  return Math.max(x0, -x1, y0, -y1, 0);
 }
+
+/** The drawn partner may trail this far behind (they're a frame or two old). */
+const PARTNER_NEAR = 16;
 
 export interface WatchOpts {
   /** Frames a shared value may disagree before it's a failure. */
@@ -74,7 +78,7 @@ export class Watch {
   private sameFrames = [0, 0];
   private partnerSeen: boolean[][] = [[], []];
   /** Counts for the log. */
-  stats = { framesTogether: 0, partnerDrawn: 0, flickers: 0, loads: 0, maxLoadBright: 0 };
+  stats = { framesTogether: 0, partnerDrawn: 0, flickers: 0, loads: 0, maxLoadBright: 0, maxPartnerOff: 0 };
   enabled = true;
   /** Checks to skip for a while (a leg that knows a screen is meant to be still): name -> until frame. */
   quiet = new Map<string, number>();
@@ -156,7 +160,11 @@ export class Watch {
       if (onScreen) {
         this.stats.partnerDrawn += drawn ? 1 : 0;
         this.hold(`partner-drawn.${who}`, drawn || me.partnerPresence === null, 45, () => `${who} doesn't draw the partner at screen ${sx.toFixed(0)},${sy.toFixed(0)}`);
-        if (drawn) this.hold(`partner-place.${who}`, oamNear(g, sx, sy - 16, 40) > 0, 20, () => `${who} draws the partner but nothing is near ${sx.toFixed(0)},${sy.toFixed(0)}`);
+        if (drawn) {
+          const off = partnerOff(g, me.mailbox.partnerOamCount, Math.round(sx), Math.round(sy) - 16);
+          this.stats.maxPartnerOff = Math.max(this.stats.maxPartnerOff, off);
+          this.hold(`partner-place.${who}`, off <= PARTNER_NEAR, 20, () => `${who} draws the partner ${off} px from where they are (${sx.toFixed(0)},${sy.toFixed(0)})`);
+        }
         const h = this.partnerSeen[i];
         h.push(drawn);
         if (h.length > 3) h.shift();

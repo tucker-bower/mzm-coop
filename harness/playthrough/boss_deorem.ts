@@ -31,9 +31,10 @@ export function deoremBot(g: Game, seed: number, midX: number, side: number) {
       hp = e.health;
       if (shut > 0) shut--;
       if (!open) { shut = 0; return null; }
-      return shut > 0 ? null : { x: e.x * 16, y: e.y * 16, r: 15 };
+      // Only from below (the jaw covers its sides), so not while it's down.
+      return shut > 0 || e.y * 16 > 100 ? null : { x: e.x * 16, y: e.y * 16 + 5, r: 8 };
     },
-    weapon: () => "missile", minX: midX - 76, maxX: midX + 76, near: 40, far: 80, gap: 13,
+    weapon: () => "missile", minX: midX - 76, maxX: midX + 76, near: 44, far: 100, gap: 16, lines: side ? ["up", "up45"] : ["up"],
     rest: (g) => { const e = eye(g); return e ? (e.x * 16 > midX ? e.x * 16 - 52 - side : e.x * 16 + 52 + side) : midX; },
     hazards: (g) => sprites(g).filter((x) => x.secondary && x.id === THORN).map((x) => ({ x: x.x * 16, y: x.y * 16 })),
   });

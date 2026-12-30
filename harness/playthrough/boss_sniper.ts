@@ -25,6 +25,7 @@ export interface SniperOpts {
   lines?: ("straight" | "up45" | "up" | "down45")[];
   jump?: boolean;
 }
+// Muzzles, measured (px from her feet): level 27 up; 45 degrees up from (13, 39); up (4, 44).
 const TAP = 2;
 const SD_DIRECTION = 14; // struct SamusData.direction (u16, KEY_LEFT/RIGHT)
 export class Sniper {
@@ -53,17 +54,19 @@ export class Sniper {
     if (M) {
       const dx = M.x - me.x, ax = Math.abs(dx);
       const errs: Record<string, number> = {
-        straight: Math.abs(me.y - 28 - M.y),
-        up45: ax < 18 ? 1e9 : Math.abs(me.y - 42 - M.y - (ax - 12)),
+        straight: Math.abs(me.y - 27 - M.y),
+        up45: ax < 18 ? 1e9 : Math.abs(me.y - 39 - M.y - (ax - 13)),
         up: ax,
-        down45: ax < 18 || !air ? 1e9 : Math.abs(M.y - (me.y - 16) - (ax - 12)),
+        down45: ax < 18 || !air ? 1e9 : Math.abs(M.y - (me.y - 17) - (ax - 12)),
       };
       if (me.y - 44 < M.y) errs.up = 1e9;
+      for (const l of ["straight", "up45", "up", "down45"]) if (!lines.includes(l as "up")) errs[l] = 1e9;
       for (const l of lines) if (errs[l] / (l === "up" ? 1 : 1.2) < bestErr) { bestErr = errs[l]; aim = l; }
       // Where to be: for a mark above, the 45 line's column; for a level one, anywhere in range.
-      const side = dx > 0 ? -1 : 1, up = me.y - 42 - M.y;
+      const side = dx > 0 ? -1 : 1, up = me.y - 39 - M.y;
       const near = o.near ?? 48, far = o.far ?? 130;
-      if (up > M.r + 6 && lines.includes("up45")) want = M.x + side * Math.max(near, Math.min(far, up + 12));
+      if (up > M.r + 6 && !lines.includes("up45") && lines.includes("up")) want = M.x;
+      else if (up > M.r + 6 && lines.includes("up45")) want = M.x + side * Math.max(near, Math.min(far, up + 13));
       else want = ax < near ? M.x + side * near : ax > far ? M.x + side * far : me.x;
       if (want < o.minX || want > o.maxX) { const other = M.x - (want - M.x); if (other >= o.minX && other <= o.maxX) want = other; }
       if (dx !== 0 && this.t % 2 === 0 && Math.abs(want - me.x) < 8) k |= 0;
@@ -71,7 +74,7 @@ export class Sniper {
     const av = o.avoid?.(g);
     if (av && want > av[0] && want < av[1]) want = Math.abs(want - av[0]) < Math.abs(want - av[1]) ? av[0] : av[1];
     want = Math.max(o.minX, Math.min(o.maxX, want));
-    if (Math.abs(want - me.x) > 6) k |= want < me.x ? K.Left : K.Right;
+    if (Math.abs(want - me.x) > (M && want === M.x ? 3 : 6)) k |= want < me.x ? K.Left : K.Right;
     const facing = (g.read8(G.gSamusData + SD_DIRECTION) & K.Right) ? 1 : -1;
     const need = M ? (M.x > me.x ? 1 : -1) : facing;
     const turning = M && facing !== need;
@@ -90,7 +93,7 @@ export class Sniper {
       else if (k & (K.Left | K.Right) && moved < 0.1) { if (++this.blocked > 6) { this.hold = 18; this.blocked = 0; } }
       else this.blocked = 0;
       // A mark above a level shot but in reach of a jump.
-      if (o.jump !== false && M && !onLine && w !== "hold" && me.y - 28 - M.y > M.r && me.y - 28 - M.y < 70 && lines.includes("straight") && this.t % 20 === 0) this.hold = Math.min(22, 8 + Math.floor((me.y - 28 - M.y) / 4));
+      if (o.jump !== false && M && !onLine && w !== "hold" && me.y - 27 - M.y > M.r && me.y - 27 - M.y < 70 && lines.includes("straight") && this.t % 20 === 0) this.hold = Math.min(22, 8 + Math.floor((me.y - 27 - M.y) / 4));
     }
     // Fire.
     if (this.tap > 0) { this.tap--; k |= K.B; if (w === "missile" || w === "super") k |= K.R; return k; }

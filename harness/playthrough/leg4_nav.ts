@@ -36,18 +36,26 @@ const jump = (d: number, hold: number, from = 0): Move => ({
   },
   done: (i, g) => i > 5 && settled(g),
 });
-/** Up a shaft: jump at one wall, kick off it to the other (and back). */
-const wallJump = (d: number, kicks: number): Move => ({
-  name: `wall${d > 0 ? "R" : "L"}${kicks}`, max: 40 + kicks * 45, noFire: true,
-  keys: (i, g) => {
-    if (HANG.has(pose(g))) return dk(facing(g)) | (i % 6 < 2 ? Key.A : 0);
-    if (PULL.has(pose(g))) return dk(facing(g));
-    const n = Math.floor(i / 36), k = i % 36, s = n % 2 ? -d : d;
-    if (n === 0) return dk(s) | (k < 26 ? Key.A : 0);
-    return k < 3 ? dk(s) : dk(s) | (k < 30 ? Key.A : 0);
-  },
-  done: (i, g) => i > 8 && settled(g),
-});
+/** Up a shaft: a spin jump at one wall, and a kick off each wall she touches (away, then A).
+ *  With `cross`, she then keeps going that way: to the ledge on the other side. */
+const wallJump = (d: number, kicks: number, from = 0): Move => {
+  let s = d, n = 0, lastX = -1, kick = 0;
+  return {
+    name: `wall${d > 0 ? "R" : "L"}${kicks}${from ? "@" + from : ""}`, max: 60 + kicks * 50, noFire: true,
+    keys: (i, g) => {
+      if (i === 0) { s = d; n = 0; lastX = -1; kick = 0; }
+      if (HANG.has(pose(g))) return dk(facing(g)) | (i % 6 < 2 ? Key.A : 0);
+      if (PULL.has(pose(g))) return dk(facing(g));
+      const x = samus(g).x, stopped = i > 6 && Math.abs(x - lastX) < 0.1;
+      lastX = x;
+      if (kick === 1) { kick = 2; return dk(s) | Key.A; }
+      if (n < kicks && stopped && kick === 0 && g.readS16(G.gSamusData + G.SD_Y_VELOCITY) < 90) { s = -s; n++; kick = 1; return dk(s); }
+      if (kick && ++kick > 9) kick = 0;
+      return (i < 3 || i >= from ? dk(s) : 0) | Key.A;
+    },
+    done: (i, g) => i > 8 && settled(g),
+  };
+};
 const drift = (d: number): Move => ({ name: `drift${d}`, max: 90, keys: (i, g) => (HANG.has(pose(g)) ? dk(facing(g)) | (i % 6 < 2 ? Key.A : 0) : dk(d)), done: (i, g) => i > 2 && settled(g) });
 /** Space jumps up (full suit): A again each time she starts to fall. */
 const spaceJump = (d: number, n: number, from = 0): Move => ({
@@ -244,7 +252,7 @@ export class Nav {
     if (!onGround(sim)) return ab.space && !none ? [drift(0), drift(1), drift(-1), spaceJump(1, 40), spaceJump(-1, 40), spaceJump(0, 40)] : [drift(0), drift(1), drift(-1)];
     const out: Move[] = [];
     for (const d of [1, -1]) {
-      out.push(run(d, 8 + j()), run(d, 26 + j()), jump(d, 28), jump(d, 12 + j()), jump(d, 4), jump(d, 28, 10 + j()), jump(d, 28, 20), wallJump(d, 2), wallJump(d, 4));
+      out.push(run(d, 8 + j()), run(d, 26 + j()), jump(d, 28), jump(d, 12 + j()), jump(d, 4), jump(d, 28, 10 + j()), jump(d, 28, 20), wallJump(d, 1), wallJump(d, 3), wallJump(d, 7));
       out.push(shoot(d), shoot(d, -1), shoot(d, -2));
       if (ab.missiles && !none) out.push(shoot(d, 0, 2, Key.R), shoot(d, -1, 2, Key.R));
       if (ab.space && !none) out.push(spaceJump(d, 50 + j()), spaceJump(d, 110), spaceJump(d, 90, 40));

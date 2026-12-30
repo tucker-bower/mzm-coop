@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { linkedPair, warp, playing, brightness, writePng, core, coopRom, ROOT, G, Key, sprites, type Game } from "../lib.ts";
-import { bankObjects } from "../ext.ts";
+import { partnerOff } from "./watch.ts";
 import { defaults, type Values } from "../../web/src/settings.ts";
 import { CoopHost } from "../../web/src/link/host.ts";
 import { localPair, pump } from "../../web/src/link/protocol.ts";
@@ -208,14 +208,9 @@ export class Watch {
         this.drawOff[side] = n === 0 ? this.drawOff[side] + 1 : 0;
         if (this.drawOff[side] > 45) this.fail(`${W} draws partner`, `same room ${room(me)}, partner at screen ${sx | 0},${sy | 0}, not drawn for 45 frames`);
         if (n > 0) {
-          const objs = bankObjects(me).slice(0, n);
-          const near = objs.some((o) => {
-            const ox = o[1] & 0x1ff, oy = o[0] & 0xff;
-            const dx = ((ox - sx + 256) % 512) - 256, dy = ((oy - sy + 128) % 256) - 128;
-            return Math.abs(dx + 8) < 48 && dy > -72 && dy < 24;
-          });
+          const off = partnerOff(me, n, Math.round(sx), Math.round(sy) - 16), near = off <= 16;
           this.drawFar[side] = near ? 0 : this.drawFar[side] + 1;
-          if (this.drawFar[side] > 30) this.fail(`${W} partner place`, `partner drawn away from where they are (${room(me)}, want ~${sx | 0},${sy | 0}, objects ${objs.slice(0, 3).map((o) => `${o[1] & 0x1ff},${o[0] & 0xff}`).join(" ")})`);
+          if (this.drawFar[side] > 30) this.fail(`${W} partner place`, `partner drawn away from where they are (${room(me)}, want ~${sx | 0},${sy | 0}, ${off} px off)`);
         }
       } else this.drawOff[side] = 0;
       const apart = room(me) !== room(them) && playing(me);
@@ -253,7 +248,7 @@ export class Watch {
 }
 
 /** A linked pair under a Watch. */
-export async function watchedPair(rules: Partial<Values> = {}, state?: Uint8Array, log?: (s: string) => void) {
+export async function watchedPair(rules: Values = {}, state?: Uint8Array, log?: (s: string) => void) {
   const p = await linkedPair({ ...defaults(), ...rules }, state);
   const w = new Watch(p, log);
   w.run(10);
@@ -262,7 +257,7 @@ export async function watchedPair(rules: Partial<Values> = {}, state?: Uint8Arra
 
 /** A pair loaded the way the page loads saved games: each host gets its file, both linked,
  * then each boots past the title and file select into play (lobby.ts, boot.ts). */
-export async function pairFromSaves(saveA: Uint8Array, saveB: Uint8Array, rules: Partial<Values> = {}, log?: (s: string) => void) {
+export async function pairFromSaves(saveA: Uint8Array, saveB: Uint8Array, rules: Values = {}, log?: (s: string) => void) {
   const c = await core();
   const rom = coopRom();
   const [la, lb] = localPair();

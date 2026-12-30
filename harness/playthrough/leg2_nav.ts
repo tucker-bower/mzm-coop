@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { G, Key as K, Region, core, coopRom, playing, sprites, type Game } from "../lib.ts";
 import { HATCH_MISSILE } from "../../web/src/generated/game.ts";
-import { snapTerrain, samus, pose, area, roomNo, energy, areaDoors, doorTarget, hatches, breaker, onGround, CLIP, BEH, type Terrain } from "./room.ts";
+import { snapTerrain, samus, pose, area, roomNo, energy, areaDoors, doorTarget, hatches, breaker, onGround, romSym, CLIP, BEH, type Terrain } from "./room.ts";
 import { leg2Field, BALL, STAND, type L2Field, type Can } from "./leg2_field.ts";
 
 const NAV_VERSION = 1;
@@ -54,10 +54,20 @@ export interface NavGoal {
 }
 const key = (g: Game) => `${area(g)}:${roomNo(g)}`;
 
+/** The room a door leads to instead, once its event has happened (sEventBasedConnections). */
+function eventDoor(g: Game, a: number, id: number): number | null {
+  const b = romSym("sEventBasedConnections");
+  for (let i = 40; i >= 0; i--) {
+    const [ra, rd, ev, to] = [0, 1, 2, 3].map((k) => g.read8(b + i * 4 + k));
+    if (ra === a && rd === id && ((g.read32(G.gEventsTriggered + (ev >> 5) * 4) >>> (ev & 31)) & 1)) return areaDoors(g, a)[to].room;
+  }
+  return null;
+}
 /** Through door `id` of this area's table. */
 export function door(g: Game, id: number, extra: Partial<NavGoal> = {}): NavGoal {
   const d = areaDoors(g, area(g))[id], to = doorTarget(g, area(g), d)!;
-  const dest = `${to.area}:${to.room}`, from = key(g);
+  const ev = eventDoor(g, area(g), id), from = key(g);
+  const dest = ev !== null ? `${area(g)}:${ev}` : `${to.area}:${to.room}`;
   const lift = (d.type & 0xf) === 1 && d.x1 - d.x0 === 2 && (d.y0 < 5 || d.y0 > 15) && d.type !== 0x61;
   const cells = (gg: Game) => {
     if (lift) {
@@ -161,7 +171,7 @@ function search(real: Game, goal: NavGoal, o: PlanOpts): Plan {
   const budget = o.budget ?? 60000;
   let seed = (o.seed ?? 1) * 7919 >>> 0 || 1;
   const rnd = () => ((seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0) / 2 ** 32);
-  const ab = { ...can(real), speed: can(real).speed && goal.speed === true }, fields = new Map<string, L2Field>();
+  const ab: Can = { ...can(real), speed: can(real).speed && goal.speed === true }, fields = new Map<string, L2Field>();
   const fieldNow = (gg: Game): L2Field => {
     const k = clipHash(gg);
     let f = fields.get(k);
@@ -303,6 +313,11 @@ function moves(g: Game, f: L2Field, ab: Can, goal: NavGoal, rnd: () => number): 
     add(`shoot${d}`, brk && dir === d ? 2.5 : 0.15, 18, (i) => (i < 2 ? dk(d) : 0) | (i % 7 === 4 ? K.B : 0) | (brk === "missile" ? K.R : 0), undefined, true);
     add(`crouchshoot${d}`, brk && dir === d ? 1 : 0.05, 26, (i) => (i < 2 ? dk(d) : i < 5 ? K.Down : 0) | (i > 9 && i % 7 === 4 ? K.B : 0) | (brk === "missile" ? K.R : 0), undefined, true);
     add(`shootdiag${d}`, brk && up ? 1 : 0.1, 20, (i) => (i < 2 ? dk(d) : K.L) | (i % 7 === 5 ? K.B : 0) | (brk === "missile" ? K.R : 0), undefined, true);
+  }
+  if (goal.speed && ab.speed) {
+    for (const d of [1, -1]) add(`sprint${d}`, 2, 200, () => dk(d), (i, gg) => i > 90 && vx(gg) === 0);
+    if (boosting(g)) add("charge", 6, 14, (i) => (i < 8 ? K.Down : 0), undefined, true);
+    add("spark", g.read8(G.gSamusData + G.SD_INVINCIBLE + 2) ? 8 : 0.01, 260, (i) => (i > 1 && i < 6 ? K.A : 0), (i, gg) => i > 40 && onGround(gg), true);
   }
   add("jumpup", up ? 1.2 : 0.2, 30, (i) => (i < 26 ? K.A : 0), landed);
   if (ab.morph) add("morph", toBall ? 5 : 0.25, 22, (i) => (i < 3 || (i >= 7 && i < 10) ? K.Down : 0), (i, gg) => i > 10 && pose(gg) === 17, true);

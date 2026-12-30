@@ -1,20 +1,20 @@
-// The navigator: drives one Samus by buttons to a goal (a door, a point, the partner, anything
-// a predicate can say), the way a decent player would. It reads the room's clipdata, builds a
-// cost-to-go field (field.ts), and searches over Samus's moves (macros.ts) by playing them in a
-// scratch copy of the game (best-first, the field as heuristic). The real game then plays the
-// found moves' exact buttons; if the real game drifts from the plan (an enemy, the partner, a
-// knock-back), it plans again from where she is. Stuck detection says when it can't.
+// The navigator: drives one Samus by buttons to a goal (a door, a point, the partner, anything a
+// predicate can say). The moves are found by leg2_nav.ts's search, which plays them in a scratch
+// copy of the game; Pilot is the frame-by-frame driver around it: it hands out the plan's exact
+// buttons, plans again when the real game drifts from the plan (an enemy, the partner, a
+// knock-back), sits with hint statues that block the way (statues.ts), and presses A through banners.
 //
 //   const pilot = new Pilot(game, { name: "A", seed: 1 });
-//   pilot.goal = doorGoal(game, doorId) | pointGoal(x, y) | followGoal(() => otherPos) | ...
+//   pilot.setGoal(doorGoal(game, doorId) | pointGoal(x, y) | followGoal(() => otherPos) | ...);
 //   each frame: keys = pilot.keys();  ... step the game(s) with them
-//   pilot.reached, pilot.stuck (frames without progress), pilot.log
+//   pilot.reached, pilot.stuck (frames without progress), pilot.moves
 import { G, Key, playing, type Game } from "../lib.ts";
 import { core, coopRom } from "../lib.ts";
-import { snapTerrain, samus, pose, area, roomNo, energy, doorsOf, areaDoors, doorTarget, breaker, BEH, CLIP, type Terrain, type Door } from "./room.ts";
+import { snapTerrain, samus, pose, area, roomNo, energy, doorsOf, areaDoors, doorTarget, BEH, type Terrain, type Door } from "./room.ts";
 import { buildField, without, STAND, BALL, type Abilities, type Field, type Cell } from "./field.ts";
 import { hintStatue, chozoBall, SPOSE_GRABBED, type HintStatue } from "./statues.ts";
 import * as M from "./macros.ts";
+import * as Nav from "./leg2_nav.ts";
 
 export { M };
 
@@ -46,7 +46,8 @@ export interface Goal {
 export function doorGoal(g: Game, id: number): Goal {
   const a = area(g);
   const d = areaDoors(g, a)[id];
-  const to = doorTarget(g, a, d)!;
+  // Where it leads now: some doors change with the story (leg2_nav.ts door()).
+  const [ta, tr] = Nav.door(g, id).rooms![0].split(":").map(Number), to = { area: ta, room: tr };
   const cells: Cell[] = [];
   for (let x = d.x0; x <= d.x1; x++) for (let y = d.y0; y <= d.y1; y++) cells.push({ x, y, m: -1 });
   return {
@@ -137,13 +138,6 @@ export function ballGoal(taken: (g: Game) => boolean, name = "chozoBall"): Goal 
   };
 }
 
-interface Node {
-  state: Uint8Array;
-  h: number;
-  g: number;
-  path: { m: M.Macro; keys: number[]; x: number; y: number }[];
-}
-
 let scratch: Game | null = null;
 /** One scratch game per process: the search plays moves in it. */
 async function scratchGame(): Promise<Game> {
@@ -154,7 +148,7 @@ async function scratchGame(): Promise<Game> {
   }
   return scratch;
 }
-export async function initPilots(): Promise<void> { await scratchGame(); }
+export async function initPilots(): Promise<void> { await scratchGame(); await Nav.initNav(); }
 
 export interface PilotOpts {
   name: string;
@@ -202,6 +196,8 @@ export class Pilot {
     this.stuck = 0;
     this.best = Infinity;
     this.field = null;
+    this.track = [];
+    this.first = [];
     this.start = { area: area(this.g), room: roomNo(this.g) };
   }
 
@@ -283,6 +279,7 @@ export class Pilot {
       this.field = null;
       this.best = Infinity;
     }
+    if (pose(g) === G.SPOSE_USING_AN_ELEVATOR && !this.queue.length) { this.stuck = 0; return 0; } // riding
     if (pose(g) === SPOSE_GRABBED) { this.queue = []; this.stuck = 0; this.field = null; return 0; } // the statue has her
     this.ensureField();
     const v = this.value();
@@ -330,150 +327,38 @@ export class Pilot {
 
   /** Failed plans in a row: each looks further than the last. */
   private hard = 0;
+  /** Moves to try first (the partner's, through the same door). */
+  first: Nav.Step[] = [];
+  /** The moves planned since the goal was set, for a partner to try. */
+  track: Nav.Step[] = [];
 
   /** Plans moves from the real game's state into the queue. */
   plan(): void {
     const g = this.g;
     this.plans++;
-    const sim = scratch!;
     this.fieldAt = -9999;
     this.ensureField();
-    const root: Node = { state: g.saveState(), h: this.value(), g: 0, path: [] };
-    const e0 = energy(g);
-    const startRoom = { area: area(g), room: roomNo(g) };
-    // Nowhere to go from here (the field can't reach the goal): look only a little way.
-    const budget = root.h === Infinity ? 6 : (this.o.budget ?? 40) * [1, 3, 8, 16][Math.min(3, this.hard)];
-    const enough = this.sub ? Infinity : 24; // far enough for one plan
-    const sub = this.sub;
-    const arrived = () => (sub ? pose(sim) === SPOSE_GRABBED : this.goal!.reached(sim, startRoom));
-    const open: Node[] = [root];
-    const seen = new Map<string, number>();
-    let best: Node = root;
-    let found: Node | null = null;
-    const W = 0.004; // cost per frame, in blocks
-    for (let n = 0; n < budget && open.length && !found && best.h > root.h - enough; n++) {
-      let oi = 0;
-      for (let i = 1; i < open.length; i++) if (open[i].h + W * open[i].g < open[oi].h + W * open[oi].g) oi = i;
-      const node = open.splice(oi, 1)[0];
-      for (const mac of this.candidates(sim, node.state)) {
-        sim.loadState(node.state);
-        const keys: number[] = [];
-        let left = false, dead = false;
-        for (let i = 0; i < mac.max; i++) {
-          let k = mac.keys(i, sim);
-          if (!mac.noFire) k |= M.reflexFire(sim, i, { enemies: this.o.shootEnemies !== false });
-          keys.push(k);
-          sim.runFrame(k);
-          if (sim.read16(G.gSubGameMode1) !== G.SUB_GAME_MODE_PLAYING || area(sim) !== startRoom.area || roomNo(sim) !== startRoom.room) { left = true; break; }
-          if (energy(sim) === 0 || sim.read16(G.gSubGameMode1) === G.SUB_GAME_MODE_DYING) { dead = true; break; }
-          if (arrived()) break;
-          if (mac.done?.(i, sim)) break;
-        }
-        if (dead) continue;
-        const p = samus(sim);
-        const step = { m: mac, keys, x: p.x, y: p.y };
-        if (left) {
-          // Through a door: run the transition to see where to.
-          for (let i = 0; i < 900 && !(playing(sim) && (area(sim) !== startRoom.area || roomNo(sim) !== startRoom.room)); i++) sim.runFrame(0);
-          const ok = this.goal!.roomOk ? this.goal!.roomOk(area(sim), roomNo(sim)) : false;
-          if (ok || this.goal!.reached(sim, startRoom)) { found = { state: node.state, h: 0, g: node.g + keys.length, path: [...node.path, step] }; break; }
-          continue;
-        }
-        if (arrived()) { found = { state: node.state, h: 0, g: node.g + keys.length, path: [...node.path, step] }; break; }
-        const h = this.value(sim, this.view(sim).f) + (e0 - energy(sim)) * 0.15;
-        const cost = node.g + keys.length;
-        const fine = h < 3 || this.hard > 1 ? 3 : 6;
-        const key = `${Math.round(p.x / fine)},${Math.round(p.y / 6)},${M.inBall(sim) ? 1 : 0},${sim.read8(G.gSamusData + G.SD_STANDING)},${clipHash(sim)},${M.facing(sim)}`;
-        const prev = seen.get(key);
-        if (prev !== undefined && prev <= h + W * cost) continue;
-        seen.set(key, h + W * cost);
-        const child: Node = { state: sim.saveState(), h, g: cost, path: [...node.path, step] };
-        open.push(child);
-        if (h < best.h - 0.01) best = child;
-      }
-      // Each state is ~1 MB: keep the most hopeful.
-      if (open.length > 250) { open.sort((a, b) => (a.h + W * a.g) - (b.h + W * b.g)); open.length = 180; }
-    }
-    const pick = found ?? (best !== root && best.h < root.h - 0.3 ? best : null);
-    if (!pick) {
+    const goal = this.goal!, sub = this.sub, start = { area: area(g), room: roomNo(g) };
+    const door = goal.door !== undefined ? Nav.door(g, goal.door) : null;
+    const nav: Nav.NavGoal = sub
+      ? { name: "hand", cells: () => [{ x: Math.floor(sub.hand.x / 16), y: Math.floor((sub.hand.y - 1) / 16) }], reached: (gg) => pose(gg) === SPOSE_GRABBED }
+      : door ?? { name: goal.name, cells: (gg, t) => goal.cells(gg, t), reached: (gg) => goal.reached(gg, start) || (goal.idle?.(gg) ?? false) };
+    const budget = (this.o.budget ?? 40) * [250, 500, 1000, 1500][Math.min(3, this.hard)];
+    const p = Nav.plan(g, nav, { chunk: 24, budget: this.field && this.value() === Infinity ? 1500 : budget, noCache: true, seed: 1 + Math.floor(this.rnd() * 1e6), first: this.first.length ? this.first : undefined });
+    this.first = [];
+    if (!p.steps.length) {
       this.failedPlans++;
       this.hard++;
-      if (this.hard > 4) this.hard = 1;
-      // Nothing better: a random move to shake things up.
-      const ms = this.candidates(sim, root.state);
-      const m = ms[Math.floor(this.rnd() * ms.length)];
-      const keys: number[] = [];
-      for (let i = 0; i < m.max; i++) keys.push(m.keys(i, g));
-      this.queue = [{ keys, at: 0, x: -999, y: -999, name: m.name + "?" }];
+      this.queue = [{ keys: new Array(20).fill(0), at: 0, x: NaN, y: NaN, name: "wait?" }];
       return;
     }
     this.hard = 0;
-    this.queue = pick.path.map((s) => ({ keys: s.keys, at: 0, x: s.x, y: s.y, name: s.m.name }));
+    this.track.push(...p.steps);
+    this.queue = p.steps.map((s) => ({ keys: s.keys, at: 0, x: s.x, y: s.y, name: s.name }));
     // The last move ends at the goal: don't check its end point.
-    if (found) this.queue[this.queue.length - 1].x = NaN;
-    for (const s of pick.path) this.moves.push(s.m.name);
+    if (p.found) this.queue[this.queue.length - 1].x = NaN;
+    for (const s of p.steps) this.moves.push(s.name);
     if (this.moves.length > 40) this.moves.splice(0, this.moves.length - 40);
-  }
-
-  /** The moves worth trying from a state (with a little variety in timings). */
-  private candidates(sim: Game, state: Uint8Array): M.Macro[] {
-    sim.loadState(state);
-    const ab = abilities(sim);
-    const { t, f } = this.view(sim);
-    const j = () => Math.floor(this.rnd() * 3);
-    const p = samus(sim), bx = Math.floor(p.x / 16), by = Math.floor((p.y - 1) / 16);
-    const ball = M.inBall(sim);
-    const close = this.value(sim, f) < 4 || this.hard > 0;
-    // What there is to break near her.
-    const brk = new Set<string>();
-    for (let dx = -7; dx <= 7; dx++) for (let dy = -6; dy <= 4; dy++) {
-      const x = bx + dx, y = by + dy, b = t.behav(x, y), br = breaker(b);
-      if (br) brk.add(br);
-      if (b >= BEH.HIDDEN_TANK_FIRST && b < BEH.TANK_FIRST) brk.add("shot");
-      if (t.type(x, y) === CLIP.DOOR) brk.add(b === BEH.PB_DOOR ? "pb" : b === BEH.MISSILE_DOOR ? "missile" : b === BEH.SUPER_DOOR ? "super" : "shot");
-    }
-    const out: M.Macro[] = [];
-    // Does the way go up from around here (bomb jumps)?
-    const n = f.next(bx, by, ball ? BALL : STAND);
-    let rises = false;
-    for (let c = n, k = 0; c && k < 6; k++, c = f.next(c.x, c.y, c.m)) if (c.m === BALL && c.y < by - 1) rises = true;
-    if (ball) {
-      out.push(M.roll(1, 10 + j()), M.roll(-1, 10 + j()), M.roll(1, 24), M.roll(-1, 24));
-      if (close) out.push(M.roll(1, 3), M.roll(-1, 3), M.roll(1, 5 + j()), M.roll(-1, 5 + j()));
-      if (ab.hiJump) for (const d of [1, -1, 0]) out.push(M.jump(d, 24, 0), M.jump(d, 8 + j(), 0));
-      if (ab.bombs && (brk.has("bomb") || rises || this.hard > 0)) {
-        out.push(M.bomb(0), M.bomb(1), M.bomb(-1));
-        if (rises || this.hard > 0) out.push(M.ibj(0), M.ibj(1), M.ibj(-1));
-      }
-      if (ab.pbs && brk.has("pb")) out.push(M.powerBomb());
-      out.push(M.unmorph());
-      return out;
-    }
-    const pz = pose(sim);
-    if (pz >= M.HANG_FIRST && pz <= M.HANG_LAST) return [M.climb(), M.letGo()];
-    const ground = sim.read8(G.gSamusData + G.SD_STANDING) === G.STANDING_GROUND;
-    if (!ground) {
-      out.push(M.drift(1), M.drift(-1), M.drift(0));
-      if (ab.morph) out.push(M.airMorph(0), M.airMorph(1), M.airMorph(-1));
-      if (ab.space) out.push(M.spaceJump(1), M.spaceJump(-1));
-      return out;
-    }
-    const under = t.behav(bx, by + 1);
-    if (under === BEH.ELEVATOR_DOWN || under === BEH.ELEVATOR_UP) out.push(M.lift(under === BEH.ELEVATOR_UP));
-    out.push(M.run(1, 10 + j()), M.run(-1, 10 + j()), M.run(1, 24 + j()), M.run(-1, 24 + j()));
-    if (close) out.push(M.run(1, 4), M.run(-1, 4));
-    for (const d of [1, -1]) out.push(M.jump(d, 24, 0), M.jump(d, 10 + j(), 0), M.jump(d, 4, 0), M.jump(d, 24, 10 + j()));
-    if (this.hard > 0) for (const d of [1, -1]) out.push(M.jump(d, 24, 18 + j()), M.jump(d, 16 + j(), 6), M.runJump(d, 8 + j() * 4));
-    if (ab.space) for (const d of [1, -1]) out.push(M.spaceJump(d));
-    out.push(M.jump(0, 24));
-    if (ab.morph) {
-      out.push(M.morph());
-      if (this.hard > 0) for (const d of [1, -1]) out.push(M.jumpMorph(d, 24, 14 + j() * 3), M.jumpMorph(d, 14, 8 + j() * 2));
-    }
-    if (brk.has("shot") || this.hard > 1) out.push(M.shoot(1, -1), M.shoot(-1, -1), M.jumpShootDown(), M.jumpShootUp(), M.shootDiag(1, true), M.shootDiag(-1, true), M.shootDiag(1, false), M.shootDiag(-1, false), M.crouchShoot(1), M.crouchShoot(-1));
-    if (ab.missiles && (brk.has("missile") || this.hard > 1)) out.push(M.shoot(1, 0, true), M.shoot(-1, 0, true), M.shoot(1, -1, true));
-    out.push(M.wait(20));
-    return out;
   }
 
   /** Between moves (no move half-played): a good moment to stop and wait. */

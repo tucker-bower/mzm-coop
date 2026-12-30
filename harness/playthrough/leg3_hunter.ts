@@ -1,14 +1,29 @@
 // Metroid hunting by buttons: freeze with the Ice Beam, then missiles; bomb one off when it
 // latches on. One Hunter per Samus; it reads its own game and presses keys, never writes.
 import { G, K, playing, samus, pose, vy, metroids, awake, grabbed, missiles, supers, cam, freezeOf, sprites, type Metroid } from "./leg3_kit.ts";
-import { terrain } from "./room.ts";
+import { terrain, romSym } from "./room.ts";
 import type { Game } from "../lib.ts";
 
+/** Super missiles selected (gSamusWeaponInfo.weaponHighlighted, after diagonalAim and newProjectile). */
+export const superOn = (g: Game) => (g.read8(romSym("gSamusWeaponInfo") + 2) & 2) !== 0;
 const BALL = new Set([16, 17, 18, 20, 43, 49, 50]);
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
   return () => ((s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0) / 2 ** 32);
 }
+
+/** Whether a missile from (x0,y0) gets to (x1,y1) (pixels) with no wall between. */
+export function clearShot(g: Game, x0: number, y0: number, x1: number, y1: number): boolean {
+  const t = terrain(g), d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 6);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
+    if (d - Math.hypot(x - x0, y - y0) < 18) break;
+    if (t.solid(Math.floor(x / 16), Math.floor(y / 16))) return false;
+  }
+  return true;
+}
+/** Drops on the floor or in the air (energy, missiles, supers, power bombs). */
+export const drops = (g: Game) => sprites(g).filter((s) => !s.secondary && ((s.id >= G.PSPRITE_LARGE_ENERGY_DROP && s.id <= G.PSPRITE_LARGE_ENERGY_DROP + 5)));
 
 export class Hunter {
   g: Game; r: () => number;
@@ -20,13 +35,15 @@ export class Hunter {
   letHold = false;
   /** Only freeze, never fire missiles (repros). */
   noMissiles = false;
+  private sel = 0;
+  private dropFor = 0;
   constructor(g: Game, seed: number) { this.g = g; this.r = rng(seed); }
 
   near(max = 220): Metroid[] {
     const me = samus(this.g), c = cam(this.g);
     return metroids(this.g).filter((m) => awake(m) && m.px > c.x - 8 && m.px < c.x + 248 && m.py > c.y - 8 && m.py < c.y + 168)
       .sort((a, b) => Math.hypot(a.px - me.x, a.py - me.y + 24) - Math.hypot(b.px - me.x, b.py - me.y + 24))
-      .filter((m) => Math.hypot(m.px - me.x, m.py - me.y) < max);
+      .filter((m) => Math.hypot(m.px - me.x, m.py - me.y) < max && clearShot(this.g, me.x, me.y - 24, m.px, m.py - 4));
   }
   /** Keys, or null when there's nothing here to fight (and she's on her feet). */
   keys(): number | null {
@@ -48,7 +65,7 @@ export class Hunter {
     if (inBall) { this.stand++; return this.stand % 12 < 3 ? K.Up : 0; }
     this.stand = 0;
     const ms = this.near();
-    if (!ms.length) return null;
+    if (!ms.length) return this.pickUp();
     const me = samus(g), gunY = me.y - 24;
     // A frozen one first (missiles), else the nearest.
     const fz = ms.filter((m) => m.frozen > 20);
@@ -70,7 +87,14 @@ export class Hunter {
       // Holding the direction walks; only press it to turn, most frames.
       const facingRight = (g.read16(G.gSamusData + G.SD_LAST_WALL_MID_AIR + 2) & K.Right) !== 0;
       if (aim !== K.Up && aim !== K.Down && facingRight === dx > 0 && ax < 110) k &= ~(K.Left | K.Right);
-      if (isF) k |= K.R;
+      if (isF) {
+        // Supers while they last (Select swaps, with missiles armed), then missiles.
+        const wantSuper = supers(g) > 0, isSuper = superOn(g);
+        if (this.sel > 0) { this.sel--; return K.R; }
+        if (wantSuper !== isSuper && (wantSuper || missiles(g) > 0)) { this.sel = 6; return K.R | K.Select; }
+        if (!wantSuper && missiles(g) === 0) return 0;
+        k |= K.R;
+      }
       if (this.cool > 0) this.cool--;
       else { k |= K.B; this.cool = isF ? 9 : 7; if (isF) this.stats.missiles++; else this.stats.shots++; }
       if (this.hop > 0) { this.hop--; k |= K.A; }
@@ -86,10 +110,19 @@ export class Hunter {
     if (ax > want + 8) return face;
     return 0;
   }
+  /** Nothing to fight: walk to a drop close by, on her level (null: none). */
+  private pickUp(): number | null {
+    const me = samus(this.g);
+    const d = drops(this.g).map((s) => ({ dx: s.x * 16 - me.x, dy: s.y * 16 - (me.y - 16) }))
+      .filter((q) => Math.abs(q.dx) < 110 && Math.abs(q.dy) < 60).sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx))[0];
+    if (!d || this.dropFor > 150) { if (!d) this.dropFor = 0; return null; }
+    this.dropFor++;
+    return (Math.abs(d.dx) < 4 ? 0 : d.dx < 0 ? K.Left : K.Right) | (d.dy < -24 && this.t % 50 < 20 ? K.A : 0);
+  }
   private wall(dir: number): boolean {
     const t = terrain(this.g), p = samus(this.g);
     const x = Math.floor((p.x + (dir === K.Left ? -14 : 14)) / 16), y = Math.floor((p.y - 12) / 16);
     return t.solid(x, y);
   }
 }
-void vy; void missiles; void supers; void freezeOf; void sprites;
+void vy; void freezeOf;
