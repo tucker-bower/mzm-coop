@@ -14,7 +14,7 @@ const SRAM_EXPORTS = join(ROOT, ".env/out/module/sram_exports.o");
 
 /** Game symbols the host reads. Locals (ROM tables) are allowed: their addresses are fixed. */
 const ADDRESSES = [
-  "gMainGameMode", "sKraidPal", "gEffectYPositionOffset", "gCurrentPowerBomb", "gCurrentEscapeStatus", "gEscapeTimerDigits", "gParticleEffects", "gPreventMovementTimer", "gBg3HOFS_NonGameplay", "gBg3VOFS_NonGameplay", "gOamXOffset_NonGameplay", "gEffectYPosition", "gInGameCutscenesTriggered", "gHatchData", "gMinimapX", "gMinimapY", "gTrackData0", "gNonGameplayRam", "gSubGameModeStage", "gPauseScreenFlag", "gSubGameMode1", "gMusicInfo", "gCurrentRoomEntry", "gBg0XPosition", "gBg0YPosition", "gBg1XPosition", "gBg1YPosition", "gBg2XPosition", "gBg2YPosition", "gBg3XPosition", "gBg3YPosition", "gCurrentArea", "gCurrentRoom", "gEquipment", "gSamusData",
+  "gMainGameMode", "sKraidPal", "gEffectYPositionOffset", "gCurrentPowerBomb", "gCurrentEscapeStatus", "gEscapeTimerDigits", "gParticleEffects", "gPreventMovementTimer", "gBg3HOFS_NonGameplay", "gBg3VOFS_NonGameplay", "gOamXOffset_NonGameplay", "gEffectYPosition", "gInGameCutscenesTriggered", "gHatchData", "gHatchesState", "gMinimapX", "gMinimapY", "gTrackData0", "gNonGameplayRam", "gSubGameModeStage", "gPauseScreenFlag", "gSubGameMode1", "gMusicInfo", "gCurrentRoomEntry", "gBg0XPosition", "gBg0YPosition", "gBg1XPosition", "gBg1YPosition", "gBg2XPosition", "gBg2YPosition", "gBg3XPosition", "gBg3YPosition", "gCurrentArea", "gCurrentRoom", "gEquipment", "gSamusData",
   "gItemsCollected", "gNumberOfItemsCollected", "gSpriteData", "gSpritesetSpritesId",
   "gSpritesetGfxSlots", "gOamData", "gSamusPalette", "gSubSpriteData1", "gSubSpriteData2",
   "gBossWork", "gProjectileData", "gLastDoorUsed", "gSpriteset",

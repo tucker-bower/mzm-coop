@@ -272,6 +272,7 @@ void CoopFrame(void) {
     RunCommands();
     if (gSubGameMode1 == SUB_GAME_MODE_PLAYING) {
         CoopWorldFrame();
+        CoopLockedRoomFrame();
         SyncChozodiaAlarm(l);
         CoopSoundsFrame();
     }

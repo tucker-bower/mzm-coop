@@ -335,3 +335,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
 - **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
+
+
+## D80: An enemy that changes its id is the same enemy, and locked rooms unlock by their event (#64, #65, `agent-default`, 2026-12-30)
+- **Decision:** `PSPRITE_FROZEN_METROID` is shared, and `enemies.c` compares sprites by `LivingId`, so a Metroid freezing or thawing, or a waiting pirate joining the hunt, stays one enemy. A guest's killed enemy stays dead until the authority has the kill, and its drop can't be picked up until then (one round trip). A room that locks until its enemies are dead unlocks as soon as its event is set, by a table of the ten rooms in `module/locked_rooms.c`.
+- **Options considered:** for health, only adding the id to the list (still rescales, and drops hits as the id changes) or marking every slot scaled for good (a new enemy in a reused slot would go unscaled). For doors, replaying the death in the guest's game as bosses do (misses a player who never had the enemy), or sending the partner's door state (a protocol change).
+- **Why:** the event already reaches both games, so the doors need nothing new on the wire.
