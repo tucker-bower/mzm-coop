@@ -335,3 +335,9 @@ Every button on MZM's map is taken, so L, Easy Sleep (useless in a browser), bec
 - **Decision:** *Settings -> Saves* downloads every world as one JSON file and restores it. Worlds with different progress here ask once: *Keep mine* (first), *Use backup's*, or *Cancel*. The page also asks the browser for persistent storage.
 - **Options considered:** a `.sav` for each world (exists, but drops World settings, the randomizer seed and couch player 2's save); restoring as copies (no loss, but leaves a joiner two worlds for one host's); reminders to back up (nagging, so only the last backup's age is shown).
 - **Why:** saves live only in the browser, and a randomizer world couldn't be brought back from its `.sav`.
+
+
+## D80: The partner's icon keeps its own blink on another area's map (#68, `agent-default`, 2026-12-30)
+- **Decision:** with another area's map open, the partner's icon there shows 30 frames and hides 36, as on your own area's map, starting shown as the map changes. On your own area's map it's still opposite to yours.
+- **Options considered:** its own count in the same rhythm (chosen); always shown (reads as part of the map); running the game's stopped animation ourselves (writes the pause screen's data for the same look).
+- **Why:** the game doesn't run your icon's animation there, so timing theirs by it left it always on or always off.

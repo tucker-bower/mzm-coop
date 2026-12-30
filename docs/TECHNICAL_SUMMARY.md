@@ -32,7 +32,7 @@ How Zero Mission Co-op works, as built. Why it's this way is in [DECISION_LOG.md
   - `escape.c`: escapes together (D46): one timer, the ships wait for both.
   - `aim.c`: regular enemies go for the nearer Samus (D47).
   - `broken_blocks.c`: the partner's never-reform blocks into this game's lists (D45).
-  - `map_partner.c`: the partner on the pause map (D44), drawn from the map-screen hook into the last hardware sprite.
+  - `map_partner.c`: the partner on the pause map (D44), drawn from the map-screen hook into the last hardware sprite, opposite to your icon's blink, or by its own count on another area's map (D80).
   - `shared_world.c`: the shared world (D43): the partner's events, scenes seen, explored map, hatches and map stations, OR'd in from the host's `COOP_CMD_WORLD`; the HUD minimap redrawn, and opened hatches in this room made plain.
   - `world.c`: `CoopWarp` (any room, through the game's own room load: tests and the D35 pull); going to the partner from the map (L, hooked into the main loop's map-screen case), onto their last spot standing (D40).
   - `rando.c`: the randomizer's abilities (D66): around each sprite that hands one out, swaps what it gave for the seed's item from the table in the ROM (`COOP_RANDO_TABLE`), and the message banner with it.
